@@ -29,4 +29,4 @@ The tests instrument the script only in an isolated VM with simulated browser AP
 Before promoting a gameplay change, verify all six layouts and controls on device, especially WoW action bars, inventory, camera and session recovery; Cyberpunk aim, double-tap fire, driving and dialogue; and native menus.
 
 ## Known limitations
-WoW hand-mode double-tap emits an RB pulse. The game must interpret that binding correctly; remote item activation is not proven by local tests. Fresh reporting mode still needs a regression fix for neutral state during suspension. No static UI protection zones should be reintroduced without approval.
+WoW hand-mode double-tap emits an RB pulse. The game must interpret that binding correctly; remote item activation is not proven by local tests. The v1.1.29 development candidate fixes Fresh reporting neutrality during suspension; device validation is required before merging into main. No static UI protection zones should be reintroduced without approval.
