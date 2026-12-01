@@ -33,3 +33,22 @@ Dev v1.1.34 tries a stationary hold of 500 ms followed by release for right mous
 
 ## Personal live gameplay analysis (dev v1.1.30)
 In Safari, open Touch settings → Advanced → Live gameplay analysis → Start recording. Close settings, play normally, and tap the flag when an issue occurs. A passive indicator updates every two seconds. Reopen settings for the latest evidence and proposed tests, then Stop and Save JSON. Share the file manually for deeper analysis; do not commit recordings. Analysis uses up to five comparable active samples and deliberately excludes reset/background/settings windows. The recorder is opt-in, bounded to 20 minutes, and uses no network upload. Local polling and video counters cannot prove remote input or see the game screen. No automatic control tuning is performed.
+
+## Private iPhone update shortcut
+Use Apple's Shortcuts app to update the installed file without publishing this repository. This is a device-side setup, not an embedded userscript updater. Do not put a token in JavaScript, a URL, a commit, a shared shortcut, or a diagnostics report.
+
+1. In Userscripts, verify its chosen scripts directory and the exact existing Cloud Touch filename. Back up the current file outside that directory and ensure only one Cloud Touch copy is enabled.
+2. On GitHub, create an expiring fine-grained personal access token scoped to Cloudtouch only, with Contents read-only (Metadata read-only is automatic). Keep it private. Revoke it if exposed.
+3. Create a personal shortcut named Cloud Touch Update. Add URL: https://api.github.com/repos/aborisovny-ctrl/Cloudtouch/contents/Cloud-Touch.user.js?ref=dev
+4. Add Get Contents of URL, GET, with headers Accept: application/vnd.github.raw+json and Authorization: Bearer followed by the private token. Use the token only in the personal shortcut; never share it. Keep the shortcut private, including any synced copy.
+5. Convert the result with Get Text from Input and save it as a variable Candidate. Match Text against the following anchored regex (no quotes):
+   
+       (?s)\A// ==UserScript==\r?\n(?=.{0,2000}// @namespace\s+local\.wow\.touch\s)(?=.{0,2000}// @version\s+\d+\.\d+\.\d+\s).*// ==/UserScript==.*\}\)\(\);\s*\z
+   
+   If Match Text has no value, show a failure notification and Stop This Shortcut. This guards against accidentally saving an error response; it is not a cryptographic integrity check.
+6. Use Get File from Folder to read the existing installed filename from the selected Userscripts directory. Convert to text. If it equals Candidate, stop (already current). For extra safety, keep a backup outside the scripts directory before overwriting.
+7. Set Name of Candidate to the exact installed filename (normally Cloud-Touch.user.js). Save File to the chosen scripts directory, Ask Where to Save off, Overwrite If File Exists on. Use Candidate, not the regex match or the old file. If your chosen folder cannot be accessed without a prompt, change the workflow or run manually.
+8. Test once while not streaming. Verify there is one installed script and its version matches dev. Then create a Time of Day personal automation in Shortcuts, Run Immediately, running Cloud Touch Update daily when not playing. Refresh or reopen the game page only when ready to load the new code. Never automatically refresh an active game.
+9. Renew the token at expiration, or restore the backed-up file if necessary. This tracks the experimental dev branch, not just stable releases. To opt out, disable the automation.
+
+The API endpoint and read-only token approach are documented by GitHub; on-device folder access and unattended execution still need testing. Do not add unauthenticated updateURL/downloadURL metadata for this private repository as a substitute for authenticated access. No credential is committed and no repository visibility change is needed.
