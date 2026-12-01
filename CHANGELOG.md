@@ -1,5 +1,10 @@
 # Changelog
 
+## 1.1.33 — WoW double-tap Interact
+- User confirmed manual Interact works in inventory. Replace failed synthetic mouse action with a single 120 ms pulse on the existing configurable Interact binding (default X), not a hardcoded RB. Native first tap and camera arbitration stay unchanged. No hand mode or new buttons.
+- Reject busy or unsafe targets without consuming second tap. Cancel pending pulse on reset and transfer ownership to a manual matching button press. Log actual binding and pulse duration.
+- 23 simulated regression tests passed. Manual device validation of the double-tap mapping still required.
+
 ## 1.1.32 — mode-free WoW inventory
 - Remove the dedicated native/hand-mode switch and state across profiles. WoW normal single taps and camera swipes remain available; a nearby short second tap emits one experimental synthetic right-mouse sequence only if not claimed by camera, other controls or multitouch.
 - Disable legacy strict WoW camera ownership (which blocked native taps), without changing Cyberpunk strict isolation. Keep legacy diagnostic mode field as false for compatibility. Fix exported filename to use the actual report version.
