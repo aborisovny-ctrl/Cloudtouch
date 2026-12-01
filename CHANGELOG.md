@@ -1,5 +1,10 @@
 # Changelog
 
+## 1.1.30 — personal live analysis candidate
+- Add opt-in on-device rolling analysis of controller polling, missed releases, axis delay, video drops and camera saturation. A non-interactive recording indicator shows recent statistics; detailed evidence and proposed tests appear in settings and exported JSON.
+- Exclude background, suspension, settings, reset and mismatched profile/mode windows. Thresholds are heuristic; never change settings automatically or infer remote game success.
+- Remove unrelated project scaffolding and keep diagnostics private. 18 simulated regression cases passed; actual Safari and CI results still require verification.
+
 ## 1.1.29 — development candidate
 - Fix Fresh controller reporting to copy the guarded gamepad values rather than raw axes/buttons, keeping the connected virtual pad neutral during session suspension.
 - Add suspension and resume-neutrality regression cases for Snapshot, Live and Fresh modes, plus native WoW double-tap cancellation, long-hold, reset and suspension tests.
