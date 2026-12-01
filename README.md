@@ -1,6 +1,6 @@
 # Cloud Touch
 
-Private, personal multi-game touchscreen userscript for GeForce NOW in Safari. This repository is separate from any App Store application.
+Private, personal multi-game touchscreen userscript for GeForce NOW in Safari. For personal use only; all gameplay analysis stays local unless manually shared.
 
 ## Baseline
 v1.1.28 is preserved without changes to source bytes. Original upload: [3cee46e](https://github.com/aborisovny-ctrl/Cloudtouch/commit/3cee46ecbc161fdb9fc30b83900219e7f9e63a8d). The canonical installation file is `Cloud-Touch.user.js`. Because this repository is private, download it while signed in and import it through your userscript manager; an unauthenticated raw URL may not work. Disable older copies to prevent duplicate overlays.
