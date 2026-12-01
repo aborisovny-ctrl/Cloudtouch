@@ -1,6 +1,12 @@
 # Changelog
 
-## Unreleased
+## 1.1.29 — development candidate
+- Fix Fresh controller reporting to copy the guarded gamepad values rather than raw axes/buttons, keeping the connected virtual pad neutral during session suspension.
+- Add suspension and resume-neutrality regression cases for Snapshot, Live and Fresh modes, plus native WoW double-tap cancellation, long-hold, reset and suspension tests.
+- All six game profiles, storage keys, touch mappings and existing WoW RB pulse behavior are unchanged.
+- All 15 regression cases passed in a simulated JavaScript harness; Node CI and on-device Safari/GFN gameplay remain to be verified. Actual inventory item use is not confirmed.
+
+## Repository setup
 - Repository setup: normalize the userscript filename, retain the original v1.1.28 blob, document the development process and add regression tests.
 - No gameplay changes.
 
