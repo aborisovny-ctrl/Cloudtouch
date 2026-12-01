@@ -1,5 +1,10 @@
 # Changelog
 
+## 1.1.34 — experimental WoW long-press right mouse
+- Replace double-tap Interact with a stationary 500 ms hold, triggering on release. Short taps and double taps remain native; manual Interact remains available. Swipes, cancelled touches and overlay controls are excluded.
+- Try a synthetic right mouse down/up sequence separated by 90 ms, with contextmenu on release. Observe native right events during a hold and avoid duplicate synthetic presses when native right down/up was seen. Release on reset or new touch. Log the actual local events, not remote success.
+- 23 simulated regression tests passed; Safari/GeForce NOW may reject untrusted events. No hand mode, zones or new buttons.
+
 ## 1.1.33 — WoW double-tap Interact
 - User confirmed manual Interact works in inventory. Replace failed synthetic mouse action with a single 120 ms pulse on the existing configurable Interact binding (default X), not a hardcoded RB. Native first tap and camera arbitration stay unchanged. No hand mode or new buttons.
 - Reject busy or unsafe targets without consuming second tap. Cancel pending pulse on reset and transfer ownership to a manual matching button press. Log actual binding and pulse duration.
