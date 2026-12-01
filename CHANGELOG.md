@@ -1,5 +1,10 @@
 # Changelog
 
+## 1.1.32 — mode-free WoW inventory
+- Remove the dedicated native/hand-mode switch and state across profiles. WoW normal single taps and camera swipes remain available; a nearby short second tap emits one experimental synthetic right-mouse sequence only if not claimed by camera, other controls or multitouch.
+- Disable legacy strict WoW camera ownership (which blocked native taps), without changing Cyberpunk strict isolation. Keep legacy diagnostic mode field as false for compatibility. Fix exported filename to use the actual report version.
+- Synthetic events are untrusted and actual remote activation remains unverified. No static protection zones or RB fallback. 21 simulated regression tests passed; on-device validation required.
+
 ## 1.1.31 — experimental WoW mouse inventory action
 - Replace hand-mode double-tap RB pulse with a synthetic right-button pointer and mouse down/up sequence plus contextmenu on the hit-tested noninteractive stream target. Preserve native first tap, existing double-tap recognition, all other profiles and layout settings.
 - Exempt only the exact generated events from Cloud Touch compatibility guards; reject missing, detached or interactive targets. Diagnostics log dispatch result and event types, never claim remote item activation.
