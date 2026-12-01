@@ -1,5 +1,10 @@
 # Changelog
 
+## 1.1.31 — experimental WoW mouse inventory action
+- Replace hand-mode double-tap RB pulse with a synthetic right-button pointer and mouse down/up sequence plus contextmenu on the hit-tested noninteractive stream target. Preserve native first tap, existing double-tap recognition, all other profiles and layout settings.
+- Exempt only the exact generated events from Cloud Touch compatibility guards; reject missing, detached or interactive targets. Diagnostics log dispatch result and event types, never claim remote item activation.
+- 20 simulated regression tests passed. JavaScript events remain untrusted; actual GeForce NOW forwarding and item use require device testing. No automatic RB fallback.
+
 ## 1.1.30 — personal live analysis candidate
 - Add opt-in on-device rolling analysis of controller polling, missed releases, axis delay, video drops and camera saturation. A non-interactive recording indicator shows recent statistics; detailed evidence and proposed tests appear in settings and exported JSON.
 - Exclude background, suspension, settings, reset and mismatched profile/mode windows. Thresholds are heuristic; never change settings automatically or infer remote game success.
