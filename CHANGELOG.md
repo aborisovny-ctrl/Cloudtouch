@@ -1,5 +1,10 @@
 # Changelog
 
+## 1.1.38 — Integrated deferred Action button bridge
+- Restore the opt-in Reduce Motion bridge inside the single userscript, but initialize its settings and listener only after normal HUD and recovery startup, in an isolated guarded callback. Do not change orientation or focus logic. No separate probe is needed.
+- Off by default; 250 ms shot, toggle burst capped at 3 seconds, or ADS toggle for on-foot Cyberpunk only. Count preference signals even when disabled; expose local bridge status and last result. Existing reset and touch-fire ownership remain.
+- 33 simulated tests passed including listener failure, initial-state suppression and inactive profile protection. Actual rotation, HUD mounting and shortcut delivery need device validation; the v1.1.36 failure cause is not established.
+
 ## 1.1.37 — Recovery rollback
 - Restore v1.1.35 gameplay source and tests exactly, apart from version metadata, after a report of landscape rotation and missing controls on v1.1.36. Remove the experimental Action button bridge temporarily; retain Cyberpunk precision tuning and saved settings. No root cause established; 26 simulated tests passed, device verification pending.
 
