@@ -1,5 +1,8 @@
 # Changelog
 
+## 1.1.37 — Recovery rollback
+- Restore v1.1.35 gameplay source and tests exactly, apart from version metadata, after a report of landscape rotation and missing controls on v1.1.36. Remove the experimental Action button bridge temporarily; retain Cyberpunk precision tuning and saved settings. No root cause established; 26 simulated tests passed, device verification pending.
+
 ## 1.1.36 — Experimental iPhone Action button bridge
 - Optional Reduce Motion media-query change listener for on-foot Cyberpunk only. Off by default; settings offer 250 ms RT shot, toggle RT burst capped at 3 seconds, and toggle LT/ADS. No startup trigger or true hardware release events.
 - Preserve movement and camera during accepted signal; ignore duplicate setting states, suspended/hidden/settings/menu/lab sessions, and physical fire while scan or touch fire owns RT. Reset/blur/pagehide clear physical fire; timer and polling deadline bound duration. Existing double tap fire remains.
