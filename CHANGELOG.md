@@ -1,5 +1,10 @@
 # Changelog
 
+## 1.1.36 — Experimental iPhone Action button bridge
+- Optional Reduce Motion media-query change listener for on-foot Cyberpunk only. Off by default; settings offer 250 ms RT shot, toggle RT burst capped at 3 seconds, and toggle LT/ADS. No startup trigger or true hardware release events.
+- Preserve movement and camera during accepted signal; ignore duplicate setting states, suspended/hidden/settings/menu/lab sessions, and physical fire while scan or touch fire owns RT. Reset/blur/pagehide clear physical fire; timer and polling deadline bound duration. Existing double tap fire remains.
+- Add diagnostic counters for observed, accepted and ignored signals. Any actual Reduce Motion change can trigger an enabled action, not just the Action button. Safari delivery and shortcut focus behavior require device validation. 31 simulated regression tests passed.
+
 ## 1.1.35 — Cyberpunk precision driving and combat
 - Based on a 751.6-second user recording: driving steering at full lock in 1845/3494 samples; on-foot camera saturation in 548/3423 changes; no missed locally polled fire presses.
 - Migrate previous default driving travel 0.65 to 1.30 joystick diameters and exponent 1.65 to 2.15, extend slider to 1.8, preserve non-default values and saved positions. Full lock remains available subject to screen edges.
