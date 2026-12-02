@@ -7,10 +7,10 @@ const source = fs.readFileSync(path.join(__dirname, '../Cloud-Touch.user.js'), '
 const names = ['wow','starfield','witcher','cyberpunk','cyberdrive','standard'];
 const keys = names.map(p => p === 'wow' ? 'wow-touch-settings-v7' : 'cloud-touch-settings-v110-'+p);
 const plain = x => JSON.parse(JSON.stringify(x));
-function boot(selected='wow') {
+function boot(selected='wow',saved={}) {
   let now=1000, next=0;
   const timers=new Map(), listeners=new Map();
-  const storage=new Map([['cloud-touch-profile-v110',selected],...keys.map((k,i)=>[k,JSON.stringify({opacity:.25+i*.1,positions:{move:[10+i,75]}})])]);
+  const storage=new Map([['cloud-touch-profile-v110',selected],...keys.map((k,i)=>[k,JSON.stringify({opacity:.25+i*.1,positions:{move:[10+i,75]},...(names[i]===selected?saved:{})})])]);
   class Navigator { getGamepads(){return [];} }
   const window={addEventListener(type,fn){if(!listeners.has(type))listeners.set(type,[]);listeners.get(type).push(fn);}};
   window.top=window;window.navigator=new Navigator();
@@ -21,7 +21,7 @@ function boot(selected='wow') {
   const context={window,document,Navigator,navigator:window.navigator,localStorage:{getItem:k=>storage.get(k)??null,setItem:(k,v)=>storage.set(k,v)},performance:{now:()=>now},setTimeout(fn,ms){timers.set(++next,{fn,at:now+ms});return next;},clearTimeout:id=>timers.delete(id),Element:class {}};
   const anchor='  if(document.body)mount();';
   assert.ok(source.includes(anchor),'test hook location changed');
-  const hook="globalThis.api={analyzeRecent,profiles,configs,profileStore,loadProfile,read,btn,reset,driveSteering,get profile(){return profile;},get settings(){return settings;},get cameraClaimed(){return !!screenGesture?.claimed;},get rightPending(){return !!itemRight;},activate(){enabled=true;visible=true;panel={hidden:true};root={classList:{add(){},remove(){}}};hitBounds={left:0,top:0,right:500,bottom:300};hitAt=Infinity;},suspend(){sessionBlocked=true;},resume(){sessionBlocked=false;},setMode(mode){settings.axisMode=mode;},setAxis(x){axes[0]=x;}};\n";
+  const hook="globalThis.api={analyzeRecent,profiles,configs,profileStore,loadProfile,read,btn,reset,driveSteering,cyberVector,claimThreshold,get profile(){return profile;},get settings(){return settings;},get cameraClaimed(){return !!screenGesture?.claimed;},get rightPending(){return !!itemRight;},activate(){enabled=true;visible=true;panel={hidden:true};root={classList:{add(){},remove(){}}};hitBounds={left:0,top:0,right:500,bottom:300};hitAt=Infinity;},suspend(){sessionBlocked=true;},resume(){sessionBlocked=false;},setMode(mode){settings.axisMode=mode;},setAxis(x){axes[0]=x;}};\n";
   vm.runInNewContext(source.replace(anchor,hook+anchor),context);
   function advance(ms){now+=ms;for(const [id,t] of [...timers])if(t.at<=now){timers.delete(id);t.fn();}}
   function touch(type,x=100,y=100,id=1){const t={identifier:id,clientX:x,clientY:y};const e={type,changedTouches:[t],touches:type==='touchend'||type==='touchcancel'?[]:[t],cancelable:true,composedPath:()=>[],preventDefault(){this.prevented=true;},stopImmediatePropagation(){this.stopped=true;}};for(const fn of listeners.get(type)||[]){fn(e);if(e.stopped)break;}return e;}
@@ -48,3 +48,7 @@ test('live analysis ignores background, reset, settings and mixed profile window
 test('live analysis does not flag sparse or unavailable evidence',()=>{const {api}=boot();const a=api.analyzeRecent([activeSample({video:null,axisReadSamples:0,polls:0,buttonReleases:[],missedPresses:[],cameraChanges:0}),activeSample({video:null,axisReadSamples:0,polls:0,buttonReleases:[],missedPresses:[],cameraChanges:0})]);assert.equal(a.videoFps,null);assert.equal(a.axisMeanMs,null);assert.equal(a.findings.length,0);});
 
 test('WoW swipe during hold never emits right mouse',()=>{const {api,advance,touch,mouseEvents}=boot();api.activate();touch('touchstart');advance(300);touch('touchmove',150);assert.equal(api.cameraClaimed,true);advance(300);touch('touchend',150);assert.equal(api.cameraClaimed,false);assert.equal(mouseEvents.length,0);});
+
+test('Cyberpunk precision defaults migrate while explicit custom values and positions survive',()=>{const {api}=boot('cyberpunk',{cpAimScale:.7,cpStop:45,cpDoubleTap:260});assert.equal(api.settings.cpAimScale,.45);assert.equal(api.settings.cpStop,30);assert.equal(api.settings.cpDoubleTap,320);const custom=boot('cyberpunk',{cpAimScale:.55,cpStop:35,cpDoubleTap:300}).api.settings;assert.equal(custom.cpAimScale,.55);assert.equal(custom.cpStop,35);assert.equal(custom.cpDoubleTap,300);const drive=boot('cyberdrive',{cpSteerTravel:.65,cpSteering:1.65}).api.settings;assert.equal(drive.cpSteerTravel,1.3);assert.equal(drive.cpSteering,2.15);assert.deepEqual(plain(drive.positions.move),[14,75]);});
+test('Combat camera fine corrections while ADS and hipfire preserve fast turns and direction',()=>{const {api}=boot('cyberpunk');api.activate();api.settings.swipeGain=4;const mag=(dx,dy=0)=>Math.hypot(...api.cyberVector(dx,dy,16));const hip=mag(1.6);api.btn(6,1);assert.ok(mag(1.6)<hip*.6);assert.ok(mag(1.6)>.05);assert.equal(api.claimThreshold(3,16),2);assert.ok(mag(40)>.9);assert.ok(api.cyberVector(-1.6,0,16)[0]<0);api.btn(6,0);api.btn(7,1);assert.ok(mag(1.6)<hip);api.reset();assert.equal(api.read().find(Boolean).buttons[7].pressed,false);});
+test('Longer steering travel and progressive curve reduce same-distance input without losing full lock',()=>{const {api}=boot('cyberdrive');const old=api.driveSteering(40/(88*.65),0,.035,1.65,0,true).output;const improved=api.driveSteering(40/(88*api.settings.cpSteerTravel),0,.035,api.settings.cpSteering,0,true).output;assert.ok(improved<old*.6);assert.equal(api.driveSteering(1,0,.035,2.15,0,true).output,1);assert.equal(api.driveSteering(-1,0,.035,2.15,0,true).output,-1);assert.equal(api.driveSteering(0,.8,.035,2.15,0,true).output,0);});
