@@ -1,5 +1,11 @@
 # Changelog
 
+## 1.1.35 — Cyberpunk precision driving and combat
+- Based on a 751.6-second user recording: driving steering at full lock in 1845/3494 samples; on-foot camera saturation in 548/3423 changes; no missed locally polled fire presses.
+- Migrate previous default driving travel 0.65 to 1.30 joystick diameters and exponent 1.65 to 2.15, extend slider to 1.8, preserve non-default values and saved positions. Full lock remains available subject to screen edges.
+- Replace low-speed square-root camera boost with bounded tanh and gradual fast-turn boost. ADS default multiplier 0.45; hip-fire drag scale 0.72; aimed/firing threshold 2 px and smaller jitter cutoff. Stop delay default 30 ms. Allow drag from Aim toggle. Double-tap fire default 320 ms/100 px, no new controls.
+- Add aim/fire camera saturation and fire-gesture counters to local reports. 26 simulated tests passed; on-device validation required. WoW behavior and other profiles unchanged.
+
 ## 1.1.34 — experimental WoW long-press right mouse
 - Replace double-tap Interact with a stationary 500 ms hold, triggering on release. Short taps and double taps remain native; manual Interact remains available. Swipes, cancelled touches and overlay controls are excluded.
 - Try a synthetic right mouse down/up sequence separated by 90 ms, with contextmenu on release. Observe native right events during a hold and avoid duplicate synthetic presses when native right down/up was seen. Release on reset or new touch. Log the actual local events, not remote success.
