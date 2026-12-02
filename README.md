@@ -29,6 +29,7 @@ The tests instrument the script only in an isolated VM with simulated browser AP
 Before promoting a gameplay change, verify all six layouts and controls on device, especially WoW action bars, inventory, camera and session recovery; Cyberpunk aim, double-tap fire, driving and dialogue; and native menus.
 
 ## Known limitations
+Dev v1.1.35 improves Cyberpunk fine steering and aim response, preserves saved layout, and adds local aim/fire counters. Previous default tuning migrates once; custom non-default settings remain. Device testing is required.
 Dev v1.1.34 tries a stationary hold of 500 ms followed by release for right mouse input in WoW. Short taps and double taps remain native; manual Interact is unchanged. Synthetic events are untrusted and remote forwarding is not proven. Hand mode remains removed. The v1.1.29 development candidate fixes Fresh reporting neutrality during suspension; device validation is required before merging into main. No static UI protection zones should be reintroduced without approval.
 
 ## Personal live gameplay analysis (dev v1.1.30)
