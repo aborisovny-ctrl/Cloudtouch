@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         Cloud Touch — WoW / FPS / Action RPG
 // @namespace    local.wow.touch
-// @version      1.1.38
+// @version      1.1.39
 // @description  Manual multi-game touch controller for GeForce NOW with independent profiles and two-thumb combat.
 // @match        https://play.geforcenow.com/*
 // @match        https://*.geforcenow.com/*
@@ -159,7 +159,7 @@
     }
     return {profile:last?.profile||null,windowMs:ms,samples:rows.length,pollsPerSecond:ms?Math.round(polls*1000/ms):null,axisMeanMs:axisMean,releasedPresses:press,missedPresses:missed,videoFps:fps,videoDropPct:dropPct,cameraSaturationPct:saturation,findings};
   }
-  function buildReport(r,complete,reason){return {format:'cloud-touch-diagnostics-v2',scriptVersion:'1.1.38',complete,reason,durationMs:Math.round(performance.now()-r.start),samplePeriodMs:DIAG_INTERVAL,histogramUpperBoundsMs:limits,initial:r.initial,final:recordConfig(),configChanges:r.configChanges,markers:r.markers,sessionEvents:r.sessionEvents||[],touchRouting:r.touchRouting||[],touchRoutingOmitted:r.touchRoutingOmitted||0,samples:r.samples,recentAnalysis:analyzeRecent(r.samples),unfinishedButtonPresses:r.press.map(p=>!!p),limitations:'Controller API polls and video statistics are local observations, not proof of remote input or end-to-end latency. Loop delay includes background throttling. Camera reversals can be intentional. Touch routing includes rounded stream-relative positions, local event types and routing decisions, not screenshots or remote input confirmation.'};}
+  function buildReport(r,complete,reason){return {format:'cloud-touch-diagnostics-v2',scriptVersion:'1.1.39',complete,reason,durationMs:Math.round(performance.now()-r.start),samplePeriodMs:DIAG_INTERVAL,histogramUpperBoundsMs:limits,initial:r.initial,final:recordConfig(),configChanges:r.configChanges,markers:r.markers,sessionEvents:r.sessionEvents||[],touchRouting:r.touchRouting||[],touchRoutingOmitted:r.touchRoutingOmitted||0,samples:r.samples,recentAnalysis:analyzeRecent(r.samples),unfinishedButtonPresses:r.press.map(p=>!!p),limitations:'Controller API polls and video statistics are local observations, not proof of remote input or end-to-end latency. Loop delay includes background throttling. Camera reversals can be intentional. Touch routing includes rounded stream-relative positions, local event types and routing decisions, not screenshots or remote input confirmation.'};}
   function persistReport(value){try{localStorage.setItem(DIAG_KEY,JSON.stringify(value));checkpointState='Saved on device';}catch(_){checkpointState='Local save unavailable; export before closing';}}
   function checkpoint(){if(recording){persistReport(buildReport(recording,false,'checkpoint'));recording.lastCheckpoint=performance.now();}}
   function sampleRecording(final=false){if(!recording)return;const r=recording,now=performance.now(),b=r.bucket,dt=now-r.lastSample;if(dt<5)return;const current=recordConfig(),signature=JSON.stringify(current);if(signature!==r.configSignature){if(r.configChanges.length<200)r.configChanges.push({tMs:Math.round(now-r.start),settings:current});r.configSignature=signature;}b.loopDelayMs=Math.max(0,dt-DIAG_INTERVAL);const view=window.visualViewport;let stream=null;try{const rect=streamBounds();if(rect)stream=[round(rect.width),round(rect.height)];}catch(_){}r.samples.push({tMs:Math.round(now-r.start),intervalMs:Math.round(dt),profile,enabled,lab,visible,dragMode:false,chatMode,wheelMode,menuMode,autoRunning,sessionBlocked,recoveryState,editing:edit,pageHidden:document.hidden,settingsOpen:!!panel&&!panel.hidden,axisMode:settings.axisMode,cameraMode:settings.cameraMode,swipeGain:settings.swipeGain,viewport:[innerWidth,innerHeight],visualViewport:view?[round(view.width),round(view.height),round(view.scale)]:null,streamSize:stream,streamRect:(()=>{const q=streamBounds();return q?[round(q.left),round(q.top),round(q.width),round(q.height)]:null;})(),orientation:innerWidth>innerHeight?'landscape':'portrait',...b,pollGapMax:round(b.pollGapMax),axisReadMean:b.axisReadSamples?round(b.axisReadSum/b.axisReadSamples):null,axisReadMax:round(b.axisReadMax),axisReadSum:undefined,axisPeak:b.axisPeak.map(round),axisAbsSum:b.axisAbsSum.map(round),buttonHoldTotalMs:b.buttonHoldTotalMs.map(round),buttonFirstReadTotalMs:b.buttonFirstReadTotalMs.map(round),buttonFirstReadMaxMs:b.buttonFirstReadMaxMs.map(round),axes:axes.map(round),video:videoStats(r)});r.lastSample=now;r.bucket=newBucket();if(!final&&(now-r.start>=DIAG_MAX||r.samples.length>=600)){stopRecording('time-limit',false);return;}if(now-r.lastCheckpoint>=10000)checkpoint();recordRefresh();}
@@ -203,7 +203,7 @@
   function clearCpScan(){if(cpScanLatched)setCpScan(false);}
   function clearCpTap(){clearTimeout(cpTapTimer);cpTapTimer=null;cpTapCandidate=null;cpPhysicalDeadline=0;if(profile==='cyberpunk'){btn(7,0);root?.classList.remove('cp-firing');}}
   function beginCpFire(){clearCpTap();cpFireAt=performance.now();btn(7,1);root?.classList.add('cp-firing');}
-  function releaseCpFire(normal){clearTimeout(cpTapTimer);cpTapTimer=null;if(!normal){clearCpTap();return;}const remain=Math.max(0,90-(performance.now()-cpFireAt));if(remain>0)cpTapTimer=setTimeout(clearCpTap,remain);else clearCpTap();}
+  function releaseCpFire(normal){clearTimeout(cpTapTimer);cpTapTimer=null;if(!normal){clearCpTap();return;}const remain=Math.max(0,110-(performance.now()-cpFireAt));if(remain>0)cpTapTimer=setTimeout(clearCpTap,remain);else clearCpTap();}
   // Optional Action Button integration. Installed only AFTER the standard HUD and
   // session recovery initialize. It never changes orientation, focus or media APIs.
   let physicalBridgeInstalled=false,physicalBridgeState='not started',physicalSignals=0,physicalResult='No signal',physicalStatus=null;
@@ -448,6 +448,17 @@ if(!g.claimed){if(Math.hypot(x-g.startX,y-g.startY)<swipeThreshold())return fals
   const ownedTouch=new Set(), ownedPointer=new Map();
   let cpFloatingId=null;
   const cpGameplay=()=>profile==='cyberpunk'&&!menuMode;
+  // Recognize taps independently of the more sensitive camera motion threshold.
+  // Bound both distance from touch-down and total travel so a swipe out and back cannot arm fire.
+  function cpTapTravel(g,x,y){
+    const dx=Math.hypot(x-(g.tapX??g.startX),y-(g.tapY??g.startY));
+    g.tapPath=(g.tapPath||0)+dx;g.tapX=x;g.tapY=y;
+    g.maxTravel=Math.max(g.maxTravel||0,Math.hypot(x-g.startX,y-g.startY));
+  }
+  function cpFirstTap(g,x,y,now){
+    cpTapTravel(g,x,y);
+    return now-g.startedAt<=200&&g.maxTravel<=6&&g.tapPath<=10;
+  }
   function cpLeft(x){const r=hitStream();return r&&x<r.left+r.width*.43;}
   let compatGuard=null, wowSwipeGuard=null;
   // Pass the original down/up lifecycle to GFN, but prevent browser compatibility clicks after a confirmed swipe.
@@ -516,7 +527,7 @@ if(!g.claimed){if(Math.hypot(x-g.startX,y-g.startY)<swipeThreshold())return fals
     if(profile==='wow')for(const t of ts)if(nativeWowTouches.has(t.identifier))nativeWowTouches.set(t.identifier,{x:t.clientX,y:t.clientY});
     if(cpFloatingId!==null){const t=ts.find(t=>t.identifier===cpFloatingId);if(t)stickRoutes.get(nodes.get('move'))?.moveFloating(t.clientX,t.clientY);}
     let claimed=false;
-    if(screenActive()&&screenGesture&&screenTouches.size===1){const g=screenGesture,t=ts.find(t=>t.identifier===g.id);if(t){const start=performance.now();g.maxTravel=Math.max(g.maxTravel||0,Math.hypot(t.clientX-g.startX,t.clientY-g.startY));claimed=screenMove(g,t.clientX,t.clientY);if(recording)recording.bucket.swipeHandlerMaxMs=Math.max(recording.bucket.swipeHandlerMaxMs,performance.now()-start);}}
+    if(screenActive()&&screenGesture&&screenTouches.size===1){const g=screenGesture,t=ts.find(t=>t.identifier===g.id);if(t){const start=performance.now();if(cpGameplay()&&!g.shoot)cpTapTravel(g,t.clientX,t.clientY);claimed=screenMove(g,t.clientX,t.clientY);if(recording)recording.bucket.swipeHandlerMaxMs=Math.max(recording.bucket.swipeHandlerMaxMs,performance.now()-start);}}
     if(profile==='wow'&&claimed&&screenGesture&&!screenGesture.routeClaimLogged){screenGesture.routeClaimLogged=true;routeLog('camera-claim',screenGesture.x,screenGesture.y,{elapsedMs:Math.round(performance.now()-screenGesture.startedAt)});}
     if(owned.length){blockCameraTouch(ev,owned,ts);}
     else if(claimed&&ts.length===1){if(ev.cancelable)ev.preventDefault();if(settings.isolateSticks)ev.stopImmediatePropagation();}
@@ -527,7 +538,7 @@ if(!g.claimed){if(Math.hypot(x-g.startX,y-g.startY)<swipeThreshold())return fals
       const g=screenGesture;if(profile==='wow'){routeLog(g.claimed?'camera-end':'tap-end',t.clientX,t.clientY,{cancelled:type==='touchcancel',durationMs:Math.round(performance.now()-g.startedAt)});if(g.claimed){wowClaimedEnd=true;wowGuard(t.clientX,t.clientY,g.startX,g.startY);}}if(cpGameplay()){
         const normal=type==='touchend',now=performance.now();
         if(g.shoot)releaseCpFire(normal);
-        else if(normal&&!g.claimed&&now-g.startedAt<=180&&Math.max(g.maxTravel||0,Math.hypot(t.clientX-g.startX,t.clientY-g.startY))<8)cpTapCandidate={x:g.startX,y:g.startY,at:now};
+        else if(normal&&screenActive()&&!cpScanLatched&&cpFirstTap(g,t.clientX,t.clientY,now))cpTapCandidate={x:g.startX,y:g.startY,at:now};
         else cpTapCandidate=null;
       }if(recording&&type==='touchend'){const b=recording.bucket,elapsed=performance.now()-g.startedAt;if(g.claimed){b.screenSwipeEnds++;b.screenSwipeTimeMs+=elapsed;b.screenSwipeDistancePx+=g.distance||0;}else{b.screenUnclaimedEnds++;if(elapsed<300&&Math.hypot(t.clientX-g.startX,t.clientY-g.startY)<swipeThreshold())b.screenTaps++;}}
       if(g.claimed&&type==='touchend')suppressClick={x:t.clientX,y:t.clientY,until:performance.now()+350};if(recording&&type==='touchcancel')recording.bucket.cancelByControl.camera++;stopScreen(type==='touchcancel'?'cancel':'end');screenGesture=null;
