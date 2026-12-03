@@ -63,3 +63,55 @@ test('Physical shot preserves movement and expires; duplicate signals ignored',(
 test('Physical burst toggles, expires and reset cancels it',()=>{const {api,advance,signalMotion}=boot('cyberpunk',{cpPhysicalAction:'burst'});api.activate();api.installPhysicalBridge();signalMotion();assert.ok(api.read().find(Boolean).buttons[7].pressed);signalMotion();assert.ok(!api.read().find(Boolean).buttons[7].pressed);signalMotion();advance(3000);assert.ok(!api.read().find(Boolean).buttons[7].pressed);signalMotion();api.reset();assert.ok(!api.read().find(Boolean).buttons[7].pressed);});
 test('Physical ADS toggles and resets without moving axes',()=>{const {api,signalMotion}=boot('cyberpunk',{cpPhysicalAction:'aim'});api.activate();api.installPhysicalBridge();api.setAxis(.6);signalMotion();assert.ok(api.read().find(Boolean).buttons[6].pressed);assert.equal(api.read().find(Boolean).axes[0],.6);signalMotion();assert.ok(!api.read().find(Boolean).buttons[6].pressed);signalMotion();api.reset();assert.ok(!api.read().find(Boolean).buttons[6].pressed);});
 test('Physical fire does not steal touch RT or activate while suspended or hidden',()=>{const {api,advance,signalMotion,document}=boot('cyberpunk',{cpPhysicalAction:'burst'});api.activate();api.installPhysicalBridge();api.btn(7,1);signalMotion();advance(3100);assert.ok(api.read().find(Boolean).buttons[7].pressed);api.btn(7,0);api.suspend();signalMotion();api.resume();assert.ok(!api.read().find(Boolean).buttons[7].pressed);document.hidden=true;signalMotion();document.hidden=false;assert.ok(!api.read().find(Boolean).buttons[7].pressed);});
+
+test('Cyberpunk double-tap recognizes small thumb drift even when camera claimed the first tap',()=>{
+  const {api,advance,touch}=boot('cyberpunk');
+  api.activate();api.setAxis(.55);
+  const pad=()=>api.read().find(Boolean);
+  touch('touchstart',370,140,1);
+  advance(40);touch('touchmove',374,142,1);
+  assert.equal(api.cameraClaimed,true);
+  assert.notEqual(pad().axes[2],0);
+  advance(145);touch('touchend',374,142,1);
+  assert.equal(pad().buttons[7].pressed,false);
+  advance(90);touch('touchstart',375,140,2);
+  assert.equal(pad().buttons[7].pressed,true);
+  assert.equal(pad().axes[0],.55);
+  advance(20);touch('touchend',375,140,2);
+  advance(89);assert.equal(pad().buttons[7].pressed,true);
+  advance(1);assert.equal(pad().buttons[7].pressed,false);
+});
+
+test('Cyberpunk normal aim swipes, loops, long touches and canceled touches do not arm fire',()=>{
+  for(const kind of ['swipe','loop','long','cancel','far','late']){
+    const {api,advance,touch}=boot('cyberpunk');api.activate();
+    touch('touchstart',370,140,1);advance(25);
+    if(kind==='swipe')touch('touchmove',397,140,1);
+    if(kind==='loop'){touch('touchmove',376,140,1);advance(15);touch('touchmove',370,140,1);}
+    if(kind==='long')advance(200);
+    touch(kind==='cancel'?'touchcancel':'touchend',kind==='swipe'?397:370,140,1);
+    advance(kind==='late'?321:90);
+    touch('touchstart',kind==='far'?490:370,140,2);
+    assert.equal(api.read().find(Boolean).buttons[7].pressed,false,kind);
+  }
+});
+
+test('Cyberpunk second tap can drag to aim while firing and cancel releases immediately',()=>{
+  const {api,advance,touch}=boot('cyberpunk');api.activate();api.setAxis(.5);
+  touch('touchstart',370,140,1);advance(30);touch('touchend',370,140,1);
+  advance(100);touch('touchstart',370,140,2);advance(20);touch('touchmove',397,147,2);
+  const pad=()=>api.read().find(Boolean);
+  assert.equal(pad().axes[0],.5);
+  assert.notEqual(pad().axes[2],0);
+  assert.equal(pad().buttons[7].pressed,true);
+  touch('touchcancel',397,147,2);
+  assert.equal(pad().buttons[7].pressed,false);
+  assert.equal(pad().axes[2],0);
+});
+
+test('Cyberpunk double-tap still honors a custom tap window',()=>{
+  const {api,advance,touch}=boot('cyberpunk',{cpDoubleTap:225});api.activate();
+  touch('touchstart',360,140,1);advance(25);touch('touchend',360,140,1);
+  advance(226);touch('touchstart',360,140,2);
+  assert.equal(api.read().find(Boolean).buttons[7].pressed,false);
+});
