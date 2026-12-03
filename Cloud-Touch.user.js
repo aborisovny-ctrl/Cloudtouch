@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         Cloud Touch — WoW / FPS / Action RPG
 // @namespace    local.wow.touch
-// @version      1.1.40
+// @version      1.1.41
 // @description  Manual multi-game touch controller for GeForce NOW with independent profiles and two-thumb combat.
 // @match        https://play.geforcenow.com/*
 // @match        https://*.geforcenow.com/*
@@ -166,16 +166,131 @@
     }
     return {profile:last?.profile||null,windowMs:ms,samples:rows.length,pollsPerSecond:ms?Math.round(polls*1000/ms):null,axisMeanMs:axisMean,releasedPresses:press,missedPresses:missed,videoFps:fps,videoDropPct:dropPct,cameraSaturationPct:saturation,findings};
   }
-  function buildReport(r,complete,reason){return {format:'cloud-touch-diagnostics-v2',scriptVersion:'1.1.40',complete,reason,durationMs:Math.round(performance.now()-r.start),samplePeriodMs:DIAG_INTERVAL,histogramUpperBoundsMs:limits,initial:r.initial,final:recordConfig(),configChanges:r.configChanges,markers:r.markers,sessionEvents:r.sessionEvents||[],touchRouting:r.touchRouting||[],touchRoutingOmitted:r.touchRoutingOmitted||0,samples:r.samples,recentAnalysis:analyzeRecent(r.samples),unfinishedButtonPresses:r.press.map(p=>!!p),limitations:'Controller API polls and video statistics are local observations, not proof of remote input or end-to-end latency. Loop delay includes background throttling. Camera reversals can be intentional. Touch routing includes rounded stream-relative positions, local event types and routing decisions, not screenshots or remote input confirmation.'};}
+  function buildReport(r,complete,reason){return {format:'cloud-touch-diagnostics-v2',scriptVersion:'1.1.41',complete,reason,gameplayClip:r.gameplayClip||null,clipName:r.clipName||null,durationMs:Math.round(performance.now()-r.start),samplePeriodMs:DIAG_INTERVAL,histogramUpperBoundsMs:limits,initial:r.initial,final:recordConfig(),configChanges:r.configChanges,markers:r.markers,sessionEvents:r.sessionEvents||[],touchRouting:r.touchRouting||[],touchRoutingOmitted:r.touchRoutingOmitted||0,samples:r.samples,recentAnalysis:analyzeRecent(r.samples),unfinishedButtonPresses:r.press.map(p=>!!p),limitations:'Controller API polls and video statistics are local observations, not proof of remote input or end-to-end latency. Loop delay includes background throttling. Camera reversals can be intentional. Touch routing includes rounded stream-relative positions, local event types and routing decisions, not screenshots or remote input confirmation.'};}
+  // User-started, local-only recording of the visible game video, not the device screen.
+  const CLIP_LIMIT_MS=30000, CLIP_SOFT_BYTES=3600000, CLIP_HARD_BYTES=4750000;
+  let clip=null, clipFile=null, clipStatus='', clipRefresh=()=>{};
+  function activeClipVideo(){
+    if(document.hidden||sessionBlocked||innerWidth<=innerHeight)return null;
+    let best=null,area=0;
+    for(const video of document.querySelectorAll('video')){
+      if(video.paused||video.ended||video.readyState<2||!video.videoWidth||!video.videoHeight)continue;
+      const rect=video.getBoundingClientRect();
+      const w=Math.min(rect.right,innerWidth)-Math.max(0,rect.left);
+      const h=Math.min(rect.bottom,innerHeight)-Math.max(0,rect.top);
+      const css=getComputedStyle(video);
+      if(w<innerWidth*.42||h<innerHeight*.42||css.visibility==='hidden'||css.display==='none'||css.opacity==='0')continue;
+      if(w*h>area){area=w*h;best=video;}
+    }
+    return best;
+  }
+  function clipEncoder(stream){
+    const R=window.MediaRecorder;
+    for(const mimeType of ['video/mp4','video/webm',null]){
+      try{
+        if(mimeType&&typeof R.isTypeSupported==='function'&&!R.isTypeSupported(mimeType))continue;
+        return new R(stream,{videoBitsPerSecond:900000,...(mimeType?{mimeType}:{})});
+      }catch(_){}
+    }
+    throw Error('No supported video encoder.');
+  }
+  function stopClipTracks(stream){for(const track of stream?.getTracks?.()||[])try{track.stop();}catch(_){}}
+  function makeClipSource(video){
+    // Prefer an independent clone of the existing incoming video track. Never stop the game's track.
+    const original=video.srcObject?.getVideoTracks?.().find(t=>t.readyState==='live'&&!t.muted);
+    if(original&&typeof window.MediaStream==='function'){
+      let clone=null,stream=null;
+      try{
+        clone=original.clone();
+        stream=new window.MediaStream([clone]);
+        return {stream,encoder:clipEncoder(stream),kind:'video-track',alive:()=>video.srcObject?.getVideoTracks?.().includes(original)&&!original.muted&&original.readyState==='live'};
+      }catch(_){if(clone)try{clone.stop();}catch(_){}}
+    }
+    const canvas=document.createElement('canvas'),scale=Math.min(1,896/Math.max(video.videoWidth,video.videoHeight));
+    canvas.width=Math.max(2,Math.floor(video.videoWidth*scale/2)*2);
+    canvas.height=Math.max(2,Math.floor(video.videoHeight*scale/2)*2);
+    const ctx=canvas.getContext('2d',{alpha:false});
+    if(!ctx||typeof canvas.captureStream!=='function')throw Error('Safari does not expose a recordable video feed for this session.');
+    const draw=()=>ctx.drawImage(video,0,0,canvas.width,canvas.height);
+    draw();
+    // Throws if the video cannot be read. Do not attempt to bypass browser protections.
+    ctx.getImageData(0,0,1,1);
+    const stream=canvas.captureStream(30);
+    try{return {stream,encoder:clipEncoder(stream),kind:'video-canvas',draw};}
+    catch(e){stopClipTracks(stream);throw e;}
+  }
+  function clipElapsed(s){return Math.max(0,Math.round(performance.now()-s.log.start));}
+  function finishClip(s,error=''){
+    if(clip!==s)return;
+    clearInterval(s.timer);clearTimeout(s.deadline);clearTimeout(s.finalize);
+    clip=null;stopClipTracks(s.source.stream);
+    const type=s.chunks.find(b=>b.type)?.type||s.source.encoder.mimeType||'';
+    const isMp4=/^video\/mp4(?:;|$)/i.test(type),isWebm=/^video\/webm(?:;|$)/i.test(type);
+    const ok=!error&&!s.overflow&&s.bytes>0&&(isMp4||isWebm);
+    const ext=isMp4?'mp4':'webm';
+    const filename=ok?s.log.clipName+'.'+ext:null;
+    Object.assign(s.meta,{status:ok?'ready':'unavailable',stopMs:s.meta.stopMs??clipElapsed(s),reason:s.meta.reason||'capture-ended',bytes:ok?s.bytes:0,mime:ok?type:null,file:filename});
+    clipFile=ok?{blob:new Blob(s.chunks,{type:isMp4?'video/mp4':'video/webm'}),filename}:null;
+    clipStatus=ok?'Clip ready to preview or save. Save before leaving this page.':(error||(s.overflow?'Clip exceeded the size limit. Try a shorter clip.':'No usable clip was produced. Your JSON log is still available.'));
+    if(recording===s.log)checkpoint();else if(report?.gameplayClip===s.meta)persistReport(report);
+    recordRefresh();clipRefresh();
+  }
+  function stopGameplayClip(reason='user'){
+    const s=clip;if(!s||s.stopping)return;
+    s.stopping=true;s.meta.stopMs=clipElapsed(s);s.meta.reason=reason;
+    clearInterval(s.timer);clearTimeout(s.deadline);
+    clipStatus='Finishing gameplay clip…';clipRefresh();
+    try{if(s.source.encoder.state!=='inactive')s.source.encoder.stop();}catch(_){finishClip(s,'The clip could not be finalized.');return;}
+    if(clip===s)s.finalize=setTimeout(()=>finishClip(s,'Safari did not finish encoding the clip.'),3500);
+  }
+  function startGameplayClip(){
+    if(clip)return false;
+    if(typeof window.MediaRecorder!=='function'){clipStatus='This Safari session does not have a video recorder. Use the JSON log instead.';clipRefresh();return false;}
+    let video;try{video=activeClipVideo();}catch(_){}
+    if(!video){clipStatus='No playing game video found. Open an active game in landscape and try again.';clipRefresh();return false;}
+    let source;
+    try{source=makeClipSource(video);}
+    catch(_){clipStatus='Safari could not read or encode this game video. Use the JSON log instead.';clipRefresh();return false;}
+    const encoder=source.encoder;
+    const s={source,chunks:[],bytes:0,timer:null,deadline:null,finalize:null,stopping:false,overflow:false};
+    encoder.ondataavailable=e=>{
+      if(clip!==s||s.overflow||!e.data?.size)return;
+      if(s.bytes+e.data.size>CLIP_HARD_BYTES){s.overflow=true;s.chunks.length=0;stopGameplayClip('size-limit');return;}
+      s.chunks.push(e.data);s.bytes+=e.data.size;
+      if(s.bytes>=CLIP_SOFT_BYTES)stopGameplayClip('size-limit');
+    };
+    encoder.onstop=()=>finishClip(s);
+    encoder.onerror=()=>finishClip(s,'Safari could not encode the gameplay clip.');
+    const videoStart=performance.now();
+    try{encoder.start(1000);}
+    catch(_){stopClipTracks(source.stream);clipStatus='Safari could not start recording this stream.';clipRefresh();return false;}
+    if(!recording)startRecording();
+    clipFile=null;
+    s.log=recording;
+    s.log.clipName='Cloud-Touch-v1.1.41-'+Date.now();
+    s.meta=s.log.gameplayClip={status:'recording',source:source.kind,startMs:Math.max(0,Math.round(videoStart-s.log.start)),stopMs:null};
+    clip=s;
+    const step=()=>{
+      if(clip!==s||s.stopping)return;
+      if(document.hidden||sessionBlocked||innerWidth<=innerHeight||!video.isConnected||video.paused||video.ended||source.alive?.()===false){stopGameplayClip('video-unavailable');return;}
+      try{if(video.readyState>=2)source.draw?.();}
+      catch(_){stopGameplayClip('video-unreadable');}
+    };
+    s.timer=setInterval(step,source.draw?1000/30:250);
+    s.deadline=setTimeout(()=>stopGameplayClip('time-limit'),CLIP_LIMIT_MS);
+    clipStatus='Recording gameplay video (silent; 30 seconds maximum).';checkpoint();recordRefresh();clipRefresh();
+    return true;
+  }
+
   function persistReport(value){try{localStorage.setItem(DIAG_KEY,JSON.stringify(value));checkpointState='Saved on device';}catch(_){checkpointState='Local save unavailable; export before closing';}}
   function checkpoint(){if(recording){persistReport(buildReport(recording,false,'checkpoint'));recording.lastCheckpoint=performance.now();}}
   function sampleRecording(final=false){if(!recording)return;const r=recording,now=performance.now(),b=r.bucket,dt=now-r.lastSample;if(dt<5)return;const current=recordConfig(),signature=JSON.stringify(current);if(signature!==r.configSignature){if(r.configChanges.length<200)r.configChanges.push({tMs:Math.round(now-r.start),settings:current});r.configSignature=signature;}b.loopDelayMs=Math.max(0,dt-DIAG_INTERVAL);const view=window.visualViewport;let stream=null;try{const rect=streamBounds();if(rect)stream=[round(rect.width),round(rect.height)];}catch(_){}r.samples.push({tMs:Math.round(now-r.start),intervalMs:Math.round(dt),profile,enabled,lab,visible,dragMode:false,chatMode,wheelMode,menuMode,autoRunning,sessionBlocked,recoveryState,editing:edit,pageHidden:document.hidden,settingsOpen:!!panel&&!panel.hidden,axisMode:settings.axisMode,cameraMode:settings.cameraMode,swipeGain:settings.swipeGain,viewport:[innerWidth,innerHeight],visualViewport:view?[round(view.width),round(view.height),round(view.scale)]:null,streamSize:stream,streamRect:(()=>{const q=streamBounds();return q?[round(q.left),round(q.top),round(q.width),round(q.height)]:null;})(),orientation:innerWidth>innerHeight?'landscape':'portrait',...b,pollGapMax:round(b.pollGapMax),axisReadMean:b.axisReadSamples?round(b.axisReadSum/b.axisReadSamples):null,axisReadMax:round(b.axisReadMax),axisReadSum:undefined,axisPeak:b.axisPeak.map(round),axisAbsSum:b.axisAbsSum.map(round),buttonHoldTotalMs:b.buttonHoldTotalMs.map(round),buttonFirstReadTotalMs:b.buttonFirstReadTotalMs.map(round),buttonFirstReadMaxMs:b.buttonFirstReadMaxMs.map(round),axes:axes.map(round),video:videoStats(r)});r.lastSample=now;r.bucket=newBucket();if(!final&&(now-r.start>=DIAG_MAX||r.samples.length>=600)){stopRecording('time-limit',false);return;}if(now-r.lastCheckpoint>=10000)checkpoint();recordRefresh();}
   function startRecording(){if(recording)return;const now=performance.now(),initial=recordConfig();report=null;recording={start:now,lastSample:now,lastPoll:null,lastCheckpoint:now,lastVideo:null,axisPending:null,channelPending:[null,null],press:Array(17).fill(null),bucket:newBucket(),samples:[],markers:[],configChanges:[],touchRouting:[],touchRoutingOmitted:0,sessionEvents:[{tMs:0,type:"recording-start",state:recoveryState}],initial,configSignature:JSON.stringify(initial)};videoStats(recording);checkpoint();recordTimer=setInterval(()=>sampleRecording(),DIAG_INTERVAL);recordRefresh();}
-  function stopRecording(reason='user',finalSample=true){if(!recording)return;const r=recording;clearInterval(recordTimer);recordTimer=null;if(finalSample)sampleRecording(true);report=buildReport(r,true,reason);recording=null;persistReport(report);recordRefresh();}
+  function stopRecording(reason='user',finalSample=true){if(!recording)return;stopGameplayClip(reason);const r=recording;clearInterval(recordTimer);recordTimer=null;if(finalSample)sampleRecording(true);report=buildReport(r,true,reason);recording=null;persistReport(report);recordRefresh();}
   function markProblem(type=markerType){if(!recording||recording.markers.length>=100)return;recording.markers.push({tMs:Math.round(performance.now()-recording.start),profile,type:problemTypes.includes(type)?type:markerType,mode:chatMode?'chat':menuMode?'menu':'gameplay'});sampleRecording(true);checkpoint();recordRefresh();}
   function saveProgress(){if(!recording)return;sampleRecording(true);checkpoint();}
-  window.addEventListener('pagehide',e=>{if(recording){if(e.persisted)saveProgress();else stopRecording('pagehide');}});
-  document.addEventListener('visibilitychange',()=>{if(document.hidden)saveProgress();});
+  window.addEventListener('pagehide',e=>{if(recording){if(e.persisted){stopGameplayClip('pagehide');saveProgress();}else stopRecording('pagehide');}});
+  document.addEventListener('visibilitychange',()=>{if(document.hidden){stopGameplayClip('hidden');saveProgress();}});
   window.addEventListener('touchcancel',()=>{if(recording)recording.bucket.cancelEvents++;},{capture:true,passive:true});
   const native = typeof navigator.getGamepads === 'function' ? navigator.getGamepads.bind(navigator) : () => [];
   const pad = {id:'Xbox 360 Controller (XInput STANDARD GAMEPAD)', mapping:'standard', get index(){return slot;}, get connected(){return enabled;}, get timestamp(){return stamp;}, get axes(){return (lab||sessionBlocked)?[0,0,0,0]:settings.axisMode==='live'?axes:axes.slice();}, get buttons(){return (lab||sessionBlocked)?Array.from({length:17},()=>({pressed:false,touched:false,value:0})):buttons;}, vibrationActuator:null, hapticActuators:[]};
@@ -778,15 +893,28 @@ if(!g.claimed){if(Math.hypot(x-g.startX,y-g.startY)<swipeThreshold())return fals
     const recorder=make('details');recorder.append(make('summary','','Live gameplay analysis'));
     recorder.append(make('div','hint','Optional, off by default. Records input and video statistics for up to 20 minutes, checkpoints locally every 10 seconds, and keeps only the latest report. No screen content, typed text, URLs, account data or automatic uploads. Choose a problem category, then tap the flag during gameplay. Live local analysis updates every two seconds and suggests tests, never changes controls. Export JSON when done; a partial report can survive refresh.'));
     const livePill=make('div');livePill.hidden=true;livePill.style.cssText='position:absolute;top:calc(max(5px,env(safe-area-inset-top)) + 43px);left:50%;transform:translateX(-50%);padding:3px 7px;max-width:90vw;background:#211910df;color:#f4e0bd;font-size:10px;border-radius:5px;pointer-events:none;white-space:nowrap;z-index:2';sh.append(livePill);const liveDetails=make('div','status');const recStatus=make('div','status'),recText=make('textarea');recText.readOnly=true;recText.hidden=true;recText.style.cssText='width:100%;height:90px;user-select:text;-webkit-user-select:text;touch-action:auto;';
-    const startRec=action('Start recording',()=>{if(report&&!confirm('Discard the previous diagnostic report?'))return;startRecording();});
+    const startRec=action('Start recording',()=>{if(report&&!confirm('Discard the previous diagnostic report?'))return;clearClipPreview();clipFile=null;clipStatus='';startRecording();});
     const stopRec=action('Stop',()=>stopRecording());
     const markerLabel=make('label','','Problem category for flag');const markerSelect=make('select');for(const [v,t] of [['general','General issue'],['camera-lag','Camera lag'],['camera-direction','Camera direction'],['movement','Movement / auto-run'],['missed-button','Missed button'],['menu-dialogue','Menu / dialogue'],['touch-accuracy','Touch accuracy'],['unexpected-ui','Unexpected UI'],['stream-stutter','Stream stutter'],['layout','Layout']]){const o=make('option','',t);o.value=v;markerSelect.append(o);}markerSelect.value=markerType;markerSelect.addEventListener('change',()=>markerType=markerSelect.value);markerLabel.append(markerSelect);
     const copyRec=action('Copy report',async()=>{if(!report)return;const text=JSON.stringify(report);try{await navigator.clipboard.writeText(text);recStatus.textContent='Report copied.';}catch(_){recText.hidden=false;recText.value=text;recText.focus();recText.select();recStatus.textContent='Select and copy the report manually.';}});
-    const saveRec=action('Save JSON',()=>{if(!report)return;const blob=new Blob([JSON.stringify(report,null,2)],{type:'application/json'}),url=URL.createObjectURL(blob);const a=make('a');a.href=url;a.download='Cloud-Touch-v'+(/^[\d.]+$/.test(report.scriptVersion)?report.scriptVersion:'unknown')+'-diagnostics.json';document.body.append(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(url),30000);});
-    const clearRec=action('Clear',()=>{if(recording)stopRecording();report=null;try{localStorage.removeItem(DIAG_KEY);checkpointState='';}catch(_){checkpointState='Could not clear local storage';}recText.value='';recText.hidden=true;recordRefresh();});
-    for(const e of [startRec,stopRec,copyRec,saveRec,clearRec])e.style.cssText='background:#30251b;border:1px solid #a37e42;color:#f4d99a;border-radius:5px;padding:8px 6px;margin:3px;touch-action:manipulation;font-size:11px;';
-    recordRefresh=()=>{const a=analyzeRecent(recording?.samples||report?.samples||[]);livePill.hidden=!recording||document.hidden||sessionBlocked||!panel.hidden;livePill.textContent='REC · '+(a.samples<2?'collecting':(a.videoFps===null?'':a.videoFps+' fps · ')+(a.axisMeanMs===null?'':a.axisMeanMs+' ms local · ')+(a.findings.length?a.findings.length+' flags':'no threshold flags'));liveDetails.textContent=a.samples<2?'Collecting comparable active samples…':('Recent '+Math.round(a.windowMs/1000)+'s · '+a.profile+' · '+a.pollsPerSecond+' polls/s\n'+(a.axisMeanMs===null?'No measured axis delay':a.axisMeanMs+' ms local axis-to-poll')+' · '+a.missedPresses+'/'+a.releasedPresses+' locally missed releases\n'+(a.videoFps===null?'Video stats unavailable':a.videoFps+' fps · '+a.videoDropPct+'% dropped')+'\n'+(a.findings.length?a.findings.map(f=>f.evidence+' — '+f.proposal).join('\n'):'No heuristic threshold flags; not proof of correct remote input.'));markerButton.hidden=!recording;markerButton.classList.toggle('on',!!recording);startRec.disabled=!!recording;stopRec.disabled=!recording;copyRec.disabled=saveRec.disabled=!report;recStatus.textContent=recording?`Recording · ${Math.round((performance.now()-recording.start)/1000)}s · ${recording.markers.length} marked problems`:report?`Report ready · ${report.samples.length} samples · ${report.markers.length} marked problems`:'Not recording';if(checkpointState)recStatus.textContent+=' · '+checkpointState;if(report&&!report.complete)recStatus.textContent+=' · Recovered partial report';};
-    recorder.append(recStatus,liveDetails,markerLabel,startRec,stopRec,copyRec,saveRec,clearRec,recText);advanced.append(recorder);recordRefresh();
+    const saveRec=action('Save JSON',()=>{if(!report)return;const blob=new Blob([JSON.stringify(report,null,2)],{type:'application/json'}),url=URL.createObjectURL(blob);const a=make('a');a.href=url;a.download='Cloud-Touch-v'+(/^[\d.]+$/.test(report.scriptVersion)?report.scriptVersion:'unknown')+'-diagnostics.json';if(/^Cloud-Touch-v[\d.]+-\d+$/.test(report.clipName||''))a.download=report.clipName+'-diagnostics.json';document.body.append(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(url),30000);});
+    const clearRec=action('Clear',()=>{if(recording)stopRecording();if(clip){const s=clip;s.chunks.length=0;finishClip(s,'Cleared');}clearClipPreview();clipFile=null;clipStatus='';report=null;try{localStorage.removeItem(DIAG_KEY);checkpointState='';}catch(_){checkpointState='Could not clear local storage';}recText.value='';recText.hidden=true;recordRefresh();});
+    const clipHint=make('div','hint','Optional gameplay-only clip. No audio, Safari UI, CloudTouch overlay or upload. The clip stays in memory until you save it; a new clip replaces it.');
+    const clipLabel=make('div','status'),clipPreview=make('video');
+    clipPreview.hidden=true;clipPreview.controls=true;clipPreview.playsInline=true;clipPreview.preload='metadata';clipPreview.style.cssText='width:100%;max-height:180px;';
+    let previewURL=null;
+    function clearClipPreview(){if(previewURL){clipPreview.pause();clipPreview.removeAttribute('src');clipPreview.load();URL.revokeObjectURL(previewURL);previewURL=null;}clipPreview.hidden=true;}
+    const startVideo=action('Start gameplay clip',()=>{
+      if(clip||recording?.gameplayClip||((clipFile||report)&&!confirm('Replace the previous gameplay clip or diagnostic report?')))return;
+      if(startGameplayClip()){clearClipPreview();panel.hidden=true;sync();}
+    });
+    const stopVideo=action('Stop clip',()=>stopGameplayClip());
+    const previewVideo=action('Preview clip',()=>{if(!clipFile)return;clearClipPreview();previewURL=URL.createObjectURL(clipFile.blob);clipPreview.src=previewURL;clipPreview.hidden=false;});
+    const saveVideo=action('Save video',()=>{if(!clipFile)return;const a=make('a'),url=URL.createObjectURL(clipFile.blob);a.href=url;a.download=clipFile.filename;document.body.append(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(url),30000);});
+    clipRefresh=()=>{clipLabel.textContent=clipStatus;startVideo.disabled=!!clip||!!recording?.gameplayClip;stopVideo.disabled=!clip||clip.stopping;previewVideo.disabled=saveVideo.disabled=!clipFile;};
+    for(const e of [startRec,stopRec,copyRec,saveRec,clearRec,startVideo,stopVideo,previewVideo,saveVideo])e.style.cssText='background:#30251b;border:1px solid #a37e42;color:#f4d99a;border-radius:5px;padding:8px 6px;margin:3px;touch-action:manipulation;font-size:11px;';
+    recordRefresh=()=>{const a=analyzeRecent(recording?.samples||report?.samples||[]);livePill.hidden=!recording||document.hidden||sessionBlocked||!panel.hidden;livePill.textContent=(clip&&!clip.stopping?'VIDEO + LOG · ':'REC · ')+(a.samples<2?'collecting':(a.videoFps===null?'':a.videoFps+' fps · ')+(a.axisMeanMs===null?'':a.axisMeanMs+' ms local · ')+(a.findings.length?a.findings.length+' flags':'no threshold flags'));liveDetails.textContent=a.samples<2?'Collecting comparable active samples…':('Recent '+Math.round(a.windowMs/1000)+'s · '+a.profile+' · '+a.pollsPerSecond+' polls/s\n'+(a.axisMeanMs===null?'No measured axis delay':a.axisMeanMs+' ms local axis-to-poll')+' · '+a.missedPresses+'/'+a.releasedPresses+' locally missed releases\n'+(a.videoFps===null?'Video stats unavailable':a.videoFps+' fps · '+a.videoDropPct+'% dropped')+'\n'+(a.findings.length?a.findings.map(f=>f.evidence+' — '+f.proposal).join('\n'):'No heuristic threshold flags; not proof of correct remote input.'));markerButton.hidden=!recording;markerButton.classList.toggle('on',!!recording);startRec.disabled=!!recording||!!clip;stopRec.disabled=!recording;copyRec.disabled=saveRec.disabled=!report||!!clip;recStatus.textContent=recording?`Recording · ${Math.round((performance.now()-recording.start)/1000)}s · ${recording.markers.length} marked problems`:report?`Report ready · ${report.samples.length} samples · ${report.markers.length} marked problems`:'Not recording';if(checkpointState)recStatus.textContent+=' · '+checkpointState;if(report&&!report.complete)recStatus.textContent+=' · Recovered partial report';clipRefresh();};
+    recorder.append(recStatus,liveDetails,markerLabel,startRec,stopRec,copyRec,saveRec,clearRec,recText,clipHint,clipLabel,startVideo,stopVideo,previewVideo,saveVideo,clipPreview);advanced.append(recorder);recordRefresh();
     diagnostics=make('div','hint');diagnostics.style.whiteSpace='pre-line';advanced.append(diagnostics);sh.append(panel);document.body.append(root);window.addEventListener('resize',()=>{reset('resize');layout();});visible=true;hud.hidden=false;layout();
     const done=iconButton('check','Finish editing',()=>{reset();edit=false;hud.classList.remove('editing');layout();sync();});done.hidden=true;bar.append(done);
     function sync(){root.classList.toggle('settings-open',!panel.hidden);root.classList.toggle('cyber-simple',isCyber());root.classList.toggle('cyber-labels',isCyber()&&!!settings.cpPromptLabels);cpSettings.hidden=!isCyber();controls.cpAimScale.parentElement.hidden=profile!=='cyberpunk';controls.cpDoubleTap.parentElement.hidden=profile!=='cyberpunk';controls.cameraMode.parentElement.hidden=profile==='cyberpunk';controls.cpStrict.parentElement.hidden=profile==='cyberpunk';controls.isolateSticks.parentElement.hidden=profile==='cyberpunk';steeringSettings.hidden=profile!=='cyberdrive';mobileLayout.hidden=profile!=='wow';menuButton.hidden=profile==='wow';menuButton.classList.toggle('on',menuMode);setIcon(menuButton,menuMode?'check':'menu',menuMode?'Return to gameplay':'Menu / dialogue controls');controls.autoRunButton.parentElement.hidden=profile!=='wow';wowSettings.hidden=profile!=='wow';if(profile!=='wow'||!settings.fadeControls||edit||!visible){hud.classList.remove('idle');clearTimeout(fadeTimer);fadeTimer=null;}extraButton.hidden=profile==='wow'||menuMode;vehicleButton.hidden=menuMode||!['cyberpunk','cyberdrive'].includes(profile);vehicleButton.classList.toggle('on',profile==='cyberdrive');vehicleButton.setAttribute('aria-pressed',String(profile==='cyberdrive'));setIcon(vehicleButton,'car',profile==='cyberdrive'?'Switch Cyberpunk on-foot layout':'Switch Cyberpunk driving layout');extraButton.classList.toggle('on',extras);extraButton.setAttribute('aria-pressed',String(extras));extraButton.title=extras?'Hide extra controls':'Show extra controls';power.classList.toggle('on',enabled);setIcon(power,'power',enabled?'Disconnect controller':'Connect controller');setIcon(eye,visible?'eye':'hidden',visible?'Hide controls / native touch':'Show controls');gear.classList.toggle('on',!panel.hidden);done.hidden=!edit;const compact=compactBar;compactButton.hidden=false;setIcon(compactButton,compact?'right':'left',compact?'Expand toolbar':'Collapse toolbar');power.hidden=compact&&enabled;eye.hidden=(compact&&profile!=='wow')||chatMode;power.hidden=power.hidden||chatMode;gear.hidden=false;compactButton.hidden=chatMode;vehicleButton.hidden=vehicleButton.hidden||compact;extraButton.hidden=extraButton.hidden||compact; if(profile==='wow'){compactButton.hidden=true;power.hidden=false;eye.hidden=true;gear.hidden=false;root.classList.add('wow-simple');}else root.classList.remove('wow-simple');if(isCyber()){compactButton.hidden=true;power.hidden=enabled;eye.hidden=true;vehicleButton.hidden=menuMode;extraButton.hidden=menuMode;menuButton.hidden=false;}if(sessionBlocked){power.hidden=false;gear.hidden=false;} const nav=nodes.get('menu_move'), select=nodes.get('mn_x');if(nav){nav.setAttribute('aria-label',isCyber()?'Dialogue joystick / D-pad up and down':'Menu navigation left stick');nav.querySelector('.menulabel').textContent=isCyber()?'D↑↓':'NAV';}if(select){select.setAttribute('aria-label',isCyber()?'Select dialogue / X':'X');select.title=isCyber()?'Select dialogue / X':'X';}update();if(!panel.hidden)status.textContent+=(settings.cameraMode==='screen'?'\nStream surface: '+(streamBounds()?'detected':'not detected'):'');}
