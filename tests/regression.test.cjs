@@ -24,10 +24,10 @@ function boot(selected='wow',saved={}) {
   const context={window,document,Navigator,navigator:window.navigator,localStorage:{getItem:k=>storage.get(k)??null,setItem:(k,v)=>storage.set(k,v)},performance:{now:()=>now},setTimeout(fn,ms){timers.set(++next,{fn,at:now+ms});return next;},clearTimeout:id=>timers.delete(id),Element:class {}};
   const anchor='  if(document.body)mount();';
   assert.ok(source.includes(anchor),'test hook location changed');
-  const hook="globalThis.api={analyzeRecent,profiles,configs,profileStore,loadProfile,read,btn,reset,driveSteering,cyberVector,claimThreshold,installPhysicalBridge,get physicalStatus(){return physicalStatusText();},get profile(){return profile;},get settings(){return settings;},get cameraClaimed(){return !!screenGesture?.claimed;},get rightPending(){return !!itemRight;},activate(){enabled=true;visible=true;panel={hidden:true};root={classList:{add(){},remove(){}}};hitBounds={left:0,top:0,right:500,bottom:300};hitAt=Infinity;},suspend(){sessionBlocked=true;},resume(){sessionBlocked=false;},setMode(mode){settings.axisMode=mode;},setAxis(x){axes[0]=x;}};\n";
+  const hook="globalThis.api={analyzeRecent,profiles,configs,profileStore,loadProfile,read,btn,reset,driveSteering,cyberVector,claimThreshold,installPhysicalBridge,get physicalStatus(){return physicalStatusText();},get profile(){return profile;},get settings(){return settings;},get cameraClaimed(){return !!screenGesture?.claimed;},get rightPending(){return !!itemRight;},activate(){enabled=true;visible=true;panel={hidden:true};root={classList:{add(){},remove(){}}};hitBounds={left:0,top:0,right:500,bottom:300,width:500,height:300};hitAt=Infinity;},suspend(){sessionBlocked=true;},resume(){sessionBlocked=false;},setMode(mode){settings.axisMode=mode;},setAxis(x){axes[0]=x;}, fakeStick(){hud={getBoundingClientRect:()=>({left:0,top:0,right:500,bottom:300,width:500,height:300})};const e={style:{left:'55px',top:'237px'},getBoundingClientRect:()=>({left:13,top:195,right:97,bottom:279,width:84,height:84}),addEventListener(){},contains:x=>x===e};const knob={style:{}};nodes.set('move',e);bindStick(e,'move',knob);return e;}};\n";
   vm.runInNewContext(source.replace(anchor,hook+anchor),context);
   function advance(ms){now+=ms;for(const [id,t] of [...timers])if(t.at<=now){timers.delete(id);t.fn();}}
-  function touch(type,x=100,y=100,id=1){const t={identifier:id,clientX:x,clientY:y};const e={type,changedTouches:[t],touches:type==='touchend'||type==='touchcancel'?[]:[t],cancelable:true,composedPath:()=>[],preventDefault(){this.prevented=true;},stopImmediatePropagation(){this.stopped=true;}};for(const fn of listeners.get(type)||[]){fn(e);if(e.stopped)break;}return e;}
+  function touch(type,x=100,y=100,id=1,target=null){const t={identifier:id,clientX:x,clientY:y,target};const e={type,changedTouches:[t],touches:type==='touchend'||type==='touchcancel'?[]:[t],cancelable:true,composedPath:()=>target?[target]:[],stopPropagation(){},preventDefault(){this.prevented=true;},stopImmediatePropagation(){this.stopped=true;}};for(const fn of listeners.get(type)||[]){fn(e);if(e.stopped)break;}return e;}
   return {api:context.api,advance,touch,mouseEvents,target,document,signalMotion,failMotion:()=>{failMotion=true;}};
 }
 test('valid JavaScript and matching diagnostics version',()=>{new vm.Script(source);const version=source.match(/@version\s+([\d.]+)/)[1];assert.ok(source.includes("scriptVersion:'"+version+"'"));assert.ok(source.includes("a.download='Cloud-Touch-v'+"));assert.ok(!source.includes('function setDrag('));});
@@ -52,7 +52,7 @@ test('live analysis does not flag sparse or unavailable evidence',()=>{const {ap
 
 test('WoW swipe during hold never emits right mouse',()=>{const {api,advance,touch,mouseEvents}=boot();api.activate();touch('touchstart');advance(300);touch('touchmove',150);assert.equal(api.cameraClaimed,true);advance(300);touch('touchend',150);assert.equal(api.cameraClaimed,false);assert.equal(mouseEvents.length,0);});
 
-test('Cyberpunk precision defaults migrate while explicit custom values and positions survive',()=>{const {api}=boot('cyberpunk',{cpAimScale:.7,cpStop:45,cpDoubleTap:260});assert.equal(api.settings.cpAimScale,.45);assert.equal(api.settings.cpStop,30);assert.equal(api.settings.cpDoubleTap,320);const custom=boot('cyberpunk',{cpAimScale:.55,cpStop:35,cpDoubleTap:300}).api.settings;assert.equal(custom.cpAimScale,.55);assert.equal(custom.cpStop,35);assert.equal(custom.cpDoubleTap,300);const drive=boot('cyberdrive',{cpSteerTravel:.65,cpSteering:1.65}).api.settings;assert.equal(drive.cpSteerTravel,1.3);assert.equal(drive.cpSteering,2.15);assert.deepEqual(plain(drive.positions.move),[14,75]);});
+test('Cyberpunk precision defaults migrate while explicit custom values and positions survive',()=>{const {api}=boot('cyberpunk',{cpAimScale:.7,cpStop:45,cpDoubleTap:260});assert.equal(api.settings.cpAimScale,.45);assert.equal(api.settings.cpStop,30);assert.equal(api.settings.cpDoubleTap,320);const custom=boot('cyberpunk',{cpAimScale:.55,cpStop:35,cpDoubleTap:300}).api.settings;assert.equal(custom.cpAimScale,.55);assert.equal(custom.cpStop,35);assert.equal(custom.cpDoubleTap,300);const drive=boot('cyberdrive',{cpSteerTravel:.65,cpSteering:1.65}).api.settings;assert.equal(drive.cpSteerTravel,1.60);assert.equal(drive.cpSteering,2.40);assert.deepEqual(plain(drive.positions.move),[14,75]);});
 test('Combat camera fine corrections while ADS and hipfire preserve fast turns and direction',()=>{const {api}=boot('cyberpunk');api.activate();api.settings.swipeGain=4;const mag=(dx,dy=0)=>Math.hypot(...api.cyberVector(dx,dy,16));const hip=mag(1.6);api.btn(6,1);assert.ok(mag(1.6)<hip*.6);assert.ok(mag(1.6)>.05);assert.equal(api.claimThreshold(3,16),2);assert.ok(mag(40)>.9);assert.ok(api.cyberVector(-1.6,0,16)[0]<0);api.btn(6,0);api.btn(7,1);assert.ok(mag(1.6)<hip);api.reset();assert.equal(api.read().find(Boolean).buttons[7].pressed,false);});
 test('Longer steering travel and progressive curve reduce same-distance input without losing full lock',()=>{const {api}=boot('cyberdrive');const old=api.driveSteering(40/(88*.65),0,.035,1.65,0,true).output;const improved=api.driveSteering(40/(88*api.settings.cpSteerTravel),0,.035,api.settings.cpSteering,0,true).output;assert.ok(improved<old*.6);assert.equal(api.driveSteering(1,0,.035,2.15,0,true).output,1);assert.equal(api.driveSteering(-1,0,.035,2.15,0,true).output,-1);assert.equal(api.driveSteering(0,.8,.035,2.15,0,true).output,0);});
 
@@ -114,4 +114,59 @@ test('Cyberpunk double-tap still honors a custom tap window',()=>{
   touch('touchstart',360,140,1);advance(25);touch('touchend',360,140,1);
   advance(226);touch('touchstart',360,140,2);
   assert.equal(api.read().find(Boolean).buttons[7].pressed,false);
+});
+
+test('both Cyberpunk profiles float the stick to the first left-side touch and restore it on cancel',()=>{
+  for(const profile of ['cyberpunk','cyberdrive']){
+    const {api,touch,advance}=boot(profile);api.activate();const e=api.fakeStick();
+    const pad=()=>api.read().find(Boolean);
+    touch('touchstart',155,195,1);
+    assert.equal(e.style.left,'155px',profile);
+    assert.equal(e.style.top,'195px',profile);
+    touch('touchstart',352,125,2);
+    advance(25);touch('touchmove',368,138,2);
+    const look=pad().axes[2];assert.notEqual(look,0,profile);
+    advance(3);touch('touchmove',176,195,1);
+    assert.ok(pad().axes[0]>0,profile);assert.equal(pad().axes[2],look,profile);
+    touch('touchcancel',176,195,1);
+    assert.equal(pad().axes[0],0,profile);assert.equal(e.style.left,'55px',profile);
+    touch('touchend',368,138,2);
+    touch('touchstart',188,210,3);
+    assert.equal(e.style.left,'188px',profile);
+    api.reset();assert.equal(e.style.left,'55px',profile);
+  }
+});
+
+test('direct touch on the Cyberpunk stick also floats the visual base',()=>{
+  const {api,touch}=boot('cyberdrive');api.activate();
+  const e=api.fakeStick();
+  touch('touchstart',62,220,1,e);
+  assert.equal(e.style.left,'62px');assert.equal(e.style.top,'220px');
+  touch('touchend',62,220,1,e);
+  assert.equal(e.style.left,'55px');assert.equal(e.style.top,'237px');
+});
+
+test('drive migration changes only the old precision pairing and leaves other profiles alone',()=>{
+  const fixed=boot('cyberdrive',{cpPrecision135:true,cpSteerTravel:1.30,cpSteering:2.15,moveOrigin:'fixed'}).api.settings;
+  assert.equal(fixed.moveOrigin,'floating');
+  assert.equal(fixed.cpSteerTravel,1.60);assert.equal(fixed.cpSteering,2.40);
+  const custom=boot('cyberdrive',{cpPrecision135:true,cpSteerTravel:1.30,cpSteering:2.25}).api.settings;
+  assert.equal(custom.cpSteerTravel,1.30);assert.equal(custom.cpSteering,2.25);
+  const once=boot('cyberdrive',{cpPrecision135:true,cpDrive140:true,cpSteerTravel:1.30,cpSteering:2.15}).api.settings;
+  assert.equal(once.cpSteerTravel,1.30);assert.equal(once.cpSteering,2.15);
+  assert.equal(boot('standard',{moveOrigin:'fixed'}).api.settings.moveOrigin,'fixed');
+});
+
+test('longer steering travel softens midrange while retaining full steering',()=>{
+  const {api,touch}=boot('cyberdrive');api.activate();api.fakeStick();
+  const pad=()=>api.read().find(Boolean);
+  const prev=api.driveSteering(55/(84*1.30),0,.035,2.15,0,true).output;
+  api.btn(7,1);
+  touch('touchstart',155,195,1);
+  touch('touchmove',210,195,1);
+  assert.ok(pad().axes[0]>0&&pad().axes[0]<prev*.8);
+  touch('touchmove',290,195,1);assert.equal(pad().axes[0],1);
+  touch('touchmove',20,195,1);assert.equal(pad().axes[0],-1);
+  touch('touchend',20,195,1);assert.equal(pad().axes[0],0);
+  assert.equal(pad().buttons[7].pressed,true);
 });
