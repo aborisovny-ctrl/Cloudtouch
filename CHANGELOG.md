@@ -1,5 +1,9 @@
 # Changelog
 
+## 1.1.41 — Optional gameplay video with synchronized diagnostics
+- Start gameplay clip records the active game video, where Safari exposes a readable source, and starts the local input log if needed. It does not record audio, overlays, browser chrome or the device screen.
+- Captures up to 30 seconds; supports local preview and video export with the corresponding JSON and clip time offsets. No uploads or game control changes. Live iPhone compatibility still needs verification.
+
 ## 1.1.40 — Floating Cyberpunk movement and gentler driving
 - The movement/steering stick follows the initial thumb touch in both Cyberpunk layouts, including touches starting on the stick. The driving layout also accepts touches on the left play area.
 - Precision steering increases travel from 1.30 to 1.60 stick diameters and uses a softer steering curve. Only the old default pairing migrates; custom tuning and the other presets are preserved.
