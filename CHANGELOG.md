@@ -1,5 +1,10 @@
 # Changelog
 
+## 1.1.39 — Cyberpunk double-tap fire tuning
+- Recognize a slightly shaky initial tap without delaying the camera or adding any controls. Larger or longer swipes, including an out-and-back swipe, do not arm fire.
+- A quick second tap keeps virtual RT visible to the stream for at least 110 ms. Holding the second tap continues to fire and aim; cancellation still releases immediately.
+- All six profile layouts, saved timing preferences, and the Action button integration are unchanged. iPhone gameplay validation is pending.
+
 ## 1.1.38 — Integrated deferred Action button bridge
 - Restore the opt-in Reduce Motion bridge inside the single userscript, but initialize its settings and listener only after normal HUD and recovery startup, in an isolated guarded callback. Do not change orientation or focus logic. No separate probe is needed.
 - Off by default; 250 ms shot, toggle burst capped at 3 seconds, or ADS toggle for on-foot Cyberpunk only. Count preference signals even when disabled; expose local bridge status and last result. Existing reset and touch-fire ownership remain.
