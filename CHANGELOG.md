@@ -1,5 +1,10 @@
 # Changelog
 
+## 1.1.40 — Floating Cyberpunk movement and gentler driving
+- The movement/steering stick follows the initial thumb touch in both Cyberpunk layouts, including touches starting on the stick. The driving layout also accepts touches on the left play area.
+- Precision steering increases travel from 1.30 to 1.60 stick diameters and uses a softer steering curve. Only the old default pairing migrates; custom tuning and the other presets are preserved.
+- Double-tap fire, pedals, layout positions and other profiles are unchanged. iPhone gameplay validation is pending.
+
 ## 1.1.39 — Cyberpunk double-tap fire tuning
 - Recognize a slightly shaky initial tap without delaying the camera or adding any controls. Larger or longer swipes, including an out-and-back swipe, do not arm fire.
 - A quick second tap keeps virtual RT visible to the stream for at least 110 ms. Holding the second tap continues to fire and aim; cancellation still releases immediately.
