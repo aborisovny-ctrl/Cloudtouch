@@ -10,7 +10,7 @@ const plain = x => JSON.parse(JSON.stringify(x));
 function boot(selected='wow',saved={}) {
   let now=1000, next=0;
   const timers=new Map(), listeners=new Map();
-  const storage=new Map([['cloud-touch-profile-v110',selected],...keys.map((k,i)=>[k,JSON.stringify({opacity:.25+i*.1,positions:{move:[10+i,75]},...(names[i]===selected?saved:{})})])]);
+  const storage=new Map([['cloud-touch-profile-v110',selected],...keys.map((k,i)=>[k,JSON.stringify({opacity:.25+i*.1,positions:{move:[10+i,75]},cpGameTune153:true,...(names[i]===selected?saved:{})})])]);
   class Navigator { getGamepads(){return [];} }
   const window={addEventListener(type,fn){if(!listeners.has(type))listeners.set(type,[]);listeners.get(type).push(fn);}};
   window.top=window;window.navigator=new Navigator();
@@ -22,7 +22,7 @@ function boot(selected='wow',saved={}) {
   const context={window,document,Navigator,navigator:window.navigator,localStorage:{getItem:k=>storage.get(k)??null,setItem:(k,v)=>storage.set(k,v)},performance:{now:()=>now},innerWidth:500,innerHeight:300,setInterval(){return ++next;},clearInterval(){},setTimeout(fn,ms){timers.set(++next,{fn,at:now+ms});return next;},clearTimeout:id=>timers.delete(id),Element:class {}};
   const anchor='  if(document.body)mount();';
   assert.ok(source.includes(anchor),'test hook location changed');
-  const hook="globalThis.api={analyzeRecent,profiles,configs,profileStore,loadProfile,read,btn,reset,driveSteering,driveControlSize,fitCyberPair,cyberVector,claimThreshold,pedalPressure,combinedPressure,radialVector,activeConfig,cyberStopDelay,setContext(mode){reset();contextMode=mode;config=activeConfig();},setMenu(mode){reset();menuMode=!!mode;menuNavMode=mode||'dialogue';config=activeConfig();},fakeButton(id){if(!hud)hud={append(){}};else if(!hud.append)hud.append=()=>{};makeControl(activeConfig().find(c=>c[0]===id)||configs[profile].find(c=>c[0]===id));return nodes.get(id);},startRecording,stopRecording,get report(){return report;},get profile(){return profile;},get settings(){return settings;},get cameraClaimed(){return !!screenGesture?.claimed;},get rightPending(){return !!itemRight;},activate(){enabled=true;visible=true;panel={hidden:true};root={classList:{add(){},remove(){}}};hitBounds={left:0,top:0,right:500,bottom:300,width:500,height:300};hitAt=Infinity;},suspend(){sessionBlocked=true;},resume(){sessionBlocked=false;},setMode(mode){settings.axisMode=mode;},setAxis(x){axes[0]=x;}, fakeStick(){hud={getBoundingClientRect:()=>({left:0,top:0,right:500,bottom:300,width:500,height:300})};const e={style:{left:'55px',top:'237px'},getBoundingClientRect:()=>({left:13,top:195,right:97,bottom:279,width:84,height:84}),addEventListener(){},contains:x=>x===e};const knob={style:{}};e.knob=knob;nodes.set('move',e);bindStick(e,'move',knob);return e;}};\n";
+  const hook="globalThis.api={analyzeRecent,profiles,configs,profileStore,loadProfile,read,btn,reset,driveSteering,driveControlSize,fitCyberPair,cyberVector,claimThreshold,pedalPressure,combinedPressure,radialVector,applyGameSteering,restoreGameSteering,markProblem,activeConfig,cyberStopDelay,setContext(mode){reset();contextMode=mode;config=activeConfig();},setMenu(mode){reset();menuMode=!!mode;menuNavMode=mode||'dialogue';config=activeConfig();},fakeButton(id){if(!hud)hud={append(){}};else if(!hud.append)hud.append=()=>{};makeControl(activeConfig().find(c=>c[0]===id)||configs[profile].find(c=>c[0]===id));return nodes.get(id);},startRecording,stopRecording,get report(){return report;},get profile(){return profile;},get settings(){return settings;},get cameraClaimed(){return !!screenGesture?.claimed;},get rightPending(){return !!itemRight;},activate(){enabled=true;visible=true;panel={hidden:true};root={classList:{add(){},remove(){}}};hitBounds={left:0,top:0,right:500,bottom:300,width:500,height:300};hitAt=Infinity;},suspend(){sessionBlocked=true;},resume(){sessionBlocked=false;},setMode(mode){settings.axisMode=mode;},setAxis(x){axes[0]=x;}, fakeStick(){hud={getBoundingClientRect:()=>({left:0,top:0,right:500,bottom:300,width:500,height:300})};const e={style:{left:'55px',top:'237px'},getBoundingClientRect:()=>({left:13,top:195,right:97,bottom:279,width:84,height:84}),addEventListener(){},contains:x=>x===e};const knob={style:{}};e.knob=knob;nodes.set('move',e);bindStick(e,'move',knob);return e;}};\n";
   vm.runInNewContext(source.replace(anchor,hook+anchor),context);
   function advance(ms){now+=ms;for(const [id,t] of [...timers])if(t.at<=now){timers.delete(id);t.fn();}}
   function touch(type,x=100,y=100,id=1,target=null){const t={identifier:id,clientX:x,clientY:y,target};const e={type,timeStamp:now,changedTouches:[t],touches:type==='touchend'||type==='touchcancel'?[]:[t],cancelable:true,composedPath:()=>target?[target]:[],stopPropagation(){},preventDefault(){this.prevented=true;},stopImmediatePropagation(){this.stopped=true;}};for(const fn of listeners.get(type)||[]){fn(e);if(e.stopped)break;}return e;}
@@ -477,4 +477,20 @@ test('combined pedal supports steering simultaneously, crosses neutral and reset
  pointer('pointermove',380,242,11,pedal);assert.equal(pad().buttons[7].value,0);assert.equal(pad().buttons[6].value,1);assert.equal(pad().axes[0],steering);
  pointer('pointercancel',380,242,11,pedal);assert.equal(pad().buttons[6].value,0);assert.equal(pad().axes[0],steering);
  pointer('pointerdown',380,178,12,pedal);api.reset();assert.equal(pad().buttons[7].value,0);assert.equal(pad().buttons[6].value,0);assert.equal(pad().axes[0],0);
+});
+
+
+test('game calibration migrates driving once with an exact backup and no layout or pedal changes',()=>{
+ const {api}=boot('cyberdrive',{cpGameTune153:false,cpStudio148:true,cpDrive143:true,cpDrive146:true,cpDrive140:true,cpPrecision135:true,cpSteerTravel:1.5,cpSteering:2.1,cpSteerDead:.03,cpWheelResponse:.14,cpWheelOuterBoost:.1,cpSteerComp:.03,cpWheelFilter:true,cpCombinedPedal:true,cpCombinedDead:.09,cpDriveStickSize:1.5,positions:{move:[14,76],cd_combined:[86,84]}});
+ const s=api.settings;assert.equal(s.cpSteering,1.85);assert.equal(s.cpSteerTravel,1.5);assert.equal(s.cpSteerDead,.015);assert.equal(s.cpWheelResponse,.05);assert.equal(s.cpSteerComp,0);assert.equal(s.cpWheelOuterBoost,.20);assert.equal(s.cpWheelFilter,false);assert.equal(s.cpCombinedPedal,true);assert.equal(s.cpCombinedDead,.09);assert.equal(s.cpDriveStickSize,1.5);assert.deepEqual(plain(s.positions.move),[14,76]);
+ assert.equal(s.cpGameTunePrevious.cpSteering,2.1);api.applyGameSteering(s);assert.equal(s.cpGameTunePrevious.cpWheelResponse,.14);
+ assert.equal(api.restoreGameSteering(s),true);assert.equal(s.cpSteering,2.1);assert.equal(s.cpWheelResponse,.14);assert.equal(s.cpWheelFilter,true);assert.equal(s.cpSteerComp,.03);assert.equal(s.cpGameTune153,true);assert.equal(api.restoreGameSteering(s),false);
+});
+test('calibration is never automatically applied to on-foot profile or to a previously migrated driver',()=>{
+ const on=boot('cyberpunk',{cpGameTune153:false,cpSteering:2.3}).api.settings;assert.equal(on.cpSteering,2.3);assert.equal(on.cpGameTunePrevious,undefined);
+ const drive=boot('cyberdrive',{cpGameTune153:true,cpSteering:2.3,cpSteerTravel:1.4}).api.settings;assert.equal(drive.cpSteering,2.3);assert.equal(drive.cpSteerTravel,1.4);assert.equal(drive.cpGameTunePrevious,undefined);
+});
+test('steering comparison start and end markers are retained in exported diagnostics',()=>{
+ const {api,advance}=boot('cyberdrive');api.activate();api.startRecording();advance(100);api.markProblem('steering-test-start');advance(300);api.markProblem('steering-test-end');advance(10);api.stopRecording();
+ assert.deepEqual(plain(api.report.markers.map(m=>m.type)),['steering-test-start','steering-test-end']);
 });
