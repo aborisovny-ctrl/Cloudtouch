@@ -1,5 +1,9 @@
 # Changelog
 
+## 1.1.45 — Pedal placement and right-thumb Sprint/Crouch
+- Only driving gas and brake are enlarged; restore the normal visual stick size while keeping the wider floating steering start zone and Balanced tuning. The default pedals sit lower and farther apart.
+- On-foot Sprint and Crouch are visible on the right at their original sizes, with unchanged Xbox bindings and an independent automatic sprint gesture. Other controls retain their positions and sizing.
+
 ## 1.1.44 — Remove unused capture and Action button experiments
 - Removed gameplay video recording, preview, and video ZIP export. Live analysis still records opt-in controller and stream statistics to JSON.
 - Removed the iPhone Action button / Reduce Motion bridge, related settings, and diagnostic counters. No changes to double-tap shooting, Balanced steering, pedal sizes, saved layouts, or other game profiles.
