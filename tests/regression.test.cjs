@@ -22,7 +22,7 @@ function boot(selected='wow',saved={}) {
   const context={window,document,Navigator,navigator:window.navigator,localStorage:{getItem:k=>storage.get(k)??null,setItem:(k,v)=>storage.set(k,v)},performance:{now:()=>now},innerWidth:500,innerHeight:300,setInterval(){return ++next;},clearInterval(){},setTimeout(fn,ms){timers.set(++next,{fn,at:now+ms});return next;},clearTimeout:id=>timers.delete(id),Element:class {}};
   const anchor='  if(document.body)mount();';
   assert.ok(source.includes(anchor),'test hook location changed');
-  const hook="globalThis.api={analyzeRecent,profiles,configs,profileStore,loadProfile,read,btn,reset,driveSteering,driveControlSize,fitCyberPair,cyberVector,claimThreshold,pedalPressure,radialVector,activeConfig,cyberStopDelay,setContext(mode){reset();contextMode=mode;config=activeConfig();},setMenu(mode){reset();menuMode=!!mode;menuNavMode=mode||'dialogue';config=activeConfig();},fakeButton(id){if(!hud)hud={append(){}};else if(!hud.append)hud.append=()=>{};makeControl(configs[profile].find(c=>c[0]===id));return nodes.get(id);},startRecording,stopRecording,get report(){return report;},get profile(){return profile;},get settings(){return settings;},get cameraClaimed(){return !!screenGesture?.claimed;},get rightPending(){return !!itemRight;},activate(){enabled=true;visible=true;panel={hidden:true};root={classList:{add(){},remove(){}}};hitBounds={left:0,top:0,right:500,bottom:300,width:500,height:300};hitAt=Infinity;},suspend(){sessionBlocked=true;},resume(){sessionBlocked=false;},setMode(mode){settings.axisMode=mode;},setAxis(x){axes[0]=x;}, fakeStick(){hud={getBoundingClientRect:()=>({left:0,top:0,right:500,bottom:300,width:500,height:300})};const e={style:{left:'55px',top:'237px'},getBoundingClientRect:()=>({left:13,top:195,right:97,bottom:279,width:84,height:84}),addEventListener(){},contains:x=>x===e};const knob={style:{}};e.knob=knob;nodes.set('move',e);bindStick(e,'move',knob);return e;}};\n";
+  const hook="globalThis.api={analyzeRecent,profiles,configs,profileStore,loadProfile,read,btn,reset,driveSteering,driveControlSize,fitCyberPair,cyberVector,claimThreshold,pedalPressure,combinedPressure,radialVector,activeConfig,cyberStopDelay,setContext(mode){reset();contextMode=mode;config=activeConfig();},setMenu(mode){reset();menuMode=!!mode;menuNavMode=mode||'dialogue';config=activeConfig();},fakeButton(id){if(!hud)hud={append(){}};else if(!hud.append)hud.append=()=>{};makeControl(activeConfig().find(c=>c[0]===id)||configs[profile].find(c=>c[0]===id));return nodes.get(id);},startRecording,stopRecording,get report(){return report;},get profile(){return profile;},get settings(){return settings;},get cameraClaimed(){return !!screenGesture?.claimed;},get rightPending(){return !!itemRight;},activate(){enabled=true;visible=true;panel={hidden:true};root={classList:{add(){},remove(){}}};hitBounds={left:0,top:0,right:500,bottom:300,width:500,height:300};hitAt=Infinity;},suspend(){sessionBlocked=true;},resume(){sessionBlocked=false;},setMode(mode){settings.axisMode=mode;},setAxis(x){axes[0]=x;}, fakeStick(){hud={getBoundingClientRect:()=>({left:0,top:0,right:500,bottom:300,width:500,height:300})};const e={style:{left:'55px',top:'237px'},getBoundingClientRect:()=>({left:13,top:195,right:97,bottom:279,width:84,height:84}),addEventListener(){},contains:x=>x===e};const knob={style:{}};e.knob=knob;nodes.set('move',e);bindStick(e,'move',knob);return e;}};\n";
   vm.runInNewContext(source.replace(anchor,hook+anchor),context);
   function advance(ms){now+=ms;for(const [id,t] of [...timers])if(t.at<=now){timers.delete(id);t.fn();}}
   function touch(type,x=100,y=100,id=1,target=null){const t={identifier:id,clientX:x,clientY:y,target};const e={type,timeStamp:now,changedTouches:[t],touches:type==='touchend'||type==='touchcancel'?[]:[t],cancelable:true,composedPath:()=>target?[target]:[],stopPropagation(){},preventDefault(){this.prevented=true;},stopImmediatePropagation(){this.stopped=true;}};for(const fn of listeners.get(type)||[]){fn(e);if(e.stopped)break;}return e;}
@@ -453,4 +453,28 @@ test('menu contexts can switch without changing saved gameplay positions',()=>{
   assert.ok(api.activeConfig().some(c=>c[0]==='menu_move'));api.setMenu('inventory');assert.ok(api.activeConfig().some(c=>c[0]==='menu_scroll'));api.setMenu(null);
   assert.ok(api.activeConfig().some(c=>c[0]==='cp_use'));api.setContext('gameplay');
   assert.deepEqual(plain(api.settings.positions),original);
+});
+
+
+test('combined pedal pressure is symmetric, centered, progressive and mutually exclusive',()=>{
+ const {api}=boot('cyberdrive');const at=y=>api.combinedPressure(y,210,32,.08,1);
+ assert.equal(at(210).gas,0);assert.equal(at(210).brake,0);assert.equal(at(208).gas,0);
+ assert.equal(at(178).gas,1);assert.equal(at(178).brake,0);assert.equal(at(242).gas,0);assert.equal(at(242).brake,1);
+ for(let d=0;d<=32;d++){const a=at(210-d),b=at(210+d);assert.equal(a.gas,b.brake);assert.equal(a.brake,0);assert.equal(b.gas,0);}
+});
+test('combined mode replaces both pedals without modifying saved positions or other profiles',()=>{
+ const {api}=boot('cyberdrive',{cpCombinedPedal:true,cpStudio148:true,positions:{cd_gas:[93,85],cd_brake:[78,85]}});
+ const ids=api.activeConfig().map(c=>c[0]);assert.ok(ids.includes('cd_combined'));assert.ok(!ids.includes('cd_gas'));assert.ok(!ids.includes('cd_brake'));assert.ok(ids.includes('move'));assert.deepEqual(plain(api.settings.positions.cd_gas),[93,85]);
+ api.setMenu('dialogue');assert.ok(!api.activeConfig().some(c=>c[0]==='cd_combined'));api.setMenu(null);assert.ok(api.activeConfig().some(c=>c[0]==='cd_combined'));
+ assert.ok(!boot('cyberpunk',{cpCombinedPedal:true}).api.activeConfig().some(c=>c[0]==='cd_combined'));
+});
+test('combined pedal supports steering simultaneously, crosses neutral and resets safely',()=>{
+ const {api,touch,pointer}=boot('cyberdrive',{cpCombinedPedal:true});api.activate();api.fakeStick();const pedal=api.fakeButton('cd_combined'),pad=()=>api.read().find(Boolean);
+ pointer('pointerdown',380,210,11,pedal);assert.equal(pad().buttons[7].value,0);assert.equal(pad().buttons[6].value,0);
+ touch('touchstart',175,195,1);touch('touchmove',220,195,1);const steering=pad().axes[0];assert.ok(steering>0);
+ pointer('pointermove',380,178,11,pedal);assert.equal(pad().buttons[7].value,1);assert.equal(pad().buttons[6].value,0);assert.equal(pad().axes[0],steering);
+ pointer('pointermove',380,210,11,pedal);assert.equal(pad().buttons[7].value,0);assert.equal(pad().buttons[6].value,0);
+ pointer('pointermove',380,242,11,pedal);assert.equal(pad().buttons[7].value,0);assert.equal(pad().buttons[6].value,1);assert.equal(pad().axes[0],steering);
+ pointer('pointercancel',380,242,11,pedal);assert.equal(pad().buttons[6].value,0);assert.equal(pad().axes[0],steering);
+ pointer('pointerdown',380,178,12,pedal);api.reset();assert.equal(pad().buttons[7].value,0);assert.equal(pad().buttons[6].value,0);assert.equal(pad().axes[0],0);
 });
