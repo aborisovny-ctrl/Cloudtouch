@@ -250,7 +250,7 @@ test('opt-in JSON still reports live controls without any capture metadata',()=>
   const {api,advance}=boot('cyberdrive',oldBalanced);api.activate();api.startRecording();
   advance(20);api.btn(7,1);api.read();advance(120);api.btn(7,0);api.stopRecording();
   const r=api.report;
-  assert.equal(r.scriptVersion,'1.1.48');
+  assert.equal(r.scriptVersion,source.match(/@version\s+([\d.]+)/)[1]);
   assert.equal(r.initial.cpSteerTravel,1.50);
   assert.equal(r.samples[0].buttonPressesSeen[7],1);
   assert.equal(r.samples[0].buttonReleases[7],1);
@@ -350,4 +350,10 @@ test('wheel rotation, immediate reversal, neutral release and pedal independence
   touch('touchstart',175,195,2);touch('touchmove',120,195,2);assert.ok(pad().axes[0]<0);
   touch('touchcancel',120,195,2);assert.equal(pad().axes[0],0);assert.equal(e.knob.style.transition,'none');
   touch('touchstart',175,195,3);touch('touchmove',200,195,3);api.reset();assert.equal(pad().axes[0],0);assert.equal(e.knob.style.transform,'rotate(0deg)');
+});
+
+
+test('wheel maintains equal steering ratios near an edge',()=>{
+  const get=(x,delta)=>{const {api,touch}=boot('cyberdrive',oldBalanced);api.activate();api.fakeStick();touch('touchstart',x,195,1);touch('touchmove',x+delta,195,1);return api.read().find(Boolean).axes[0];};
+  assert.equal(get(30,-25),-get(30,25));assert.equal(get(30,25),get(175,25));
 });
