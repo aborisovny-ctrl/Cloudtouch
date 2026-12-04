@@ -30,7 +30,7 @@ function boot(opts={}){
   const globals={document:doc,window,navigator:window.navigator,innerWidth:900,innerHeight:500,getComputedStyle:()=>({}),Blob,
     performance:{now:()=>now},setTimeout:(f,m)=>begin(f,m,false),clearTimeout:clear,setInterval:(f,m)=>begin(f,m,true),clearInterval:clear,
     localStorage:{getItem:k=>store.get(k)||null,setItem:(k,v)=>store.set(k,v)}};
-  const hook="globalThis.api={startGameplayClip,stopGameplayClip,startRecording,stopRecording,markProblem,get clip(){return clip;},get file(){return clipFile;},get status(){return clipStatus;},get report(){return report;},get recording(){return recording;}};\n";
+  const hook="globalThis.api={zipClip,startGameplayClip,stopGameplayClip,startRecording,stopRecording,markProblem,get clip(){return clip;},get file(){return clipFile;},get status(){return clipStatus;},get report(){return report;},get recording(){return recording;}};\n";
   vm.runInNewContext(source.replace('  if(document.body)mount();',hook+'  if(document.body)mount();'),globals);
   return {api:globals.api,last,video,clock,counts:()=>({made,draws,ended}),hide(){doc.hidden=true;for(const f of events.get('visibilitychange')||[])f();}};
 }
@@ -51,12 +51,12 @@ test('opt-in clip clones video only, aligns existing JSON and exports matching n
   assert.equal(api.file.filename,api.report.clipName+'.mp4');
   assert.equal(counts().ended,1);
 });
-test('canvas fallback records gameplay frames, stops at 30 seconds, keeps JSON active',()=>{
+test('canvas fallback records gameplay frames, stops at six seconds, keeps JSON active',()=>{
   const {api,last,clock,counts}=boot({canvas:true,webm:true});
   assert.equal(api.startGameplayClip(),true);
   assert.equal(api.clip.meta.source,'video-canvas');
   assert.equal(api.clip.meta.startMs,0);
-  clock(30000);
+  clock(6000);
   assert.ok(counts().draws>50);
   assert.equal(api.clip.meta.reason,'time-limit');
   last.encoder.done(20);
@@ -87,8 +87,34 @@ test('empty, oversized or errored recordings do not offer bogus files',()=>{
     const {api,last}=boot();
     api.startGameplayClip();
     if(mode==='error')last.encoder.onerror();
-    else{api.stopGameplayClip();last.encoder.done(mode==='empty'?0:4800000);}
+    else{api.stopGameplayClip();last.encoder.done(mode==='empty'?0:2500001);}
     assert.equal(api.file,null);
     assert.equal(api.recording.gameplayClip.status,'unavailable');
   }
+});
+
+test('short capture stops at the soft size bound and retains final chunks only under hard bound',()=>{
+  const {api,last}=boot();
+  api.startGameplayClip();
+  last.encoder.part(1550000);
+  assert.equal(api.clip.meta.reason,'size-limit');
+  last.encoder.done(320000);
+  assert.equal(api.file.blob.size,1870000);
+});
+test('video ZIP round-trips through a standard unzip implementation',async ()=>{
+  const {api}=boot();
+  const original=Buffer.from('small clip test payload');
+  const blob=await api.zipClip({filename:'clip.mp4',blob:new Blob([original])});
+  assert.equal(blob.type,'application/zip');
+  const {spawnSync}=require('node:child_process');
+  const r=spawnSync('unzip',['-p','/dev/stdin','clip.mp4'],{input:Buffer.from(await blob.arrayBuffer())});
+  if(r.status===0){assert.deepEqual(r.stdout,original);return;}
+  const os=require('node:os'),dir=fs.mkdtempSync(path.join(os.tmpdir(),'ct-clip-test-'));
+  try{
+    const filename=path.join(dir,'clip.zip');
+    fs.writeFileSync(filename,Buffer.from(await blob.arrayBuffer()));
+    const extracted=spawnSync('unzip',['-p',filename,'clip.mp4']);
+    assert.equal(extracted.status,0,extracted.stderr?.toString());
+    assert.deepEqual(extracted.stdout,original);
+  }finally{fs.rmSync(dir,{recursive:true,force:true});}
 });
