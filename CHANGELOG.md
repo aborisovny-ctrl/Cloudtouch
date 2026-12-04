@@ -1,5 +1,9 @@
 # Changelog
 
+## 1.1.48 — Apply the Layout Studio draft
+- Use the approved coordinates for both Cyberpunk profiles, preserving all unlisted controls and settings. Driving uses the exported size choices; steering travel, gamepad mappings and gestures are unchanged.
+- Streamline the Cyberpunk styling, with consistent outlines and prompt labels and a subtle distinction for the pedals. Where needed on narrow screens, slightly reduce Pause or reverse-camera size instead of moving their anchors.
+
 ## 1.1.47 — Larger visible driving stick
 - Cyberpunk driving gets a larger visible floating stick with its own visual-size slider. Normalized steering travel, on-foot stick, pedal sizes, and button positions remain unchanged. The visual increase is capped on narrow displays to leave room for other buttons.
 
