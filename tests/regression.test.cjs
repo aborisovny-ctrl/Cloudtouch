@@ -24,7 +24,7 @@ function boot(selected='wow',saved={}) {
   const context={window,document,Navigator,navigator:window.navigator,localStorage:{getItem:k=>storage.get(k)??null,setItem:(k,v)=>storage.set(k,v)},performance:{now:()=>now},setTimeout(fn,ms){timers.set(++next,{fn,at:now+ms});return next;},clearTimeout:id=>timers.delete(id),Element:class {}};
   const anchor='  if(document.body)mount();';
   assert.ok(source.includes(anchor),'test hook location changed');
-  const hook="globalThis.api={analyzeRecent,profiles,configs,profileStore,loadProfile,read,btn,reset,driveSteering,cyberVector,claimThreshold,installPhysicalBridge,get physicalStatus(){return physicalStatusText();},get profile(){return profile;},get settings(){return settings;},get cameraClaimed(){return !!screenGesture?.claimed;},get rightPending(){return !!itemRight;},activate(){enabled=true;visible=true;panel={hidden:true};root={classList:{add(){},remove(){}}};hitBounds={left:0,top:0,right:500,bottom:300,width:500,height:300};hitAt=Infinity;},suspend(){sessionBlocked=true;},resume(){sessionBlocked=false;},setMode(mode){settings.axisMode=mode;},setAxis(x){axes[0]=x;}, fakeStick(){hud={getBoundingClientRect:()=>({left:0,top:0,right:500,bottom:300,width:500,height:300})};const e={style:{left:'55px',top:'237px'},getBoundingClientRect:()=>({left:13,top:195,right:97,bottom:279,width:84,height:84}),addEventListener(){},contains:x=>x===e};const knob={style:{}};nodes.set('move',e);bindStick(e,'move',knob);return e;}};\n";
+  const hook="globalThis.api={analyzeRecent,profiles,configs,profileStore,loadProfile,read,btn,reset,driveSteering,driveControlSize,cyberVector,claimThreshold,installPhysicalBridge,get physicalStatus(){return physicalStatusText();},get profile(){return profile;},get settings(){return settings;},get cameraClaimed(){return !!screenGesture?.claimed;},get rightPending(){return !!itemRight;},activate(){enabled=true;visible=true;panel={hidden:true};root={classList:{add(){},remove(){}}};hitBounds={left:0,top:0,right:500,bottom:300,width:500,height:300};hitAt=Infinity;},suspend(){sessionBlocked=true;},resume(){sessionBlocked=false;},setMode(mode){settings.axisMode=mode;},setAxis(x){axes[0]=x;}, fakeStick(){hud={getBoundingClientRect:()=>({left:0,top:0,right:500,bottom:300,width:500,height:300})};const e={style:{left:'55px',top:'237px'},getBoundingClientRect:()=>({left:13,top:195,right:97,bottom:279,width:84,height:84}),addEventListener(){},contains:x=>x===e};const knob={style:{}};nodes.set('move',e);bindStick(e,'move',knob);return e;}};\n";
   vm.runInNewContext(source.replace(anchor,hook+anchor),context);
   function advance(ms){now+=ms;for(const [id,t] of [...timers])if(t.at<=now){timers.delete(id);t.fn();}}
   function touch(type,x=100,y=100,id=1,target=null){const t={identifier:id,clientX:x,clientY:y,target};const e={type,changedTouches:[t],touches:type==='touchend'||type==='touchcancel'?[]:[t],cancelable:true,composedPath:()=>target?[target]:[],stopPropagation(){},preventDefault(){this.prevented=true;},stopImmediatePropagation(){this.stopped=true;}};for(const fn of listeners.get(type)||[]){fn(e);if(e.stopped)break;}return e;}
@@ -169,4 +169,71 @@ test('longer steering travel softens midrange while retaining full steering',()=
   touch('touchmove',20,195,1);assert.equal(pad().axes[0],-1);
   touch('touchend',20,195,1);assert.equal(pad().axes[0],0);
   assert.equal(pad().buttons[7].pressed,true);
+});
+
+const oldBalanced={cpSteerTravel:1.05,cpSteering:1.85,cpSteerDead:.035,cpSteerComp:0,cpSteerAdaptive:true,size:1.4};
+
+test('exact Balanced auto-updates, but custom center, Quick, Precision and on-foot tuning do not',()=>{
+  const m=boot('cyberdrive',oldBalanced).api.settings;
+  assert.equal(m.cpSteerTravel,1.25);
+  assert.equal(m.cpSteering,2.10);
+  assert.equal(m.cpSteerDead,.020);
+  assert.deepEqual(plain(m.positions.move),[14,75]);
+  for(const mix of [{cpSteerDead:.03},{cpSteerAdaptive:false},{cpSteerComp:.06},{cpDrive143:true},{cpSteerTravel:1.60,cpSteering:2.40},{cpPrecision135:true,cpSteerTravel:.65,cpSteering:1.65}]){
+    const original={...oldBalanced,...mix};
+    const updated=boot('cyberdrive',original).api.settings;
+    for(const k of ['cpSteerTravel','cpSteering','cpSteerDead','cpSteerComp','cpSteerAdaptive'])assert.equal(updated[k],original[k],k);
+  }
+  assert.equal(boot('cyberpunk',oldBalanced).api.settings.cpSteerTravel,1.05);
+});
+
+test('Balanced gentles small corrections on each side and still reaches full lock with gas held',()=>{
+  const {api,touch}=boot('cyberdrive',oldBalanced);
+  api.activate();api.fakeStick();api.btn(7,1);
+  const pad=()=>api.read().find(Boolean);
+  const old12=api.driveSteering(12/(75*1.05),0,.035,1.85,0,true).output;
+  const old32=api.driveSteering(32/(75*1.05),0,.035,1.85,0,true).output;
+  touch('touchstart',155,195,1);
+  touch('touchmove',167,195,1);
+  assert.ok(pad().axes[0]>.025&&pad().axes[0]<old12*.9);
+  touch('touchmove',123,195,1);
+  assert.ok(pad().axes[0]<-.1&&Math.abs(pad().axes[0])<old32*.85);
+  touch('touchmove',260,195,1);assert.equal(pad().axes[0],1);
+  touch('touchmove',50,195,1);assert.equal(pad().axes[0],-1);
+  touch('touchend',50,195,1);assert.equal(pad().axes[0],0);
+  assert.equal(pad().buttons[7].pressed,true);
+});
+
+test('Balanced keeps an edge-start drag from immediately hitting full lock',()=>{
+  const {api,touch}=boot('cyberdrive',oldBalanced);
+  api.activate();api.fakeStick();
+  touch('touchstart',30,200,1);touch('touchmove',5,200,1);
+  const axis=api.read().find(Boolean).axes[0];
+  assert.ok(axis<-.1&&axis>-.35);
+});
+
+test('driving-only extended touch region floats steering without changing the on-foot partition',()=>{
+  for(const p of ['cyberdrive','cyberpunk']){
+    const {api,touch}=boot(p);api.activate();const e=api.fakeStick();
+    touch('touchstart',225,195,1);
+    touch('touchmove',240,195,1);
+    assert.equal(e.style.left,p==='cyberdrive'?'225px':'55px');
+    assert.equal(api.read().find(Boolean).axes[0]>0,p==='cyberdrive');
+    touch('touchcancel',240,195,1);
+    assert.equal(api.read().find(Boolean).axes[0],0);
+  }
+});
+
+test('larger steer and pedal targets retain default pedal spacing at tested mobile widths',()=>{
+  const api=boot('cyberdrive',oldBalanced).api;
+  for(const [w,h] of [[956,415],[667,375],[460,400]]){
+    assert.ok(api.driveControlSize('move',88*1.4,w,h)>Math.min(88*1.4,h*.25));
+    const gas=api.driveControlSize('cd_gas',56*1.4,w,h),brake=api.driveControlSize('cd_brake',50*1.4,w,h);
+    if(w>=667){
+      assert.ok(gas>Math.min(56*1.4,h*.145));
+      assert.ok(brake>Math.min(50*1.4,h*.145));
+    }
+    assert.ok((gas+brake)/2<w*.13);
+    assert.equal(api.driveControlSize('cd_handbrake',44*1.4,w,h),null);
+  }
 });
