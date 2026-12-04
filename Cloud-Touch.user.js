@@ -674,9 +674,8 @@ if(!g.claimed){if(Math.hypot(x-g.startX,y-g.startY)<swipeThreshold())return fals
         // Keep the steering calibration independent of the larger visible control.
         const base=Math.min(88*wowNum('cpSteerReferenceSize',settings.size,.65,1.4),bounds.height*.25);
         const travel=Math.max(20,base*wowNum('cpSteerTravel',1.60,.35,1.8));
-        const min=Math.max(12,travel*.72);
-        // Near a screen edge don't compress the Balanced steering curve into a few pixels.
-        steerLeft=Math.max(min,Math.min(travel,originX-bounds.left));steerRight=Math.max(min,Math.min(travel,bounds.right-originX));steerPrevious=0;knob.style.transition='none';knob.style.transform='rotate(0deg)';
+        // Real-wheel feel: identical degrees per pixel in either direction, even near an edge.
+        steerLeft=steerRight=travel;steerPrevious=0;knob.style.transition='none';knob.style.transform='rotate(0deg)';
       }
       current=k;active.set(k,end);lastX=x;lastY=y;lastAt=performance.now();touchStartAt=lastAt;touchStartX=x;touchStartY=y;tapMoved=false;dialogueArmed=true;
       if(id==='move'&&profile==='cyberpunk'&&!menuMode&&!edit){sprintArmed=lastAt-lastMoveTap<350;lastMoveTap=-Infinity;}
