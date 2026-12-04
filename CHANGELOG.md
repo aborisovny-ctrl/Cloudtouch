@@ -1,5 +1,9 @@
 # Changelog
 
+## 1.1.44 — Remove unused capture and Action button experiments
+- Removed gameplay video recording, preview, and video ZIP export. Live analysis still records opt-in controller and stream statistics to JSON.
+- Removed the iPhone Action button / Reduce Motion bridge, related settings, and diagnostic counters. No changes to double-tap shooting, Balanced steering, pedal sizes, saved layouts, or other game profiles.
+
 ## 1.1.43 — Finer Balanced steering and larger driving controls
 - Balanced gains longer horizontal travel and a softer response while keeping a narrower center dead zone. On-screen edge starts no longer turn hard from very short swipes. Older exact Balanced values migrate; other tuning is retained.
 - Expanded floating steering start area from 43% to 48% of the stream. Larger driving stick and gas/brake have separate size sliders. Existing HUD positions, control bindings, on-foot controls and recording are unchanged.
