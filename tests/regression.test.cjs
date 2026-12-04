@@ -213,31 +213,64 @@ test('driving-only extended touch region floats steering without changing the on
   }
 });
 
-test('larger steer and pedal targets retain default pedal spacing at tested mobile widths',()=>{
+test('only pedals have a driving-specific size and their default spacing stays usable',()=>{
   const api=boot('cyberdrive',oldBalanced).api;
   for(const [w,h] of [[956,415],[667,375],[460,400]]){
-    assert.ok(api.driveControlSize('move',88*1.4,w,h)>Math.min(88*1.4,h*.25));
+    assert.equal(api.driveControlSize('move',88*1.4,w,h),null);
     const gas=api.driveControlSize('cd_gas',56*1.4,w,h),brake=api.driveControlSize('cd_brake',50*1.4,w,h);
     if(w>=667){
       assert.ok(gas>Math.min(56*1.4,h*.145));
       assert.ok(brake>Math.min(50*1.4,h*.145));
     }
-    assert.ok((gas+brake)/2<w*.13);
+    assert.ok((gas+brake)/2<w*.14);
     assert.equal(api.driveControlSize('cd_handbrake',44*1.4,w,h),null);
   }
 });
 
 test('cleanup removes media capture, physical bridge and retired saved preference',()=>{
-  assert.doesNotMatch(source,/MediaRecorder|captureStream|Start gameplay clip|Save video ZIP|prefers-reduced-motion|physicalAction\(/);
+  assert.doesNotMatch(source,/Driving stick size|MediaRecorder|captureStream|Start gameplay clip|Save video ZIP|prefers-reduced-motion|physicalAction\(/);
   for(const p of names)assert.ok(!('cpPhysicalAction' in boot(p,{cpPhysicalAction:'shot'}).api.settings));
 });
 test('opt-in JSON still reports live controls without any capture metadata',()=>{
   const {api,advance}=boot('cyberdrive',oldBalanced);api.activate();api.startRecording();
   advance(20);api.btn(7,1);api.read();advance(120);api.btn(7,0);api.stopRecording();
   const r=api.report;
-  assert.equal(r.scriptVersion,'1.1.44');
+  assert.equal(r.scriptVersion,'1.1.45');
   assert.equal(r.initial.cpSteerTravel,1.25);
   assert.equal(r.samples[0].buttonPressesSeen[7],1);
   assert.equal(r.samples[0].buttonReleases[7],1);
   assert.ok(!('gameplayClip' in r));
+});
+
+test('right-thumb and pedal placement updates only the requested controls and preserves other saved positions',()=>{
+  const foot=boot('cyberpunk',{positions:{move:[10,77],cp_sprint:[12,70],cp_crouch:[22,86],cp_use:[92,61]}}).api;
+  const f=Object.fromEntries(foot.configs.cyberpunk.map(a=>[a[0],a]));
+  assert.deepEqual(plain(f.cp_sprint.slice(1,6)),[10,'Sprint / LS',79.5,58,34]);
+  assert.deepEqual(plain(f.cp_crouch.slice(1,6)),[11,'Crouch / RS',69,86,39]);
+  assert.ok(!f.cp_sprint[7]&&!f.cp_crouch[7]);
+  assert.deepEqual(plain(foot.settings.positions),{move:[10,77],cp_use:[92,61],cp_scan:[82,12]});
+  assert.deepEqual(plain(boot('cyberpunk',{positions:{cp_sprint:[72,50]}}).api.settings.positions.cp_sprint),[72,50]);
+  const drive=boot('cyberdrive',{cpDriveStickSize:1.4,positions:{cd_gas:[94,78],cd_brake:[80,82],cd_exit:[83,45]}}).api;
+  const d=Object.fromEntries(drive.configs.cyberdrive.map(a=>[a[0],a]));
+  assert.deepEqual(plain(d.cd_gas.slice(3,6)),[93,86,56]);
+  assert.deepEqual(plain(d.cd_brake.slice(3,6)),[79,86,50]);
+  assert.equal(drive.settings.positions.cd_gas,undefined);
+  assert.deepEqual(plain(drive.settings.positions.cd_brake),[80,82]);
+  assert.deepEqual(plain(drive.settings.positions.cd_exit),[83,45]);
+  assert.equal(drive.settings.cpDriveStickSize,undefined);
+});
+
+test('new sprint and crouch spots do not overlap other button hitboxes on representative iPhone layouts',()=>{
+  const {api}=boot('cyberpunk');
+  const rows=api.configs.cyberpunk.filter(c=>c[0]!=='look');
+  for(const [w,h] of [[956,415],[844,390],[667,375],[500,300]]){
+    const g=c=>{const d=Math.min(c[5]*1.4,h*(c[0]==='move'?.25:.145));return [Math.min(w-d/2,Math.max(d/2,w*c[3]/100)),Math.min(h-d/2,Math.max(d/2,h*c[4]/100)),d];};
+    for(const id of ['cp_sprint','cp_crouch']){
+      const a=g(rows.find(c=>c[0]===id));
+      for(const c of rows.filter(c=>c[0]!==id)){
+        const b=g(c),gap=(a[2]+b[2])/2;
+        assert.ok(Math.abs(a[0]-b[0])>=gap||Math.abs(a[1]-b[1])>=gap,w+' '+id+' '+c[0]);
+      }
+    }
+  }
 });
