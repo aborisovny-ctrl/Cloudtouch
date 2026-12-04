@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         Cloud Touch — WoW / FPS / Action RPG
 // @namespace    local.wow.touch
-// @version      1.1.45
+// @version      1.1.46
 // @description  Manual multi-game touch controller for GeForce NOW with independent profiles and two-thumb combat.
 // @match        https://play.geforcenow.com/*
 // @match        https://*.geforcenow.com/*
@@ -118,6 +118,20 @@
       }
       next.cpLayout145=true;
     }
+    if(!next.cpLayout146&&(p==='cyberpunk'||p==='cyberdrive')){
+      if(p==='cyberpunk'){
+        for(const id of ['cp_sprint','cp_crouch']){
+          const pos=next.positions[id];
+          if(Array.isArray(pos)&&(Number(pos[0])<55||Number(pos[1])<77))delete next.positions[id];
+        }
+        const call=next.positions.cp_right;
+        if(Array.isArray(call)&&call[0]===23&&call[1]===19)delete next.positions.cp_right;
+      }else{
+        const camera=next.positions.cd_camera;
+        if(Array.isArray(camera)&&camera[0]===69&&camera[1]===23)delete next.positions.cd_camera;
+      }
+      next.cpLayout146=true;
+    }
     if(p==='cyberdrive'){
       // Only migrate the exact old Balanced tuple. Precision, Quick and custom controls stay tuned.
       if(!next.cpDrive143){
@@ -125,6 +139,10 @@
           Object.assign(next,{cpSteerTravel:1.25,cpSteering:2.10,cpSteerDead:.020});
         }
         next.cpDrive143=true;
+      }
+      if(!next.cpDrive146){
+        if(Number(next.cpSteerTravel)===1.25&&Number(next.cpSteering)===2.10&&Number(next.cpSteerDead)===.020&&Number(next.cpSteerComp)===0&&next.cpSteerAdaptive)next.cpSteerTravel=1.50;
+        next.cpDrive146=true;
       }
       next.moveOrigin='floating';
       if(!next.cpDrive140){
@@ -188,7 +206,7 @@
     }
     return {profile:last?.profile||null,windowMs:ms,samples:rows.length,pollsPerSecond:ms?Math.round(polls*1000/ms):null,axisMeanMs:axisMean,releasedPresses:press,missedPresses:missed,videoFps:fps,videoDropPct:dropPct,cameraSaturationPct:saturation,findings};
   }
-  function buildReport(r,complete,reason){return {format:'cloud-touch-diagnostics-v2',scriptVersion:'1.1.45',complete,reason,durationMs:Math.round(performance.now()-r.start),samplePeriodMs:DIAG_INTERVAL,histogramUpperBoundsMs:limits,initial:r.initial,final:recordConfig(),configChanges:r.configChanges,markers:r.markers,sessionEvents:r.sessionEvents||[],touchRouting:r.touchRouting||[],touchRoutingOmitted:r.touchRoutingOmitted||0,samples:r.samples,recentAnalysis:analyzeRecent(r.samples),unfinishedButtonPresses:r.press.map(p=>!!p),limitations:'Controller API polls and video statistics are local observations, not proof of remote input or end-to-end latency. Loop delay includes background throttling. Camera reversals can be intentional. Touch routing includes rounded stream-relative positions, local event types and routing decisions, not screenshots or remote input confirmation.'};}
+  function buildReport(r,complete,reason){return {format:'cloud-touch-diagnostics-v2',scriptVersion:'1.1.46',complete,reason,durationMs:Math.round(performance.now()-r.start),samplePeriodMs:DIAG_INTERVAL,histogramUpperBoundsMs:limits,initial:r.initial,final:recordConfig(),configChanges:r.configChanges,markers:r.markers,sessionEvents:r.sessionEvents||[],touchRouting:r.touchRouting||[],touchRoutingOmitted:r.touchRoutingOmitted||0,samples:r.samples,recentAnalysis:analyzeRecent(r.samples),unfinishedButtonPresses:r.press.map(p=>!!p),limitations:'Controller API polls and video statistics are local observations, not proof of remote input or end-to-end latency. Loop delay includes background throttling. Camera reversals can be intentional. Touch routing includes rounded stream-relative positions, local event types and routing decisions, not screenshots or remote input confirmation.'};}
   function persistReport(value){try{localStorage.setItem(DIAG_KEY,JSON.stringify(value));checkpointState='Saved on device';}catch(_){checkpointState='Local save unavailable; export before closing';}}
   function checkpoint(){if(recording){persistReport(buildReport(recording,false,'checkpoint'));recording.lastCheckpoint=performance.now();}}
   function sampleRecording(final=false){if(!recording)return;const r=recording,now=performance.now(),b=r.bucket,dt=now-r.lastSample;if(dt<5)return;const current=recordConfig(),signature=JSON.stringify(current);if(signature!==r.configSignature){if(r.configChanges.length<200)r.configChanges.push({tMs:Math.round(now-r.start),settings:current});r.configSignature=signature;}b.loopDelayMs=Math.max(0,dt-DIAG_INTERVAL);const view=window.visualViewport;let stream=null;try{const rect=streamBounds();if(rect)stream=[round(rect.width),round(rect.height)];}catch(_){}r.samples.push({tMs:Math.round(now-r.start),intervalMs:Math.round(dt),profile,enabled,lab,visible,dragMode:false,chatMode,wheelMode,menuMode,autoRunning,sessionBlocked,recoveryState,editing:edit,pageHidden:document.hidden,settingsOpen:!!panel&&!panel.hidden,axisMode:settings.axisMode,cameraMode:settings.cameraMode,swipeGain:settings.swipeGain,viewport:[innerWidth,innerHeight],visualViewport:view?[round(view.width),round(view.height),round(view.scale)]:null,streamSize:stream,streamRect:(()=>{const q=streamBounds();return q?[round(q.left),round(q.top),round(q.width),round(q.height)]:null;})(),orientation:innerWidth>innerHeight?'landscape':'portrait',...b,pollGapMax:round(b.pollGapMax),axisReadMean:b.axisReadSamples?round(b.axisReadSum/b.axisReadSamples):null,axisReadMax:round(b.axisReadMax),axisReadSum:undefined,axisPeak:b.axisPeak.map(round),axisAbsSum:b.axisAbsSum.map(round),buttonHoldTotalMs:b.buttonHoldTotalMs.map(round),buttonFirstReadTotalMs:b.buttonFirstReadTotalMs.map(round),buttonFirstReadMaxMs:b.buttonFirstReadMaxMs.map(round),axes:axes.map(round),video:videoStats(r)});r.lastSample=now;r.bucket=newBucket();if(!final&&(now-r.start>=DIAG_MAX||r.samples.length>=600)){stopRecording('time-limit',false);return;}if(now-r.lastCheckpoint>=10000)checkpoint();recordRefresh();}
@@ -259,8 +277,8 @@ if(diagnostics)diagnostics.textContent=`Stick events: ${stickEvents} | Nonzero p
   const standard=[...common,st('a',0,'A',92,89,44,'A'),st('b',1,'B',83,89,44,'B'),st('x',2,'X',80,70,43,'X'),st('y',3,'Y',92,71,54,'Y'),st('lb',4,'LB',9,24,38,'LB'),st('rb',5,'RB',80,42,39,'RB'),st('lt',6,'LT',9,42,49,'LT'),st('rt',7,'RT',92,43,45,'RT'),st('ls',10,'LS',21,57,39,'LS'),st('rs',11,'RS',22,81,39,'RS'),st('menu',9,'Menu',58,12,35,'menu'),st('view',8,'View',42,12,35,'eye'),...[[12,'up',42,40],[13,'down',42,72],[14,'left',35,56],[15,'right',49,56]].map(([i,k,x,y])=>st(k,i,'D-pad '+k,x,y,37,k,true))];
   const cp=(...a)=>spec('cp',...a), cd=(...a)=>spec('cd',...a);
   // Cyberpunk Alternative scheme. Context-sensitive actions remain game-controlled.
-  const cyberpunk=[...common,cp('aim',6,'Aim / block / LT',68,62,49,'aim'),cp('jump',0,'Jump / A',92,84,44,'jump'),cp('use',2,'Interact / reload / X',92,58,44,'hand'),cp('dash',1,'Dodge / dash / B',82,84,44,'dodge'),cp('crouch',11,'Crouch / RS',69,86,39,'crouch'),cp('sprint',10,'Sprint / LS',79.5,58,34,'run'),cp('scan',4,'Hacking / scanner toggle / LB',82,12,44,'scan'),cp('gadget',5,'Combat gadget / RB',92,32,44,'grenade',true),cp('weapon',3,'Weapon / quick access / Y',82,32,41,'sword'),cp('heal',12,'Use item / D-pad up',23,35,42,'heal',true),cp('menu',9,'Pause / Menu',70,13,36,'pause'),cp('view',8,'Game menu / View',30,13,36,'menu'),...[[13,'down','Dialogue down / phone (hold)',42,72],[14,'left','D-pad left / radio',35,56],[15,'right','Call vehicle / garage (hold)',23,19]].map(([i,k,l,x,y])=>cp(k,i,l,x,y,37,k,true))];
-  const cyberdrive=[...common,cd('gas',7,'Accelerate / RT',93,86,56,'pedal'),cd('brake',6,'Brake / reverse / LT',79,86,50,'brake'),cd('handbrake',0,'Handbrake / A',94,49,44,'stop'),cd('exit',1,'Exit vehicle (hold) / B',82,49,42,'exit'),cd('horn',2,'Horn / reload / X',94,23,40,'horn'),cd('weapon',3,'Weapon / Y',82,23,40,'sword',true),cd('scan',4,'Scanner / aim in vehicle combat / LB',8,35,44,'scan',true),cd('radio',5,'Radio / fire in vehicle combat / RB',23,35,40,'radio'),cd('resetcam',10,'Reset camera / LS',23,56,39,'reset',true),cd('reversecam',11,'Reverse camera / RS',23,84,39,'eye',true),cd('view',8,'Game menu / View',30,13,36,'menu'),cd('menu',9,'Pause / Menu',70,13,36,'pause'),cd('camera',15,'Switch camera / D-pad right',69,23,40,'camera'),...[[12,'up',42,40],[13,'down',42,72],[14,'left',35,56]].map(([i,k,x,y])=>cd(k,i,'D-pad '+k,x,y,37,k,true))];
+  const cyberpunk=[...common,cp('aim',6,'Aim / block / LT',68,62,49,'aim'),cp('jump',0,'Jump / A',92,84,44,'jump'),cp('use',2,'Interact / reload / X',92,58,44,'hand'),cp('dash',1,'Dodge / dash / B',82,84,44,'dodge'),cp('crouch',11,'Crouch / RS',72,90,39,'crouch'),cp('sprint',10,'Sprint / LS',62,90,34,'run'),cp('scan',4,'Hacking / scanner toggle / LB',82,12,44,'scan'),cp('gadget',5,'Combat gadget / RB',92,32,44,'grenade',true),cp('weapon',3,'Weapon / quick access / Y',82,32,41,'sword'),cp('heal',12,'Use item / D-pad up',23,35,42,'heal',true),cp('menu',9,'Pause / Menu',70,13,36,'pause'),cp('view',8,'Game menu / View',30,13,36,'menu'),...[[13,'down','Dialogue down / phone (hold)',42,72],[14,'left','D-pad left / radio',35,56],[15,'right','Call vehicle / garage (hold)',19,19]].map(([i,k,l,x,y])=>cp(k,i,l,x,y,37,k,true))];
+  const cyberdrive=[...common,cd('gas',7,'Accelerate / RT',93,86,56,'pedal'),cd('brake',6,'Brake / reverse / LT',79,86,50,'brake'),cd('handbrake',0,'Handbrake / A',94,49,44,'stop'),cd('exit',1,'Exit vehicle (hold) / B',82,49,42,'exit'),cd('horn',2,'Horn / reload / X',94,23,40,'horn'),cd('weapon',3,'Weapon / Y',82,23,40,'sword',true),cd('scan',4,'Scanner / aim in vehicle combat / LB',8,35,44,'scan',true),cd('radio',5,'Radio / fire in vehicle combat / RB',23,35,40,'radio'),cd('resetcam',10,'Reset camera / LS',23,56,39,'reset',true),cd('reversecam',11,'Reverse camera / RS',23,84,39,'eye',true),cd('view',8,'Game menu / View',30,13,36,'menu'),cd('menu',9,'Pause / Menu',70,13,36,'pause'),cd('camera',15,'Switch camera / D-pad right',65,30,40,'camera'),...[[12,'up',42,40],[13,'down',42,72],[14,'left',35,56]].map(([i,k,x,y])=>cd(k,i,'D-pad '+k,x,y,37,k,true))];
   const configs={wow,starfield,witcher,cyberpunk,cyberdrive,standard};let config=configs[profile];
   const mn=(...a)=>spec('mn',...a);
   const menuConfig=[['menu_move','stick','Menu navigation left stick',14,73,90],['menu_scroll','stick','Scroll / right stick',86,73,90],mn('up',12,'D-pad up',33,34,44,'up'),mn('down',13,'D-pad down',33,72,44,'down'),mn('left',14,'D-pad left',26,53,44,'left'),mn('right',15,'D-pad right',40,53,44,'right'),mn('a',0,'Confirm / A',70,73,52,'A'),mn('b',1,'Back / B',70,48,48,'B'),mn('x',2,'X',58,73,40,'X'),mn('y',3,'Y',58,48,40,'Y'),mn('lb',4,'Previous tab / LB',25,16,40,'LB'),mn('rb',5,'Next tab / RB',75,16,40,'RB'),mn('view',8,'View',43,17,34,'eye'),mn('menu',9,'Menu',57,17,34,'pause')];
@@ -463,7 +481,7 @@ if(!g.claimed){if(Math.hypot(x-g.startX,y-g.startY)<swipeThreshold())return fals
     cpTapTravel(g,x,y);
     return now-g.startedAt<=200&&g.maxTravel<=6&&g.tapPath<=10;
   }
-  function cpLeft(x){const r=hitStream();return r&&x<r.left+r.width*(profile==='cyberdrive'?.48:.43);}
+  function cpLeft(x){const r=hitStream();return r&&x<r.left+r.width*.43;}
   let compatGuard=null, wowSwipeGuard=null;
   // Pass the original down/up lifecycle to GFN, but prevent browser compatibility clicks after a confirmed swipe.
   function wowGuard(x,y,sx,sy){wowSwipeGuard={x,y,sx,sy,until:performance.now()+400};}
@@ -620,7 +638,7 @@ if(!g.claimed){if(Math.hypot(x-g.startX,y-g.startY)<swipeThreshold())return fals
         // Keep the steering calibration independent of the larger visible control.
         const base=Math.min(88*settings.size,bounds.height*.25);
         const travel=Math.max(20,base*wowNum('cpSteerTravel',1.60,.35,1.8));
-        const min=Number(settings.cpSteerTravel)===1.25&&Number(settings.cpSteering)===2.10?travel*.60:12;
+        const min=Number(settings.cpSteerTravel)===1.50&&Number(settings.cpSteering)===2.10?travel*.72:12;
         // Near a screen edge don't compress the Balanced steering curve into a few pixels.
         steerLeft=Math.max(min,Math.min(travel,originX-bounds.left));steerRight=Math.max(min,Math.min(travel,bounds.right-originX));steerPrevious=0;
       }
@@ -764,7 +782,7 @@ if(!g.claimed){if(Math.hypot(x-g.startX,y-g.startY)<swipeThreshold())return fals
     slider('Swipe threshold (Cyberpunk px)','cpThreshold',2,15,1,cpSettings);slider('Camera stop delay (Cyberpunk ms)','cpStop',20,80,5,cpSettings);slider('Aim camera multiplier','cpAimScale',.2,1,.05,cpSettings);slider('Fast turn response boost','cpTurnBoost',.6,2.5,.05,cpSettings);check('Drag action buttons / pedals to look','cpDragLook',cpSettings);slider('Double-tap fire window (ms)','cpDoubleTap',180,400,20,cpSettings);
     cpSettings.append(action('Restore camera defaults',()=>{reset('cyber-camera-preset');Object.assign(settings,{cpPrecision:true,cpStrict:true,cpThreshold:3,cpStop:30,cpAimScale:.45,cpTurnBoost:1.2,cpDoubleTap:320,cpAimToggle:true,cpDragLook:true});for(const [k,e] of Object.entries(controls)){if(e.type==='checkbox')e.checked=!!settings[k];else e.value=settings[k];}save();sync();}));panel.append(cpSettings);
     const steeringSettings=make('details');steeringSettings.append(make('summary','','Driving joystick'));
-    steeringSettings.append(make('div','hint','Horizontal steering only. Longer travel = finer corrections. The adaptive filter rejects small thumb tremors but responds immediately to larger corrections, center and reversals. No vehicle speed telemetry is available.'));
+    steeringSettings.append(make('div','hint','Horizontal steering only. Longer travel takes more thumb movement to reach full lock without changing stick size. Start a little in from the edge for full travel both ways. The adaptive filter rejects small thumb tremors but responds immediately to larger corrections, center and reversals. No vehicle speed telemetry is available.'));
     slider('Gas and brake size','cpDrivePedalSize',1,1.5,.05,steeringSettings);
     slider('Steering travel (base joystick diameters)','cpSteerTravel',.35,1.8,.05,steeringSettings);
     slider('Steering response curve (1 = linear)','cpSteering',1,2.5,.05,steeringSettings);
@@ -772,7 +790,7 @@ if(!g.claimed){if(Math.hypot(x-g.startX,y-g.startY)<swipeThreshold())return fals
     slider('Game dead-zone compensation (optional)','cpSteerComp',0,.25,.01,steeringSettings);
     check('Adaptive thumb jitter filter','cpSteerAdaptive',steeringSettings);
     function steeringPreset(travel,exponent,dead=.035){reset('steering-preset');Object.assign(settings,{cpSteerTravel:travel,cpSteering:exponent,cpSteerDead:dead,cpSteerComp:0,cpSteerAdaptive:true});for(const k of ['cpSteerTravel','cpSteering','cpSteerDead','cpSteerComp','cpSteerAdaptive']){const e=controls[k];if(e.type==='checkbox')e.checked=!!settings[k];else e.value=settings[k];}save();sync();}
-    steeringSettings.append(action('Balanced steering',()=>steeringPreset(1.25,2.10,.020)),action('Precision steering',()=>steeringPreset(1.60,2.40)),action('Quick steering',()=>steeringPreset(.65,1.65)),make('div','hint','Presets adjust only local joystick response.'));
+    steeringSettings.append(action('Balanced steering',()=>steeringPreset(1.50,2.10,.020)),action('Precision steering',()=>steeringPreset(1.60,2.40)),action('Quick steering',()=>steeringPreset(.65,1.65)),make('div','hint','Presets adjust only local joystick response.'));
     panel.append(steeringSettings);
     panel.append(wowSettings);panel.append(mobileLayout);check('Invert camera horizontally','invertX');check('Invert camera vertically','invertY');check('Isolate swipe input','isolateSticks');check('Show auto-run','autoRunButton');select('Controller reporting','axisMode',[['snapshot','Snapshot'],['fresh','Fresh'],['live','Live']],advanced);advanced.append(make('div','hint','If taps or camera conflict, use Dedicated swipe pad or the native camera setting. Screen swipe requires a visible video/canvas. There are no static protected areas.'));panel.append(advanced);
 
