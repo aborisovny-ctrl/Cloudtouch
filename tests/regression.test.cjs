@@ -146,8 +146,8 @@ test('drive migration changes only the old precision pairing and leaves other pr
   assert.equal(boot('standard',{moveOrigin:'fixed'}).api.settings.moveOrigin,'fixed');
 });
 
-test('longer steering travel softens midrange while retaining full steering',()=>{
-  const {api,touch}=boot('cyberdrive');api.activate();api.fakeStick();
+test('longer steering travel softens midrange with initial assist disabled while retaining full steering',()=>{
+  const {api,touch}=boot('cyberdrive',{cpWheelResponse:0});api.activate();api.fakeStick();
   const pad=()=>api.read().find(Boolean);
   const prev=api.driveSteering(55/(84*1.30),0,.035,2.15,0,true).output;
   api.btn(7,1);
@@ -176,8 +176,8 @@ test('exact Balanced auto-updates, but custom center, Quick, Precision and on-fo
   assert.equal(boot('cyberpunk',oldBalanced).api.settings.cpSteerTravel,1.05);
 });
 
-test('Balanced gentles small corrections on each side and still reaches full lock with gas held',()=>{
-  const {api,touch}=boot('cyberdrive',oldBalanced);
+test('Balanced with assist disabled retains legacy fine corrections and full lock with gas held',()=>{
+  const {api,touch}=boot('cyberdrive',{...oldBalanced,cpWheelResponse:0});
   api.activate();api.fakeStick();api.btn(7,1);
   const pad=()=>api.read().find(Boolean);
   const old12=api.driveSteering(12/(75*1.05),0,.035,1.85,0,true).output;
@@ -356,4 +356,21 @@ test('wheel rotation, immediate reversal, neutral release and pedal independence
 test('wheel maintains equal steering ratios near an edge',()=>{
   const get=(x,delta)=>{const {api,touch}=boot('cyberdrive',oldBalanced);api.activate();api.fakeStick();touch('touchstart',x,195,1);touch('touchmove',x+delta,195,1);return api.read().find(Boolean).axes[0];};
   assert.equal(get(30,-25),-get(30,25));assert.equal(get(30,25),get(175,25));
+});
+
+
+test('initial response assist is continuous, monotonic, symmetric and neutral at rest',()=>{
+  const {api}=boot('cyberdrive');assert.equal(api.settings.cpWheelResponse,.10);
+  for(const exponent of [1,1.85,2.5])for(const assist of [0,.10,.18]){
+    const calc=x=>api.driveSteering(x,0,.02,exponent,0,false,assist).output;
+    assert.equal(calc(0),0);assert.equal(calc(.02),0);assert.equal(calc(1),1);assert.equal(calc(-1),-1);
+    let prev=0;for(let i=1;i<=1000;i++){const x=i/1000,y=calc(x);assert.ok(y>=prev);assert.ok(Math.abs(y-prev)<.01);if(y)assert.equal(calc(-x),-y);prev=y;}
+  }
+  const legacy=api.driveSteering(.10,0,.02,1.85,0,false,0).output;
+  const improved=api.driveSteering(.10,0,.02,1.85,0,false,.10).output;
+  assert.ok(improved>legacy*2);
+});
+test('initial assist increases actual first drag signal without altering wheel angle or full lock',()=>{
+  const run=assist=>{const {api,touch}=boot('cyberdrive',{cpWheelResponse:assist,cpSteerTravel:1.5,cpSteering:1.85,cpSteerDead:.02});api.activate();const e=api.fakeStick();const pad=()=>api.read().find(Boolean);touch('touchstart',175,195,1);touch('touchmove',186,195,1);const out=pad().axes[0],angle=e.knob.style.transform;touch('touchmove',375,195,1);assert.equal(pad().axes[0],1);touch('touchend',375,195,1);assert.equal(pad().axes[0],0);return {out,angle};};
+  const old=run(0),next=run(.10);assert.ok(next.out>old.out*2);assert.equal(old.angle,next.angle);
 });
