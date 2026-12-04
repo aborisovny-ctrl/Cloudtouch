@@ -1,5 +1,22 @@
 # Changelog
 
+## 1.1.51 — Gameplay refinement
+- Driving: retain the anchored wheel, symmetric steering and existing saved positions; add an adjustable outer-turn boost, long-travel Responsive preset, wheel opacity, independent graphic scale and adjustable visual self-centering. The axis always returns to neutral on release; the visual animation never delays the signal.
+- Optional analog gas and brake: touch within a pedal and slide vertically to vary trigger pressure. The upper edge is full pressure; lower edge is zero. Release/cancel/reset returns the trigger to zero. Digital full-pressure pedals remain the default. Pedal drag-to-look is suspended while analog mode is enabled.
+- Cyberpunk on foot: independent hip-fire multiplier (0.85 default), hip-fire stop delay (25 ms default), optional horizontal-drift suppression, and manual sprint priority. Existing aimed multiplier and double-tap fire are retained in gameplay mode.
+- Context toolbar: cycle Gameplay → Interaction → Weapon → Gameplay. Interaction mode disables double-tap shooting; Weapon mode shows Y only, hold and drag to select with the right stick, release to finish. Menu toolbar cycles Dialogue → Inventory → Gameplay. These are manual layout changes, not automatic game-state detection.
+- Optional hold-Exit shortcut switches to on-foot after a 700 ms release; disabled by default because vehicle state is not observable.
+- Optional secondary-control dimming/fading and independent wheel graphic sizing reduce HUD obstruction without changing the user's saved anchors. Existing drag-to-edit remains available.
+- Diagnostics: separate steering handler time, compatible event timestamp age, first local poll delay, overwritten-before-poll updates, direction reversals, pedal pressure, and new steering/pedal issue markers. Existing video counters, touch ownership counters and session event logs remain. Safari cached-page restoration clears held inputs before resuming.
+- Validation: 61 regression cases passed in a simulated JavaScript environment; live Safari/GeForce NOW compatibility, radial selection behavior and remote response latency are not yet verified.
+
+## 1.1.50 — Responsive wheel
+- Continuous initial-response assist (0.10 default) increases smaller steering signals without shortening full-lock travel.
+
+## 1.1.49 — Steering wheel
+- Animated anchored wheel, symmetric horizontal travel, immediate countersteering and neutral release.
+
+
 ## 1.1.48 — Apply the Layout Studio draft
 - Use the approved coordinates for both Cyberpunk profiles, preserving all unlisted controls and settings. Driving uses the exported size choices; steering travel, gamepad mappings and gestures are unchanged.
 - Streamline the Cyberpunk styling, with consistent outlines and prompt labels and a subtle distinction for the pedals. Where needed on narrow screens, slightly reduce Pause or reverse-camera size instead of moving their anchors.
