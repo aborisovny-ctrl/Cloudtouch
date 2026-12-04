@@ -1,5 +1,9 @@
 # Changelog
 
+## 1.1.42 — Smaller clips for mobile sharing
+- Gameplay clips now stop after six seconds or sooner at the byte target. Video exports are capped at 2.5 MB. Safari may not honor the lower requested encoding rate.
+- Save video ZIP wraps the same small clip for attachment as a document if direct video upload is unavailable. JSON remains a separate download. Controls are unchanged.
+
 ## 1.1.41 — Optional gameplay video with synchronized diagnostics
 - Start gameplay clip records the active game video, where Safari exposes a readable source, and starts the local input log if needed. It does not record audio, overlays, browser chrome or the device screen.
 - Captures up to 30 seconds; supports local preview and video export with the corresponding JSON and clip time offsets. No uploads or game control changes. Live iPhone compatibility still needs verification.
