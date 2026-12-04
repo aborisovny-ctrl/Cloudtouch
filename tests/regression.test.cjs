@@ -164,7 +164,7 @@ const oldBalanced={cpSteerTravel:1.05,cpSteering:1.85,cpSteerDead:.035,cpSteerCo
 
 test('exact Balanced auto-updates, but custom center, Quick, Precision and on-foot tuning do not',()=>{
   const m=boot('cyberdrive',oldBalanced).api.settings;
-  assert.equal(m.cpSteerTravel,1.25);
+  assert.equal(m.cpSteerTravel,1.50);
   assert.equal(m.cpSteering,2.10);
   assert.equal(m.cpSteerDead,.020);
   assert.deepEqual(plain(m.positions.move),[14,75]);
@@ -187,9 +187,9 @@ test('Balanced gentles small corrections on each side and still reaches full loc
   assert.ok(pad().axes[0]>.025&&pad().axes[0]<old12*.9);
   touch('touchmove',123,195,1);
   assert.ok(pad().axes[0]<-.1&&Math.abs(pad().axes[0])<old32*.85);
-  touch('touchmove',260,195,1);assert.equal(pad().axes[0],1);
-  touch('touchmove',50,195,1);assert.equal(pad().axes[0],-1);
-  touch('touchend',50,195,1);assert.equal(pad().axes[0],0);
+  touch('touchmove',280,195,1);assert.equal(pad().axes[0],1);
+  touch('touchmove',30,195,1);assert.equal(pad().axes[0],-1);
+  touch('touchend',30,195,1);assert.equal(pad().axes[0],0);
   assert.equal(pad().buttons[7].pressed,true);
 });
 
@@ -198,21 +198,35 @@ test('Balanced keeps an edge-start drag from immediately hitting full lock',()=>
   api.activate();api.fakeStick();
   touch('touchstart',30,200,1);touch('touchmove',5,200,1);
   const axis=api.read().find(Boolean).axes[0];
-  assert.ok(axis<-.1&&axis>-.35);
+  assert.ok(axis<-.08&&axis>-.25);
 });
 
-test('driving-only extended touch region floats steering without changing the on-foot partition',()=>{
+
+test('driving and on-foot retain the existing 43% floating capture region',()=>{
   for(const p of ['cyberdrive','cyberpunk']){
     const {api,touch}=boot(p);api.activate();const e=api.fakeStick();
-    touch('touchstart',225,195,1);
-    touch('touchmove',240,195,1);
-    assert.equal(e.style.left,p==='cyberdrive'?'225px':'55px');
-    assert.equal(api.read().find(Boolean).axes[0]>0,p==='cyberdrive');
+    touch('touchstart',225,195,1);touch('touchmove',240,195,1);
+    assert.equal(e.style.left,'55px','outside the capture region');
     touch('touchcancel',240,195,1);
-    assert.equal(api.read().find(Boolean).axes[0],0);
+    touch('touchstart',210,195,2);
+    assert.equal(e.style.left,'210px','inside the capture region');
+    touch('touchcancel',210,195,2);
   }
 });
-
+test('old Balanced now needs 20% more movement for full lock in either direction',()=>{
+  const saved={...oldBalanced,cpDrive143:true,cpSteerTravel:1.25,cpSteering:2.10,cpSteerDead:.020};
+  for(const sign of [-1,1]){
+    const {api,touch}=boot('cyberdrive',saved);api.activate();api.fakeStick();
+    assert.equal(api.settings.cpSteerTravel,1.50);
+    const pad=()=>api.read().find(Boolean);
+    touch('touchstart',175,195,1);
+    touch('touchmove',175+sign*94,195,1);
+    assert.ok(Math.abs(pad().axes[0])<.9);
+    touch('touchmove',175+sign*113,195,1);
+    assert.equal(pad().axes[0],sign);
+    touch('touchend',175+sign*113,195,1);assert.equal(pad().axes[0],0);
+  }
+});
 test('only pedals have a driving-specific size and their default spacing stays usable',()=>{
   const api=boot('cyberdrive',oldBalanced).api;
   for(const [w,h] of [[956,415],[667,375],[460,400]]){
@@ -235,8 +249,8 @@ test('opt-in JSON still reports live controls without any capture metadata',()=>
   const {api,advance}=boot('cyberdrive',oldBalanced);api.activate();api.startRecording();
   advance(20);api.btn(7,1);api.read();advance(120);api.btn(7,0);api.stopRecording();
   const r=api.report;
-  assert.equal(r.scriptVersion,'1.1.45');
-  assert.equal(r.initial.cpSteerTravel,1.25);
+  assert.equal(r.scriptVersion,'1.1.46');
+  assert.equal(r.initial.cpSteerTravel,1.50);
   assert.equal(r.samples[0].buttonPressesSeen[7],1);
   assert.equal(r.samples[0].buttonReleases[7],1);
   assert.ok(!('gameplayClip' in r));
@@ -245,11 +259,11 @@ test('opt-in JSON still reports live controls without any capture metadata',()=>
 test('right-thumb and pedal placement updates only the requested controls and preserves other saved positions',()=>{
   const foot=boot('cyberpunk',{positions:{move:[10,77],cp_sprint:[12,70],cp_crouch:[22,86],cp_use:[92,61]}}).api;
   const f=Object.fromEntries(foot.configs.cyberpunk.map(a=>[a[0],a]));
-  assert.deepEqual(plain(f.cp_sprint.slice(1,6)),[10,'Sprint / LS',79.5,58,34]);
-  assert.deepEqual(plain(f.cp_crouch.slice(1,6)),[11,'Crouch / RS',69,86,39]);
+  assert.deepEqual(plain(f.cp_sprint.slice(1,6)),[10,'Sprint / LS',62,90,34]);
+  assert.deepEqual(plain(f.cp_crouch.slice(1,6)),[11,'Crouch / RS',72,90,39]);
   assert.ok(!f.cp_sprint[7]&&!f.cp_crouch[7]);
   assert.deepEqual(plain(foot.settings.positions),{move:[10,77],cp_use:[92,61],cp_scan:[82,12]});
-  assert.deepEqual(plain(boot('cyberpunk',{positions:{cp_sprint:[72,50]}}).api.settings.positions.cp_sprint),[72,50]);
+  assert.deepEqual(plain(boot('cyberpunk',{positions:{cp_sprint:[72,82]}}).api.settings.positions.cp_sprint),[72,82]);
   const drive=boot('cyberdrive',{cpDriveStickSize:1.4,positions:{cd_gas:[94,78],cd_brake:[80,82],cd_exit:[83,45]}}).api;
   const d=Object.fromEntries(drive.configs.cyberdrive.map(a=>[a[0],a]));
   assert.deepEqual(plain(d.cd_gas.slice(3,6)),[93,86,56]);
@@ -260,16 +274,19 @@ test('right-thumb and pedal placement updates only the requested controls and pr
   assert.equal(drive.settings.cpDriveStickSize,undefined);
 });
 
-test('new sprint and crouch spots do not overlap other button hitboxes on representative iPhone layouts',()=>{
-  const {api}=boot('cyberpunk');
-  const rows=api.configs.cyberpunk.filter(c=>c[0]!=='look');
-  for(const [w,h] of [[956,415],[844,390],[667,375],[500,300]]){
-    const g=c=>{const d=Math.min(c[5]*1.4,h*(c[0]==='move'?.25:.145));return [Math.min(w-d/2,Math.max(d/2,w*c[3]/100)),Math.min(h-d/2,Math.max(d/2,h*c[4]/100)),d];};
-    for(const id of ['cp_sprint','cp_crouch']){
-      const a=g(rows.find(c=>c[0]===id));
-      for(const c of rows.filter(c=>c[0]!==id)){
-        const b=g(c),gap=(a[2]+b[2])/2;
-        assert.ok(Math.abs(a[0]-b[0])>=gap||Math.abs(a[1]-b[1])>=gap,w+' '+id+' '+c[0]);
+
+test('all Cyberpunk buttons and extras are non-overlapping in the standard camera mode',()=>{
+  for(const p of ['cyberpunk','cyberdrive']){
+    const {api}=boot(p);
+    const rows=api.configs[p].filter(c=>c[0]!=='look');
+    for(const [w,h] of [[956,415],[844,390],[667,375],[500,300]]){
+      const g=c=>{const d=(p==='cyberdrive'?api.driveControlSize(c[0],c[5]*1.4,w,h):null)??Math.min(c[5]*1.4,h*(c[0]==='move'?.25:.145));return [Math.min(w-d/2,Math.max(d/2,w*c[3]/100)),Math.min(h-d/2,Math.max(d/2,h*c[4]/100)),d];};
+      for(const [i,c] of rows.entries()){
+        const a=g(c);
+        for(const d of rows.slice(i+1)){
+          const b=g(d),gap=(a[2]+b[2])/2;
+          assert.ok(Math.abs(a[0]-b[0])>=gap||Math.abs(a[1]-b[1])>=gap,w+' '+c[0]+' '+d[0]);
+        }
       }
     }
   }
