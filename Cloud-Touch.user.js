@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         Cloud Touch — WoW / FPS / Action RPG
 // @namespace    local.wow.touch
-// @version      1.1.41
+// @version      1.1.42
 // @description  Manual multi-game touch controller for GeForce NOW with independent profiles and two-thumb combat.
 // @match        https://play.geforcenow.com/*
 // @match        https://*.geforcenow.com/*
@@ -166,9 +166,9 @@
     }
     return {profile:last?.profile||null,windowMs:ms,samples:rows.length,pollsPerSecond:ms?Math.round(polls*1000/ms):null,axisMeanMs:axisMean,releasedPresses:press,missedPresses:missed,videoFps:fps,videoDropPct:dropPct,cameraSaturationPct:saturation,findings};
   }
-  function buildReport(r,complete,reason){return {format:'cloud-touch-diagnostics-v2',scriptVersion:'1.1.41',complete,reason,gameplayClip:r.gameplayClip||null,clipName:r.clipName||null,durationMs:Math.round(performance.now()-r.start),samplePeriodMs:DIAG_INTERVAL,histogramUpperBoundsMs:limits,initial:r.initial,final:recordConfig(),configChanges:r.configChanges,markers:r.markers,sessionEvents:r.sessionEvents||[],touchRouting:r.touchRouting||[],touchRoutingOmitted:r.touchRoutingOmitted||0,samples:r.samples,recentAnalysis:analyzeRecent(r.samples),unfinishedButtonPresses:r.press.map(p=>!!p),limitations:'Controller API polls and video statistics are local observations, not proof of remote input or end-to-end latency. Loop delay includes background throttling. Camera reversals can be intentional. Touch routing includes rounded stream-relative positions, local event types and routing decisions, not screenshots or remote input confirmation.'};}
+  function buildReport(r,complete,reason){return {format:'cloud-touch-diagnostics-v2',scriptVersion:'1.1.42',complete,reason,gameplayClip:r.gameplayClip||null,clipName:r.clipName||null,durationMs:Math.round(performance.now()-r.start),samplePeriodMs:DIAG_INTERVAL,histogramUpperBoundsMs:limits,initial:r.initial,final:recordConfig(),configChanges:r.configChanges,markers:r.markers,sessionEvents:r.sessionEvents||[],touchRouting:r.touchRouting||[],touchRoutingOmitted:r.touchRoutingOmitted||0,samples:r.samples,recentAnalysis:analyzeRecent(r.samples),unfinishedButtonPresses:r.press.map(p=>!!p),limitations:'Controller API polls and video statistics are local observations, not proof of remote input or end-to-end latency. Loop delay includes background throttling. Camera reversals can be intentional. Touch routing includes rounded stream-relative positions, local event types and routing decisions, not screenshots or remote input confirmation.'};}
   // User-started, local-only recording of the visible game video, not the device screen.
-  const CLIP_LIMIT_MS=30000, CLIP_SOFT_BYTES=3600000, CLIP_HARD_BYTES=4750000;
+  const CLIP_LIMIT_MS=6000, CLIP_SOFT_BYTES=1550000, CLIP_HARD_BYTES=2500000;
   let clip=null, clipFile=null, clipStatus='', clipRefresh=()=>{};
   function activeClipVideo(){
     if(document.hidden||sessionBlocked||innerWidth<=innerHeight)return null;
@@ -189,7 +189,7 @@
     for(const mimeType of ['video/mp4','video/webm',null]){
       try{
         if(mimeType&&typeof R.isTypeSupported==='function'&&!R.isTypeSupported(mimeType))continue;
-        return new R(stream,{videoBitsPerSecond:900000,...(mimeType?{mimeType}:{})});
+        return new R(stream,{videoBitsPerSecond:650000,...(mimeType?{mimeType}:{})});
       }catch(_){}
     }
     throw Error('No supported video encoder.');
@@ -220,6 +220,26 @@
     catch(e){stopClipTracks(stream);throw e;}
   }
   function clipElapsed(s){return Math.max(0,Math.round(performance.now()-s.log.start));}
+  // Store a single short video in a standard ZIP for sharing when MP4 is not accepted.
+  async function zipClip(file){
+    const name=Uint8Array.from(file.filename,c=>c.charCodeAt(0)), data=new Uint8Array(await file.blob.arrayBuffer());
+    let crc=0xffffffff;
+    const table=Uint32Array.from({length:256},(_,i)=>{
+      for(let j=0;j<8;j++)i=(i>>>1)^((i&1)?0xedb88320:0);
+      return i>>>0;
+    });
+    for(const value of data)crc=(crc>>>8)^table[(crc^value)&255];
+    crc=(crc^0xffffffff)>>>0;
+    const local=new Uint8Array(30+name.length),central=new Uint8Array(46+name.length),end=new Uint8Array(22);
+    const put=(a,size,fields)=>{const v=new DataView(a.buffer);for(const [k,n] of fields)(size===4?v.setUint32(k,n,true):v.setUint16(k,n,true));};
+    put(local,4,[[0,0x04034b50],[14,crc],[18,data.length],[22,data.length]]);
+    put(local,2,[[4,20],[12,33],[26,name.length]]);local.set(name,30);
+    put(central,4,[[0,0x02014b50],[16,crc],[20,data.length],[24,data.length]]);
+    put(central,2,[[4,20],[6,20],[14,33],[28,name.length]]);central.set(name,46);
+    put(end,4,[[0,0x06054b50],[12,central.length],[16,local.length+data.length]]);
+    put(end,2,[[8,1],[10,1]]);
+    return new Blob([local,data,central,end],{type:'application/zip'});
+  }
   function finishClip(s,error=''){
     if(clip!==s)return;
     clearInterval(s.timer);clearTimeout(s.deadline);clearTimeout(s.finalize);
@@ -231,6 +251,10 @@
     const filename=ok?s.log.clipName+'.'+ext:null;
     Object.assign(s.meta,{status:ok?'ready':'unavailable',stopMs:s.meta.stopMs??clipElapsed(s),reason:s.meta.reason||'capture-ended',bytes:ok?s.bytes:0,mime:ok?type:null,file:filename});
     clipFile=ok?{blob:new Blob(s.chunks,{type:isMp4?'video/mp4':'video/webm'}),filename}:null;
+    if(clipFile){
+      const f=clipFile;
+      zipClip(f).then(blob=>{if(clipFile===f){f.zip=blob;clipRefresh();}}).catch(()=>{});
+    }
     clipStatus=ok?'Clip ready to preview or save. Save before leaving this page.':(error||(s.overflow?'Clip exceeded the size limit. Try a shorter clip.':'No usable clip was produced. Your JSON log is still available.'));
     if(recording===s.log)checkpoint();else if(report?.gameplayClip===s.meta)persistReport(report);
     recordRefresh();clipRefresh();
@@ -267,7 +291,7 @@
     if(!recording)startRecording();
     clipFile=null;
     s.log=recording;
-    s.log.clipName='Cloud-Touch-v1.1.41-'+Date.now();
+    s.log.clipName='Cloud-Touch-v1.1.42-'+Date.now();
     s.meta=s.log.gameplayClip={status:'recording',source:source.kind,startMs:Math.max(0,Math.round(videoStart-s.log.start)),stopMs:null};
     clip=s;
     const step=()=>{
@@ -278,7 +302,7 @@
     };
     s.timer=setInterval(step,source.draw?1000/30:250);
     s.deadline=setTimeout(()=>stopGameplayClip('time-limit'),CLIP_LIMIT_MS);
-    clipStatus='Recording gameplay video (silent; 30 seconds maximum).';checkpoint();recordRefresh();clipRefresh();
+    clipStatus='Recording gameplay video (silent; 6 seconds maximum).';checkpoint();recordRefresh();clipRefresh();
     return true;
   }
 
@@ -899,7 +923,7 @@ if(!g.claimed){if(Math.hypot(x-g.startX,y-g.startY)<swipeThreshold())return fals
     const copyRec=action('Copy report',async()=>{if(!report)return;const text=JSON.stringify(report);try{await navigator.clipboard.writeText(text);recStatus.textContent='Report copied.';}catch(_){recText.hidden=false;recText.value=text;recText.focus();recText.select();recStatus.textContent='Select and copy the report manually.';}});
     const saveRec=action('Save JSON',()=>{if(!report)return;const blob=new Blob([JSON.stringify(report,null,2)],{type:'application/json'}),url=URL.createObjectURL(blob);const a=make('a');a.href=url;a.download='Cloud-Touch-v'+(/^[\d.]+$/.test(report.scriptVersion)?report.scriptVersion:'unknown')+'-diagnostics.json';if(/^Cloud-Touch-v[\d.]+-\d+$/.test(report.clipName||''))a.download=report.clipName+'-diagnostics.json';document.body.append(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(url),30000);});
     const clearRec=action('Clear',()=>{if(recording)stopRecording();if(clip){const s=clip;s.chunks.length=0;finishClip(s,'Cleared');}clearClipPreview();clipFile=null;clipStatus='';report=null;try{localStorage.removeItem(DIAG_KEY);checkpointState='';}catch(_){checkpointState='Could not clear local storage';}recText.value='';recText.hidden=true;recordRefresh();});
-    const clipHint=make('div','hint','Optional gameplay-only clip. No audio, Safari UI, CloudTouch overlay or upload. The clip stays in memory until you save it; a new clip replaces it.');
+    const clipHint=make('div','hint','Optional 6-second gameplay clip, up to 2.5 MB. No audio, Safari UI, CloudTouch overlay or upload. Save before leaving this page.');
     const clipLabel=make('div','status'),clipPreview=make('video');
     clipPreview.hidden=true;clipPreview.controls=true;clipPreview.playsInline=true;clipPreview.preload='metadata';clipPreview.style.cssText='width:100%;max-height:180px;';
     let previewURL=null;
@@ -911,10 +935,11 @@ if(!g.claimed){if(Math.hypot(x-g.startX,y-g.startY)<swipeThreshold())return fals
     const stopVideo=action('Stop clip',()=>stopGameplayClip());
     const previewVideo=action('Preview clip',()=>{if(!clipFile)return;clearClipPreview();previewURL=URL.createObjectURL(clipFile.blob);clipPreview.src=previewURL;clipPreview.hidden=false;});
     const saveVideo=action('Save video',()=>{if(!clipFile)return;const a=make('a'),url=URL.createObjectURL(clipFile.blob);a.href=url;a.download=clipFile.filename;document.body.append(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(url),30000);});
-    clipRefresh=()=>{clipLabel.textContent=clipStatus;startVideo.disabled=!!clip||!!recording?.gameplayClip;stopVideo.disabled=!clip||clip.stopping;previewVideo.disabled=saveVideo.disabled=!clipFile;};
-    for(const e of [startRec,stopRec,copyRec,saveRec,clearRec,startVideo,stopVideo,previewVideo,saveVideo])e.style.cssText='background:#30251b;border:1px solid #a37e42;color:#f4d99a;border-radius:5px;padding:8px 6px;margin:3px;touch-action:manipulation;font-size:11px;';
+    const saveZip=action('Save video ZIP',()=>{if(!clipFile?.zip)return;const a=make('a'),url=URL.createObjectURL(clipFile.zip);a.href=url;a.download=clipFile.filename.replace(/\.(mp4|webm)$/i,'.zip');document.body.append(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(url),30000);});
+    clipRefresh=()=>{clipLabel.textContent=clipStatus;saveZip.disabled=!clipFile?.zip;startVideo.disabled=!!clip||!!recording?.gameplayClip;stopVideo.disabled=!clip||clip.stopping;previewVideo.disabled=saveVideo.disabled=!clipFile;};
+    for(const e of [startRec,stopRec,copyRec,saveRec,clearRec,startVideo,stopVideo,previewVideo,saveVideo,saveZip])e.style.cssText='background:#30251b;border:1px solid #a37e42;color:#f4d99a;border-radius:5px;padding:8px 6px;margin:3px;touch-action:manipulation;font-size:11px;';
     recordRefresh=()=>{const a=analyzeRecent(recording?.samples||report?.samples||[]);livePill.hidden=!recording||document.hidden||sessionBlocked||!panel.hidden;livePill.textContent=(clip&&!clip.stopping?'VIDEO + LOG · ':'REC · ')+(a.samples<2?'collecting':(a.videoFps===null?'':a.videoFps+' fps · ')+(a.axisMeanMs===null?'':a.axisMeanMs+' ms local · ')+(a.findings.length?a.findings.length+' flags':'no threshold flags'));liveDetails.textContent=a.samples<2?'Collecting comparable active samples…':('Recent '+Math.round(a.windowMs/1000)+'s · '+a.profile+' · '+a.pollsPerSecond+' polls/s\n'+(a.axisMeanMs===null?'No measured axis delay':a.axisMeanMs+' ms local axis-to-poll')+' · '+a.missedPresses+'/'+a.releasedPresses+' locally missed releases\n'+(a.videoFps===null?'Video stats unavailable':a.videoFps+' fps · '+a.videoDropPct+'% dropped')+'\n'+(a.findings.length?a.findings.map(f=>f.evidence+' — '+f.proposal).join('\n'):'No heuristic threshold flags; not proof of correct remote input.'));markerButton.hidden=!recording;markerButton.classList.toggle('on',!!recording);startRec.disabled=!!recording||!!clip;stopRec.disabled=!recording;copyRec.disabled=saveRec.disabled=!report||!!clip;recStatus.textContent=recording?`Recording · ${Math.round((performance.now()-recording.start)/1000)}s · ${recording.markers.length} marked problems`:report?`Report ready · ${report.samples.length} samples · ${report.markers.length} marked problems`:'Not recording';if(checkpointState)recStatus.textContent+=' · '+checkpointState;if(report&&!report.complete)recStatus.textContent+=' · Recovered partial report';clipRefresh();};
-    recorder.append(recStatus,liveDetails,markerLabel,startRec,stopRec,copyRec,saveRec,clearRec,recText,clipHint,clipLabel,startVideo,stopVideo,previewVideo,saveVideo,clipPreview);advanced.append(recorder);recordRefresh();
+    recorder.append(recStatus,liveDetails,markerLabel,startRec,stopRec,copyRec,saveRec,clearRec,recText,clipHint,clipLabel,startVideo,stopVideo,previewVideo,saveVideo,saveZip,clipPreview);advanced.append(recorder);recordRefresh();
     diagnostics=make('div','hint');diagnostics.style.whiteSpace='pre-line';advanced.append(diagnostics);sh.append(panel);document.body.append(root);window.addEventListener('resize',()=>{reset('resize');layout();});visible=true;hud.hidden=false;layout();
     const done=iconButton('check','Finish editing',()=>{reset();edit=false;hud.classList.remove('editing');layout();sync();});done.hidden=true;bar.append(done);
     function sync(){root.classList.toggle('settings-open',!panel.hidden);root.classList.toggle('cyber-simple',isCyber());root.classList.toggle('cyber-labels',isCyber()&&!!settings.cpPromptLabels);cpSettings.hidden=!isCyber();controls.cpAimScale.parentElement.hidden=profile!=='cyberpunk';controls.cpDoubleTap.parentElement.hidden=profile!=='cyberpunk';controls.cameraMode.parentElement.hidden=profile==='cyberpunk';controls.cpStrict.parentElement.hidden=profile==='cyberpunk';controls.isolateSticks.parentElement.hidden=profile==='cyberpunk';steeringSettings.hidden=profile!=='cyberdrive';mobileLayout.hidden=profile!=='wow';menuButton.hidden=profile==='wow';menuButton.classList.toggle('on',menuMode);setIcon(menuButton,menuMode?'check':'menu',menuMode?'Return to gameplay':'Menu / dialogue controls');controls.autoRunButton.parentElement.hidden=profile!=='wow';wowSettings.hidden=profile!=='wow';if(profile!=='wow'||!settings.fadeControls||edit||!visible){hud.classList.remove('idle');clearTimeout(fadeTimer);fadeTimer=null;}extraButton.hidden=profile==='wow'||menuMode;vehicleButton.hidden=menuMode||!['cyberpunk','cyberdrive'].includes(profile);vehicleButton.classList.toggle('on',profile==='cyberdrive');vehicleButton.setAttribute('aria-pressed',String(profile==='cyberdrive'));setIcon(vehicleButton,'car',profile==='cyberdrive'?'Switch Cyberpunk on-foot layout':'Switch Cyberpunk driving layout');extraButton.classList.toggle('on',extras);extraButton.setAttribute('aria-pressed',String(extras));extraButton.title=extras?'Hide extra controls':'Show extra controls';power.classList.toggle('on',enabled);setIcon(power,'power',enabled?'Disconnect controller':'Connect controller');setIcon(eye,visible?'eye':'hidden',visible?'Hide controls / native touch':'Show controls');gear.classList.toggle('on',!panel.hidden);done.hidden=!edit;const compact=compactBar;compactButton.hidden=false;setIcon(compactButton,compact?'right':'left',compact?'Expand toolbar':'Collapse toolbar');power.hidden=compact&&enabled;eye.hidden=(compact&&profile!=='wow')||chatMode;power.hidden=power.hidden||chatMode;gear.hidden=false;compactButton.hidden=chatMode;vehicleButton.hidden=vehicleButton.hidden||compact;extraButton.hidden=extraButton.hidden||compact; if(profile==='wow'){compactButton.hidden=true;power.hidden=false;eye.hidden=true;gear.hidden=false;root.classList.add('wow-simple');}else root.classList.remove('wow-simple');if(isCyber()){compactButton.hidden=true;power.hidden=enabled;eye.hidden=true;vehicleButton.hidden=menuMode;extraButton.hidden=menuMode;menuButton.hidden=false;}if(sessionBlocked){power.hidden=false;gear.hidden=false;} const nav=nodes.get('menu_move'), select=nodes.get('mn_x');if(nav){nav.setAttribute('aria-label',isCyber()?'Dialogue joystick / D-pad up and down':'Menu navigation left stick');nav.querySelector('.menulabel').textContent=isCyber()?'D↑↓':'NAV';}if(select){select.setAttribute('aria-label',isCyber()?'Select dialogue / X':'X');select.title=isCyber()?'Select dialogue / X':'X';}update();if(!panel.hidden)status.textContent+=(settings.cameraMode==='screen'?'\nStream surface: '+(streamBounds()?'detected':'not detected'):'');}
