@@ -461,7 +461,8 @@ if(diagnostics)diagnostics.textContent=`Stick events: ${stickEvents} | Nonzero p
     const outer=clamp(outerBoost,0,.65)*t*t*(1-t);
     const shaped=clamp(.35*t+.65*Math.pow(t,exponent)+assist+outer,0,1);
     const output=t===0?0:Math.sign(accepted)*(comp+(1-comp)*shaped);
-    return {raw:accepted,output:Math.round(output*10000)/10000,filtered};
+    const magnitude=Math.round(Math.abs(output)*10000)/10000;
+    return {raw:accepted,output:magnitude?Math.sign(output)*magnitude:0,filtered};
   }
   const wowNum=(k,f,lo,hi)=>clamp(Number.isFinite(Number(settings[k]))?Number(settings[k]):f,lo,hi);
   const swipeThreshold=()=>profile==='wow'?wowNum('wowSwipeThreshold',10,4,24):isCyber()?wowNum('cpThreshold',3,2,15):9;
@@ -747,7 +748,7 @@ if(!g.claimed){if(Math.hypot(x-g.startX,y-g.startY)<swipeThreshold())return fals
         const lookEligible=profile==='cyberpunk'?['cp_aim','cp_jump','cp_dash','cp_use','cp_gadget','cp_weapon','cp_crouch','cp_heal'].includes(id):profile==='cyberdrive'&&['cd_gas','cd_brake','cd_handbrake','cd_radio','cd_scan'].includes(id);
         const g=lookEligible&&!analog&&!radial?beginButtonLook(ev):null;
         if(latch){if(id==='cp_aim')setCpAim(!cpAimLatched);else{clearCpTap();setCpScan(!cpScanLatched);}}
-        else if(analog){const rect=e.getBoundingClientRect();const pressure=v=>{const a=pedalPressure(v.clientY,rect.top,rect.height,wowNum('cpPedalCurve',1,.7,2));btn(binding,a);e.style.setProperty('--pressure',a);};e.classList.add('analog-held');pressure(ev);move=pressure;release=()=>{btn(binding,0);e.classList.remove('analog-held');e.style.setProperty('--pressure',0);};}
+        else if(analog){const rect=e.getBoundingClientRect();const pressure=v=>{const a=pedalPressure(v.clientY,rect.top,rect.height,wowNum('cpPedalCurve',1,.7,2));btn(binding,a);e.style.setProperty('--pressure',(a*100)+'%');};e.classList.add('analog-held');pressure(ev);move=pressure;release=()=>{btn(binding,0);e.classList.remove('analog-held');e.style.setProperty('--pressure','0%');};}
         else{btn(binding,1);e.classList.add('held');}
         if(radial){move=v=>cameraAxis(...radialVector(v.clientX-sx,v.clientY-sy,65));release=()=>{btn(binding,0);cameraAxis(0,0);e.classList.remove('held');};}
         else if(!analog){move=v=>moveButtonLook(g,v);release=v=>{endButtonLook(g);if(!latch){if(id!=='cp_sprint'||sprintTimer===null)btn(binding,0);e.classList.remove('held');}if(id==='cd_exit'&&settings.cpExitSwitch&&v?.type==='pointerup'&&performance.now()-started>=700&&Math.hypot(v.clientX-sx,v.clientY-sy)<20){switchAfterExit?.();}};}
@@ -796,7 +797,7 @@ if(!g.claimed){if(Math.hypot(x-g.startX,y-g.startY)<swipeThreshold())return fals
       :host(.cyber-simple) .drive-wheel .knob{width:94%;height:94%;border:0;background:transparent;transform-origin:50% 50%;box-shadow:none}
       :host(.cyber-simple) .drive-wheel .knob svg{width:100%;height:100%;opacity:1;scale:var(--wheel-visual,1)}
       .context-hint{position:absolute;top:45px;left:50%;transform:translateX(-50%);color:#e4f5fa;background:#0c1722bf;border-radius:4px;padding:3px 7px;font-size:10px;pointer-events:none;white-space:nowrap;z-index:2}
-      .pedal-fill{position:absolute;inset:0;border-radius:inherit;pointer-events:none;background:linear-gradient(to top,#66bd9a88 calc(var(--pressure,0)*100%),transparent 0);display:none}.analog-held .pedal-fill{display:block}.analog-held>svg,.analog-held>.promptLabel{z-index:1}
+      .pedal-fill{position:absolute;inset:0;border-radius:inherit;pointer-events:none;background:linear-gradient(to top,#66bd9a88 var(--pressure,0%),transparent 0);display:none}.analog-held .pedal-fill{display:block}.analog-held>svg,.analog-held>.promptLabel{z-index:1}
       :host(.cp-fade-extras) .hud.idle .ctrl:not(.secondary){opacity:var(--normal-opacity,.55)!important}
       :host(.cyber-simple) button svg{filter:none}
       :host(.cyber-simple) .runes{gap:5px}
@@ -975,8 +976,8 @@ if(!g.claimed){if(Math.hypot(x-g.startX,y-g.startY)<swipeThreshold())return fals
     };
     function recoveryCheckSafe(){try{resumeCheck();}catch(_){life('recovery-check-error');}}
     document.addEventListener('visibilitychange',()=>{recoveryCheckSafe();if(document.hidden&&recording)saveProgress();});
-    window.addEventListener('pageshow',()=>{life('pageshow');recoveryCheckSafe();});
-    window.addEventListener('pagehide',()=>{reset('pagehide-neutral');releaseWake();life('pagehide');if(recording)saveProgress();});
+    window.addEventListener('pageshow',ev=>{life('pageshow',{persisted:!!ev.persisted});if(ev.persisted){reset('bfcache-restore');returningAt=performance.now();readyAt=null;setBlocked('restoring');}recoveryCheckSafe();});
+    window.addEventListener('pagehide',()=>{releaseWake();life('pagehide');if(recording)saveProgress();});
     window.addEventListener('focus',recoveryCheckSafe);
     window.addEventListener('resize',recoveryCheckSafe);
     window.addEventListener('orientationchange',()=>{recoveryCheckSafe();setTimeout(recoveryCheckSafe,400);});
