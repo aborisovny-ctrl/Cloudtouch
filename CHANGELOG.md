@@ -1,5 +1,9 @@
 # Changelog
 
+## 1.1.46 — More steering travel and a clear bottom-right row
+- Balanced raises full-lock thumb travel from 1.25 to 1.50 base stick diameters without enlarging the stick or the floating start region. Original exact Balanced settings migrate; Precision, Quick, and custom tuning remain.
+- Sprint and Crouch sit along the bottom right. Separate the driving camera from Pause, and the on-foot vehicle call from View. Gas/brake sizes and all bindings remain unchanged.
+
 ## 1.1.45 — Pedal placement and right-thumb Sprint/Crouch
 - Only driving gas and brake are enlarged; restore the normal visual stick size while keeping the wider floating steering start zone and Balanced tuning. The default pedals sit lower and farther apart.
 - On-foot Sprint and Crouch are visible on the right at their original sizes, with unchanged Xbox bindings and an independent automatic sprint gesture. Other controls retain their positions and sizing.
