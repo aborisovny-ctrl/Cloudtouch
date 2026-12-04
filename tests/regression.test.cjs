@@ -21,14 +21,14 @@ function boot(selected='wow',saved={}) {
   const context={window,document,Navigator,navigator:window.navigator,localStorage:{getItem:k=>storage.get(k)??null,setItem:(k,v)=>storage.set(k,v)},performance:{now:()=>now},innerWidth:500,innerHeight:300,setInterval(){return ++next;},clearInterval(){},setTimeout(fn,ms){timers.set(++next,{fn,at:now+ms});return next;},clearTimeout:id=>timers.delete(id),Element:class {}};
   const anchor='  if(document.body)mount();';
   assert.ok(source.includes(anchor),'test hook location changed');
-  const hook="globalThis.api={analyzeRecent,profiles,configs,profileStore,loadProfile,read,btn,reset,driveSteering,driveControlSize,cyberVector,claimThreshold,startRecording,stopRecording,get report(){return report;},get profile(){return profile;},get settings(){return settings;},get cameraClaimed(){return !!screenGesture?.claimed;},get rightPending(){return !!itemRight;},activate(){enabled=true;visible=true;panel={hidden:true};root={classList:{add(){},remove(){}}};hitBounds={left:0,top:0,right:500,bottom:300,width:500,height:300};hitAt=Infinity;},suspend(){sessionBlocked=true;},resume(){sessionBlocked=false;},setMode(mode){settings.axisMode=mode;},setAxis(x){axes[0]=x;}, fakeStick(){hud={getBoundingClientRect:()=>({left:0,top:0,right:500,bottom:300,width:500,height:300})};const e={style:{left:'55px',top:'237px'},getBoundingClientRect:()=>({left:13,top:195,right:97,bottom:279,width:84,height:84}),addEventListener(){},contains:x=>x===e};const knob={style:{}};nodes.set('move',e);bindStick(e,'move',knob);return e;}};\n";
+  const hook="globalThis.api={analyzeRecent,profiles,configs,profileStore,loadProfile,read,btn,reset,driveSteering,driveControlSize,fitCyberPair,cyberVector,claimThreshold,startRecording,stopRecording,get report(){return report;},get profile(){return profile;},get settings(){return settings;},get cameraClaimed(){return !!screenGesture?.claimed;},get rightPending(){return !!itemRight;},activate(){enabled=true;visible=true;panel={hidden:true};root={classList:{add(){},remove(){}}};hitBounds={left:0,top:0,right:500,bottom:300,width:500,height:300};hitAt=Infinity;},suspend(){sessionBlocked=true;},resume(){sessionBlocked=false;},setMode(mode){settings.axisMode=mode;},setAxis(x){axes[0]=x;}, fakeStick(){hud={getBoundingClientRect:()=>({left:0,top:0,right:500,bottom:300,width:500,height:300})};const e={style:{left:'55px',top:'237px'},getBoundingClientRect:()=>({left:13,top:195,right:97,bottom:279,width:84,height:84}),addEventListener(){},contains:x=>x===e};const knob={style:{}};nodes.set('move',e);bindStick(e,'move',knob);return e;}};\n";
   vm.runInNewContext(source.replace(anchor,hook+anchor),context);
   function advance(ms){now+=ms;for(const [id,t] of [...timers])if(t.at<=now){timers.delete(id);t.fn();}}
   function touch(type,x=100,y=100,id=1,target=null){const t={identifier:id,clientX:x,clientY:y,target};const e={type,changedTouches:[t],touches:type==='touchend'||type==='touchcancel'?[]:[t],cancelable:true,composedPath:()=>target?[target]:[],stopPropagation(){},preventDefault(){this.prevented=true;},stopImmediatePropagation(){this.stopped=true;}};for(const fn of listeners.get(type)||[]){fn(e);if(e.stopped)break;}return e;}
   return {api:context.api,advance,touch,mouseEvents,target,document};
 }
 test('valid JavaScript and matching diagnostics version',()=>{new vm.Script(source);const version=source.match(/@version\s+([\d.]+)/)[1];assert.ok(source.includes("scriptVersion:'"+version+"'"));assert.ok(source.includes("a.download='Cloud-Touch-v'+"));assert.ok(!source.includes('function setDrag('));});
-for(const [i,p] of names.entries())test('profile and independent saved settings: '+p,()=>{const {api}=boot(p);assert.deepEqual(plain(api.profiles),names);assert.equal(api.profile,p);assert.equal(api.profileStore(p),keys[i]);assert.equal(api.settings.opacity,.25+i*.1);assert.deepEqual(plain(api.settings.positions.move),[10+i,75]);const controls=api.configs[p];assert.ok(controls.length>=4);assert.ok(controls.some(c=>c[0]==='move'));assert.equal(new Set(controls.map(c=>c[0])).size,controls.length);});
+for(const [i,p] of names.entries())test('profile and independent saved settings: '+p,()=>{const {api}=boot(p);assert.deepEqual(plain(api.profiles),names);assert.equal(api.profile,p);assert.equal(api.profileStore(p),keys[i]);assert.equal(api.settings.opacity,.25+i*.1);if(p==='cyberdrive')assert.equal(api.settings.positions.move,undefined);else assert.deepEqual(plain(api.settings.positions.move),[10+i,75]);const controls=api.configs[p];assert.ok(controls.length>=4);assert.ok(controls.some(c=>c[0]==='move'));assert.equal(new Set(controls.map(c=>c[0])).size,controls.length);});
 test('reset releases controller buttons and axes',()=>{const {api}=boot();api.activate();api.btn(0,1);api.setAxis(.8);api.reset();const pad=api.read().find(Boolean);assert.deepEqual(plain(pad.axes),[0,0,0,0]);assert.ok(pad.buttons.every(b=>!b.pressed&&b.value===0));});
 function hold(touch,advance,ms=550){touch('touchstart');advance(ms);return touch('touchend');}
 test('WoW short single and double taps remain native with no right click or Interact',()=>{const {api,advance,touch,mouseEvents}=boot();api.activate();for(let i=0;i<2;i++){assert.ok(!hold(touch,advance,60).prevented);advance(80);}assert.equal(mouseEvents.length,0);assert.equal(api.read().find(Boolean).buttons[2].pressed,false);});
@@ -49,7 +49,7 @@ test('live analysis does not flag sparse or unavailable evidence',()=>{const {ap
 
 test('WoW swipe during hold never emits right mouse',()=>{const {api,advance,touch,mouseEvents}=boot();api.activate();touch('touchstart');advance(300);touch('touchmove',150);assert.equal(api.cameraClaimed,true);advance(300);touch('touchend',150);assert.equal(api.cameraClaimed,false);assert.equal(mouseEvents.length,0);});
 
-test('Cyberpunk precision defaults migrate while explicit custom values and positions survive',()=>{const {api}=boot('cyberpunk',{cpAimScale:.7,cpStop:45,cpDoubleTap:260});assert.equal(api.settings.cpAimScale,.45);assert.equal(api.settings.cpStop,30);assert.equal(api.settings.cpDoubleTap,320);const custom=boot('cyberpunk',{cpAimScale:.55,cpStop:35,cpDoubleTap:300}).api.settings;assert.equal(custom.cpAimScale,.55);assert.equal(custom.cpStop,35);assert.equal(custom.cpDoubleTap,300);const drive=boot('cyberdrive',{cpSteerTravel:.65,cpSteering:1.65}).api.settings;assert.equal(drive.cpSteerTravel,1.60);assert.equal(drive.cpSteering,2.40);assert.deepEqual(plain(drive.positions.move),[14,75]);});
+test('Cyberpunk precision defaults migrate while explicit custom values and positions survive',()=>{const {api}=boot('cyberpunk',{cpAimScale:.7,cpStop:45,cpDoubleTap:260});assert.equal(api.settings.cpAimScale,.45);assert.equal(api.settings.cpStop,30);assert.equal(api.settings.cpDoubleTap,320);const custom=boot('cyberpunk',{cpAimScale:.55,cpStop:35,cpDoubleTap:300}).api.settings;assert.equal(custom.cpAimScale,.55);assert.equal(custom.cpStop,35);assert.equal(custom.cpDoubleTap,300);const drive=boot('cyberdrive',{cpSteerTravel:.65,cpSteering:1.65}).api.settings;assert.equal(drive.cpSteerTravel,1.60);assert.equal(drive.cpSteering,2.40);assert.equal(drive.positions.move,undefined);});
 test('Combat camera fine corrections while ADS and hipfire preserve fast turns and direction',()=>{const {api}=boot('cyberpunk');api.activate();api.settings.swipeGain=4;const mag=(dx,dy=0)=>Math.hypot(...api.cyberVector(dx,dy,16));const hip=mag(1.6);api.btn(6,1);assert.ok(mag(1.6)<hip*.6);assert.ok(mag(1.6)>.05);assert.equal(api.claimThreshold(3,16),2);assert.ok(mag(40)>.9);assert.ok(api.cyberVector(-1.6,0,16)[0]<0);api.btn(6,0);api.btn(7,1);assert.ok(mag(1.6)<hip);api.reset();assert.equal(api.read().find(Boolean).buttons[7].pressed,false);});
 test('Longer steering travel and progressive curve reduce same-distance input without losing full lock',()=>{const {api}=boot('cyberdrive');const old=api.driveSteering(40/(88*.65),0,.035,1.65,0,true).output;const improved=api.driveSteering(40/(88*api.settings.cpSteerTravel),0,.035,api.settings.cpSteering,0,true).output;assert.ok(improved<old*.6);assert.equal(api.driveSteering(1,0,.035,2.15,0,true).output,1);assert.equal(api.driveSteering(-1,0,.035,2.15,0,true).output,-1);assert.equal(api.driveSteering(0,.8,.035,2.15,0,true).output,0);});
 
@@ -167,7 +167,7 @@ test('exact Balanced auto-updates, but custom center, Quick, Precision and on-fo
   assert.equal(m.cpSteerTravel,1.50);
   assert.equal(m.cpSteering,2.10);
   assert.equal(m.cpSteerDead,.020);
-  assert.deepEqual(plain(m.positions.move),[14,75]);
+  assert.equal(m.positions.move,undefined);
   for(const mix of [{cpSteerDead:.03},{cpSteerAdaptive:false},{cpSteerComp:.06},{cpDrive143:true},{cpSteerTravel:1.60,cpSteering:2.40},{cpPrecision135:true,cpSteerTravel:.65,cpSteering:1.65}]){
     const original={...oldBalanced,...mix};
     const updated=boot('cyberdrive',original).api.settings;
@@ -249,7 +249,7 @@ test('opt-in JSON still reports live controls without any capture metadata',()=>
   const {api,advance}=boot('cyberdrive',oldBalanced);api.activate();api.startRecording();
   advance(20);api.btn(7,1);api.read();advance(120);api.btn(7,0);api.stopRecording();
   const r=api.report;
-  assert.equal(r.scriptVersion,'1.1.47');
+  assert.equal(r.scriptVersion,'1.1.48');
   assert.equal(r.initial.cpSteerTravel,1.50);
   assert.equal(r.samples[0].buttonPressesSeen[7],1);
   assert.equal(r.samples[0].buttonReleases[7],1);
@@ -262,7 +262,7 @@ test('right-thumb and pedal placement updates only the requested controls and pr
   assert.deepEqual(plain(f.cp_sprint.slice(1,6)),[10,'Sprint / LS',62,90,34]);
   assert.deepEqual(plain(f.cp_crouch.slice(1,6)),[11,'Crouch / RS',72,90,39]);
   assert.ok(!f.cp_sprint[7]&&!f.cp_crouch[7]);
-  assert.deepEqual(plain(foot.settings.positions),{move:[10,77],cp_use:[92,61],cp_scan:[82,12]});
+  assert.deepEqual(plain(foot.settings.positions),{move:[10,77],cp_use:[92,61]});
   assert.deepEqual(plain(boot('cyberpunk',{positions:{cp_sprint:[72,82]}}).api.settings.positions.cp_sprint),[72,82]);
   const drive=boot('cyberdrive',{cpDriveStickSize:1.4,positions:{cd_gas:[94,78],cd_brake:[80,82],cd_exit:[83,45]}}).api;
   const d=Object.fromEntries(drive.configs.cyberdrive.map(a=>[a[0],a]));
@@ -270,22 +270,22 @@ test('right-thumb and pedal placement updates only the requested controls and pr
   assert.deepEqual(plain(d.cd_brake.slice(3,6)),[79,86,50]);
   assert.equal(drive.settings.positions.cd_gas,undefined);
   assert.deepEqual(plain(drive.settings.positions.cd_brake),[80,82]);
-  assert.deepEqual(plain(drive.settings.positions.cd_exit),[83,45]);
-  assert.equal(drive.settings.cpDriveStickSize,1.4);
+  assert.equal(drive.settings.positions.cd_exit,undefined);
+  assert.equal(drive.settings.cpDriveStickSize,1.5);
 });
 
 
 test('all Cyberpunk buttons and extras are non-overlapping in the standard camera mode',()=>{
   for(const p of ['cyberpunk','cyberdrive']){
-    const {api}=boot(p);
+    const {api}=boot(p,{positions:{}});
     const rows=api.configs[p].filter(c=>c[0]!=='look');
     for(const [w,h] of [[956,415],[844,390],[667,375],[500,300]]){
-      const g=c=>{const d=(p==='cyberdrive'?api.driveControlSize(c[0],c[5]*1.4,w,h):null)??Math.min(c[5]*1.4,h*(c[0]==='move'?.25:.145));return [Math.min(w-d/2,Math.max(d/2,w*c[3]/100)),Math.min(h-d/2,Math.max(d/2,h*c[4]/100)),d];};
+      const g=c=>{const base=c[5]*api.settings.size;const nominal=(p==='cyberdrive'?api.driveControlSize(c[0],base,w,h):null)??Math.min(base,h*(c[0]==='move'?.25:.145));const d=api.fitCyberPair(c[0],nominal,[c[3],c[4]],{width:w,height:h});return [Math.min(w-d/2,Math.max(d/2,w*c[3]/100)),Math.min(h-d/2,Math.max(d/2,h*c[4]/100)),d];};
       for(const [i,c] of rows.entries()){
         const a=g(c);
         for(const d of rows.slice(i+1)){
           const b=g(d),gap=(a[2]+b[2])/2;
-          assert.ok(Math.abs(a[0]-b[0])>=gap||Math.abs(a[1]-b[1])>=gap,w+' '+c[0]+' '+d[0]);
+          assert.ok(Math.hypot(a[0]-b[0],a[1]-b[1])>=gap,w+' '+c[0]+' '+d[0]);
         }
       }
     }
@@ -304,4 +304,33 @@ test('the visible driving stick is larger by default without changing steering t
   assert.equal(api.driveControlSize('move',base,w,h),h*.31);
   assert.equal(getOutput(1),getOutput(1.5));
   assert.ok(getOutput(1)<1);
+});
+
+test('Studio draft matches all requested anchors, respects scoped settings and applies only once',()=>{
+  const expected={
+    cyberdrive:{move:[14.34,75.9],cd_exit:[84.81,62.76],cd_horn:[93.59,14.77],cd_radio:[94.04,31.76],cd_view:[30.94,6],cd_menu:[69,6],cd_camera:[93.23,67.91]},
+    cyberpunk:{cp_aim:[75.73,54.71],cp_scan:[77.44,6],cp_gadget:[92.37,21.89],cp_weapon:[92.24,39.42],cp_heal:[21.83,44.58],cp_menu:[69.77,6],cp_view:[32.4,6],cp_down:[16.35,56.08],cp_left:[9.94,45.21],cp_right:[14.49,32.49]}
+  };
+  for(const p of Object.keys(expected)){
+    const {api}=boot(p,{size:1.2,positions:{cp_scan:[80,12],cd_radio:[20,30],cd_brake:[80,80],cp_sprint:[64,91]}});
+    const rows=Object.fromEntries(api.configs[p].map(c=>[c[0],c]));
+    for(const [id,pos] of Object.entries(expected[p])){
+      assert.deepEqual(plain(rows[id].slice(3,5)),pos);
+      assert.equal(api.settings.positions[id],undefined);
+    }
+    if(p==='cyberdrive'){
+      assert.deepEqual(plain(api.settings.positions.cd_brake),[80,80]);
+      assert.equal(api.settings.size,1);
+      assert.equal(api.settings.cpDriveStickSize,1.5);
+      assert.equal(api.settings.cpDrivePedalSize,1.5);
+      assert.equal(api.settings.cpSteerReferenceSize,1.2);
+    }else{
+      assert.deepEqual(plain(api.settings.positions.cp_sprint),[64,91]);
+      assert.equal(api.settings.size,1.2);
+    }
+  }
+  const already=boot('cyberdrive',{cpStudio148:true,size:1.2,cpDriveStickSize:1.3,positions:{move:[20,78]}}).api.settings;
+  assert.equal(already.size,1.2);
+  assert.equal(already.cpDriveStickSize,1.3);
+  assert.deepEqual(plain(already.positions.move),[20,78]);
 });
