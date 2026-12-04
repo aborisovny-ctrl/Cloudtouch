@@ -227,10 +227,10 @@ test('old Balanced now needs 20% more movement for full lock in either direction
     touch('touchend',175+sign*113,195,1);assert.equal(pad().axes[0],0);
   }
 });
-test('only pedals have a driving-specific size and their default spacing stays usable',()=>{
+test('independent driving stick and pedal sizes keep default pedal spacing usable',()=>{
   const api=boot('cyberdrive',oldBalanced).api;
   for(const [w,h] of [[956,415],[667,375],[460,400]]){
-    assert.equal(api.driveControlSize('move',88*1.4,w,h),null);
+    assert.ok(api.driveControlSize('move',88*1.4,w,h)>=Math.min(88*1.4,h*.25));
     const gas=api.driveControlSize('cd_gas',56*1.4,w,h),brake=api.driveControlSize('cd_brake',50*1.4,w,h);
     if(w>=667){
       assert.ok(gas>Math.min(56*1.4,h*.145));
@@ -242,14 +242,14 @@ test('only pedals have a driving-specific size and their default spacing stays u
 });
 
 test('cleanup removes media capture, physical bridge and retired saved preference',()=>{
-  assert.doesNotMatch(source,/Driving stick size|MediaRecorder|captureStream|Start gameplay clip|Save video ZIP|prefers-reduced-motion|physicalAction\(/);
+  assert.doesNotMatch(source,/MediaRecorder|captureStream|Start gameplay clip|Save video ZIP|prefers-reduced-motion|physicalAction\(/);
   for(const p of names)assert.ok(!('cpPhysicalAction' in boot(p,{cpPhysicalAction:'shot'}).api.settings));
 });
 test('opt-in JSON still reports live controls without any capture metadata',()=>{
   const {api,advance}=boot('cyberdrive',oldBalanced);api.activate();api.startRecording();
   advance(20);api.btn(7,1);api.read();advance(120);api.btn(7,0);api.stopRecording();
   const r=api.report;
-  assert.equal(r.scriptVersion,'1.1.46');
+  assert.equal(r.scriptVersion,'1.1.47');
   assert.equal(r.initial.cpSteerTravel,1.50);
   assert.equal(r.samples[0].buttonPressesSeen[7],1);
   assert.equal(r.samples[0].buttonReleases[7],1);
@@ -271,7 +271,7 @@ test('right-thumb and pedal placement updates only the requested controls and pr
   assert.equal(drive.settings.positions.cd_gas,undefined);
   assert.deepEqual(plain(drive.settings.positions.cd_brake),[80,82]);
   assert.deepEqual(plain(drive.settings.positions.cd_exit),[83,45]);
-  assert.equal(drive.settings.cpDriveStickSize,undefined);
+  assert.equal(drive.settings.cpDriveStickSize,1.4);
 });
 
 
@@ -290,4 +290,18 @@ test('all Cyberpunk buttons and extras are non-overlapping in the standard camer
       }
     }
   }
+});
+
+test('the visible driving stick is larger by default without changing steering travel',()=>{
+  const getOutput=size=>{
+    const {api,touch}=boot('cyberdrive',{...oldBalanced,cpDriveStickSize:size});
+    api.activate();api.fakeStick();
+    touch('touchstart',175,195,1);touch('touchmove',265,195,1);
+    return api.read().find(Boolean).axes[0];
+  };
+  const api=boot('cyberdrive').api;
+  const base=88*1.4,w=956,h=415;
+  assert.equal(api.driveControlSize('move',base,w,h),h*.31);
+  assert.equal(getOutput(1),getOutput(1.5));
+  assert.ok(getOutput(1)<1);
 });
