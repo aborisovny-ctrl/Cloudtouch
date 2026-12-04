@@ -21,7 +21,7 @@ function boot(selected='wow',saved={}) {
   const context={window,document,Navigator,navigator:window.navigator,localStorage:{getItem:k=>storage.get(k)??null,setItem:(k,v)=>storage.set(k,v)},performance:{now:()=>now},innerWidth:500,innerHeight:300,setInterval(){return ++next;},clearInterval(){},setTimeout(fn,ms){timers.set(++next,{fn,at:now+ms});return next;},clearTimeout:id=>timers.delete(id),Element:class {}};
   const anchor='  if(document.body)mount();';
   assert.ok(source.includes(anchor),'test hook location changed');
-  const hook="globalThis.api={analyzeRecent,profiles,configs,profileStore,loadProfile,read,btn,reset,driveSteering,driveControlSize,fitCyberPair,cyberVector,claimThreshold,startRecording,stopRecording,get report(){return report;},get profile(){return profile;},get settings(){return settings;},get cameraClaimed(){return !!screenGesture?.claimed;},get rightPending(){return !!itemRight;},activate(){enabled=true;visible=true;panel={hidden:true};root={classList:{add(){},remove(){}}};hitBounds={left:0,top:0,right:500,bottom:300,width:500,height:300};hitAt=Infinity;},suspend(){sessionBlocked=true;},resume(){sessionBlocked=false;},setMode(mode){settings.axisMode=mode;},setAxis(x){axes[0]=x;}, fakeStick(){hud={getBoundingClientRect:()=>({left:0,top:0,right:500,bottom:300,width:500,height:300})};const e={style:{left:'55px',top:'237px'},getBoundingClientRect:()=>({left:13,top:195,right:97,bottom:279,width:84,height:84}),addEventListener(){},contains:x=>x===e};const knob={style:{}};nodes.set('move',e);bindStick(e,'move',knob);return e;}};\n";
+  const hook="globalThis.api={analyzeRecent,profiles,configs,profileStore,loadProfile,read,btn,reset,driveSteering,driveControlSize,fitCyberPair,cyberVector,claimThreshold,startRecording,stopRecording,get report(){return report;},get profile(){return profile;},get settings(){return settings;},get cameraClaimed(){return !!screenGesture?.claimed;},get rightPending(){return !!itemRight;},activate(){enabled=true;visible=true;panel={hidden:true};root={classList:{add(){},remove(){}}};hitBounds={left:0,top:0,right:500,bottom:300,width:500,height:300};hitAt=Infinity;},suspend(){sessionBlocked=true;},resume(){sessionBlocked=false;},setMode(mode){settings.axisMode=mode;},setAxis(x){axes[0]=x;}, fakeStick(){hud={getBoundingClientRect:()=>({left:0,top:0,right:500,bottom:300,width:500,height:300})};const e={style:{left:'55px',top:'237px'},getBoundingClientRect:()=>({left:13,top:195,right:97,bottom:279,width:84,height:84}),addEventListener(){},contains:x=>x===e};const knob={style:{}};e.knob=knob;nodes.set('move',e);bindStick(e,'move',knob);return e;}};\n";
   vm.runInNewContext(source.replace(anchor,hook+anchor),context);
   function advance(ms){now+=ms;for(const [id,t] of [...timers])if(t.at<=now){timers.delete(id);t.fn();}}
   function touch(type,x=100,y=100,id=1,target=null){const t={identifier:id,clientX:x,clientY:y,target};const e={type,changedTouches:[t],touches:type==='touchend'||type==='touchcancel'?[]:[t],cancelable:true,composedPath:()=>target?[target]:[],stopPropagation(){},preventDefault(){this.prevented=true;},stopImmediatePropagation(){this.stopped=true;}};for(const fn of listeners.get(type)||[]){fn(e);if(e.stopped)break;}return e;}
@@ -105,13 +105,13 @@ test('Cyberpunk double-tap still honors a custom tap window',()=>{
   assert.equal(api.read().find(Boolean).buttons[7].pressed,false);
 });
 
-test('both Cyberpunk profiles float the stick to the first left-side touch and restore it on cancel',()=>{
+test('on-foot floats and driving stays anchored while both support independent camera touch',()=>{
   for(const profile of ['cyberpunk','cyberdrive']){
     const {api,touch,advance}=boot(profile);api.activate();const e=api.fakeStick();
     const pad=()=>api.read().find(Boolean);
     touch('touchstart',155,195,1);
-    assert.equal(e.style.left,'155px',profile);
-    assert.equal(e.style.top,'195px',profile);
+    assert.equal(e.style.left,profile==='cyberdrive'?'55px':'155px',profile);
+    assert.equal(e.style.top,profile==='cyberdrive'?'237px':'195px',profile);
     touch('touchstart',352,125,2);
     advance(25);touch('touchmove',368,138,2);
     const look=pad().axes[2];assert.notEqual(look,0,profile);
@@ -121,16 +121,16 @@ test('both Cyberpunk profiles float the stick to the first left-side touch and r
     assert.equal(pad().axes[0],0,profile);assert.equal(e.style.left,'55px',profile);
     touch('touchend',368,138,2);
     touch('touchstart',188,210,3);
-    assert.equal(e.style.left,'188px',profile);
+    assert.equal(e.style.left,profile==='cyberdrive'?'55px':'188px',profile);
     api.reset();assert.equal(e.style.left,'55px',profile);
   }
 });
 
-test('direct touch on the Cyberpunk stick also floats the visual base',()=>{
+test('direct touch on the driving wheel preserves its anchor',()=>{
   const {api,touch}=boot('cyberdrive');api.activate();
   const e=api.fakeStick();
   touch('touchstart',62,220,1,e);
-  assert.equal(e.style.left,'62px');assert.equal(e.style.top,'220px');
+  assert.equal(e.style.left,'55px');assert.equal(e.style.top,'237px');
   touch('touchend',62,220,1,e);
   assert.equal(e.style.left,'55px');assert.equal(e.style.top,'237px');
 });
@@ -209,7 +209,8 @@ test('driving and on-foot retain the existing 43% floating capture region',()=>{
     assert.equal(e.style.left,'55px','outside the capture region');
     touch('touchcancel',240,195,1);
     touch('touchstart',210,195,2);
-    assert.equal(e.style.left,'210px','inside the capture region');
+    assert.equal(e.style.left,p==='cyberdrive'?'55px':'210px','inside the capture region');
+    touch('touchmove',200,195,2);assert.ok(api.read().find(Boolean).axes[0]<0);
     touch('touchcancel',210,195,2);
   }
 });
@@ -333,4 +334,20 @@ test('Studio draft matches all requested anchors, respects scoped settings and a
   assert.equal(already.size,1.2);
   assert.equal(already.cpDriveStickSize,1.3);
   assert.deepEqual(plain(already.positions.move),[20,78]);
+});
+
+
+test('wheel rotation, immediate reversal, neutral release and pedal independence',()=>{
+  const {api,touch}=boot('cyberdrive',{cpStudio148:true,cpDrive140:true,cpSteerTravel:1.5,cpSteering:1.85,cpSteerDead:.02,cpSteerReferenceSize:1.4});
+  api.activate();const e=api.fakeStick();const pad=()=>api.read().find(Boolean);
+  assert.equal(api.settings.cpWheelFilter,false);
+  api.btn(7,1);
+  touch('touchstart',175,195,1);assert.equal(e.knob.style.transform,'rotate(0deg)');
+  touch('touchmove',375,195,1);assert.equal(pad().axes[0],1);assert.equal(e.knob.style.transform,'rotate(120deg)');
+  touch('touchmove',365,195,1);assert.ok(pad().axes[0]<1&&pad().axes[0]>0);
+  touch('touchend',365,195,1);assert.equal(pad().axes[0],0);assert.equal(pad().axes[1],0);assert.equal(pad().buttons[7].pressed,true);
+  assert.equal(e.knob.style.transform,'rotate(0deg)');assert.equal(e.knob.style.transition,'transform 120ms ease-out');
+  touch('touchstart',175,195,2);touch('touchmove',120,195,2);assert.ok(pad().axes[0]<0);
+  touch('touchcancel',120,195,2);assert.equal(pad().axes[0],0);assert.equal(e.knob.style.transition,'none');
+  touch('touchstart',175,195,3);touch('touchmove',200,195,3);api.reset();assert.equal(pad().axes[0],0);assert.equal(e.knob.style.transform,'rotate(0deg)');
 });
