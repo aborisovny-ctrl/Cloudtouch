@@ -1,5 +1,8 @@
 # Changelog
 
+## 1.1.47 — Larger visible driving stick
+- Cyberpunk driving gets a larger visible floating stick with its own visual-size slider. Normalized steering travel, on-foot stick, pedal sizes, and button positions remain unchanged. The visual increase is capped on narrow displays to leave room for other buttons.
+
 ## 1.1.46 — More steering travel and a clear bottom-right row
 - Balanced raises full-lock thumb travel from 1.25 to 1.50 base stick diameters without enlarging the stick or the floating start region. Original exact Balanced settings migrate; Precision, Quick, and custom tuning remain.
 - Sprint and Crouch sit along the bottom right. Separate the driving camera from Pause, and the on-foot vehicle call from View. Gas/brake sizes and all bindings remain unchanged.
