@@ -10,7 +10,7 @@ const plain = x => JSON.parse(JSON.stringify(x));
 function boot(selected='wow',saved={}) {
   let now=1000, next=0;
   const timers=new Map(), listeners=new Map();
-  const storage=new Map([['cloud-touch-profile-v110',selected],...keys.map((k,i)=>[k,JSON.stringify({opacity:.25+i*.1,positions:{move:[10+i,75]},cpGameTune153:true,...(names[i]===selected?saved:{})})])]);
+  const storage=new Map([['cloud-touch-profile-v110',selected],...keys.map((k,i)=>[k,JSON.stringify({opacity:.25+i*.1,positions:{move:[10+i,75]},cpGameTune153:true,cpLarge154:true,...(names[i]===selected?saved:{})})])]);
   class Navigator { getGamepads(){return [];} }
   const window={addEventListener(type,fn){if(!listeners.has(type))listeners.set(type,[]);listeners.get(type).push(fn);}};
   window.top=window;window.navigator=new Navigator();
@@ -22,7 +22,7 @@ function boot(selected='wow',saved={}) {
   const context={window,document,Navigator,navigator:window.navigator,localStorage:{getItem:k=>storage.get(k)??null,setItem:(k,v)=>storage.set(k,v)},performance:{now:()=>now},innerWidth:500,innerHeight:300,setInterval(){return ++next;},clearInterval(){},setTimeout(fn,ms){timers.set(++next,{fn,at:now+ms});return next;},clearTimeout:id=>timers.delete(id),Element:class {}};
   const anchor='  if(document.body)mount();';
   assert.ok(source.includes(anchor),'test hook location changed');
-  const hook="globalThis.api={analyzeRecent,profiles,configs,profileStore,loadProfile,read,btn,reset,driveSteering,driveControlSize,fitCyberPair,cyberVector,claimThreshold,pedalPressure,combinedPressure,radialVector,applyGameSteering,restoreGameSteering,markProblem,activeConfig,cyberStopDelay,setContext(mode){reset();contextMode=mode;config=activeConfig();},setMenu(mode){reset();menuMode=!!mode;menuNavMode=mode||'dialogue';config=activeConfig();},fakeButton(id){if(!hud)hud={append(){}};else if(!hud.append)hud.append=()=>{};makeControl(activeConfig().find(c=>c[0]===id)||configs[profile].find(c=>c[0]===id));return nodes.get(id);},startRecording,stopRecording,get report(){return report;},get profile(){return profile;},get settings(){return settings;},get cameraClaimed(){return !!screenGesture?.claimed;},get rightPending(){return !!itemRight;},activate(){enabled=true;visible=true;panel={hidden:true};root={classList:{add(){},remove(){}}};hitBounds={left:0,top:0,right:500,bottom:300,width:500,height:300};hitAt=Infinity;},suspend(){sessionBlocked=true;},resume(){sessionBlocked=false;},setMode(mode){settings.axisMode=mode;},setAxis(x){axes[0]=x;}, fakeStick(){hud={getBoundingClientRect:()=>({left:0,top:0,right:500,bottom:300,width:500,height:300})};const e={style:{left:'55px',top:'237px'},getBoundingClientRect:()=>({left:13,top:195,right:97,bottom:279,width:84,height:84}),addEventListener(){},contains:x=>x===e};const knob={style:{}};e.knob=knob;nodes.set('move',e);bindStick(e,'move',knob);return e;}};\n";
+  const hook="globalThis.api={analyzeRecent,profiles,configs,profileStore,loadProfile,read,btn,reset,driveSteering,driveControlSize,fitCyberPair,cyberVector,claimThreshold,combinedPedalBox,setExtras(on){extras=on;},combinedPressure,radialVector,applyGameSteering,restoreGameSteering,markProblem,activeConfig,cyberStopDelay,setContext(mode){reset();contextMode=mode;config=activeConfig();},setMenu(mode){reset();menuMode=!!mode;menuNavMode=mode||'dialogue';config=activeConfig();},fakeButton(id){if(!hud)hud={append(){}};else if(!hud.append)hud.append=()=>{};makeControl(activeConfig().find(c=>c[0]===id)||configs[profile].find(c=>c[0]===id));return nodes.get(id);},startRecording,stopRecording,get report(){return report;},get profile(){return profile;},get settings(){return settings;},get cameraClaimed(){return !!screenGesture?.claimed;},get rightPending(){return !!itemRight;},activate(){enabled=true;visible=true;panel={hidden:true};root={classList:{add(){},remove(){}}};hitBounds={left:0,top:0,right:500,bottom:300,width:500,height:300};hitAt=Infinity;},suspend(){sessionBlocked=true;},resume(){sessionBlocked=false;},setMode(mode){settings.axisMode=mode;},setAxis(x){axes[0]=x;}, fakeStick(){hud={getBoundingClientRect:()=>({left:0,top:0,right:500,bottom:300,width:500,height:300})};const e={style:{left:'55px',top:'237px'},getBoundingClientRect:()=>({left:13,top:195,right:97,bottom:279,width:84,height:84}),addEventListener(){},contains:x=>x===e};const knob={style:{}};e.knob=knob;nodes.set('move',e);bindStick(e,'move',knob);return e;}};\n";
   vm.runInNewContext(source.replace(anchor,hook+anchor),context);
   function advance(ms){now+=ms;for(const [id,t] of [...timers])if(t.at<=now){timers.delete(id);t.fn();}}
   function touch(type,x=100,y=100,id=1,target=null){const t={identifier:id,clientX:x,clientY:y,target};const e={type,timeStamp:now,changedTouches:[t],touches:type==='touchend'||type==='touchcancel'?[]:[t],cancelable:true,composedPath:()=>target?[target]:[],stopPropagation(){},preventDefault(){this.prevented=true;},stopImmediatePropagation(){this.stopped=true;}};for(const fn of listeners.get(type)||[]){fn(e);if(e.stopped)break;}return e;}
@@ -230,19 +230,7 @@ test('old Balanced now needs 20% more movement for full lock in either direction
     touch('touchend',175+sign*113,195,1);assert.equal(pad().axes[0],0);
   }
 });
-test('independent driving stick and pedal sizes keep default pedal spacing usable',()=>{
-  const api=boot('cyberdrive',oldBalanced).api;
-  for(const [w,h] of [[956,415],[667,375],[460,400]]){
-    assert.ok(api.driveControlSize('move',88*1.4,w,h)>=Math.min(88*1.4,h*.25));
-    const gas=api.driveControlSize('cd_gas',56*1.4,w,h),brake=api.driveControlSize('cd_brake',50*1.4,w,h);
-    if(w>=667){
-      assert.ok(gas>Math.min(56*1.4,h*.145));
-      assert.ok(brake>Math.min(50*1.4,h*.145));
-    }
-    assert.ok((gas+brake)/2<w*.14);
-    assert.equal(api.driveControlSize('cd_handbrake',44*1.4,w,h),null);
-  }
-});
+
 
 test('cleanup removes media capture, physical bridge and retired saved preference',()=>{
   assert.doesNotMatch(source,/MediaRecorder|captureStream|Start gameplay clip|Save video ZIP|prefers-reduced-motion|physicalAction\(/);
@@ -269,19 +257,19 @@ test('right-thumb and pedal placement updates only the requested controls and pr
   assert.deepEqual(plain(boot('cyberpunk',{positions:{cp_sprint:[72,82]}}).api.settings.positions.cp_sprint),[72,82]);
   const drive=boot('cyberdrive',{cpDriveStickSize:1.4,positions:{cd_gas:[94,78],cd_brake:[80,82],cd_exit:[83,45]}}).api;
   const d=Object.fromEntries(drive.configs.cyberdrive.map(a=>[a[0],a]));
-  assert.deepEqual(plain(d.cd_gas.slice(3,6)),[93,86,56]);
-  assert.deepEqual(plain(d.cd_brake.slice(3,6)),[79,86,50]);
+  assert.deepEqual(plain(d.cd_combined.slice(3,6)),[78,86,72]);
+  assert.ok(!d.cd_gas&&!d.cd_brake);
   assert.equal(drive.settings.positions.cd_gas,undefined);
   assert.deepEqual(plain(drive.settings.positions.cd_brake),[80,82]);
   assert.equal(drive.settings.positions.cd_exit,undefined);
-  assert.equal(drive.settings.cpDriveStickSize,1.5);
+  assert.equal(drive.settings.cpDriveStickSize,2);
 });
 
 
 test('all Cyberpunk buttons and extras are non-overlapping in the standard camera mode',()=>{
   for(const p of ['cyberpunk','cyberdrive']){
     const {api}=boot(p,{positions:{}});
-    const rows=api.configs[p].filter(c=>c[0]!=='look');
+    api.setExtras(true);const rows=api.configs[p].filter(c=>!['look','cd_combined'].includes(c[0]));
     for(const [w,h] of [[956,415],[844,390],[667,375],[500,300]]){
       const g=c=>{const base=c[5]*api.settings.size;const nominal=(p==='cyberdrive'?api.driveControlSize(c[0],base,w,h):null)??Math.min(base,h*(c[0]==='move'?.25:.145));const d=api.fitCyberPair(c[0],nominal,[c[3],c[4]],{width:w,height:h});return [Math.min(w-d/2,Math.max(d/2,w*c[3]/100)),Math.min(h-d/2,Math.max(d/2,h*c[4]/100)),d];};
       for(const [i,c] of rows.entries()){
@@ -304,7 +292,7 @@ test('the visible driving stick is larger by default without changing steering t
   };
   const api=boot('cyberdrive').api;
   const base=88*1.4,w=956,h=415;
-  assert.equal(api.driveControlSize('move',base,w,h),h*.31);
+  assert.equal(api.driveControlSize('move',base,w,h),h*.40);
   assert.equal(getOutput(1),getOutput(1.5));
   assert.ok(getOutput(1)<1);
 });
@@ -324,8 +312,8 @@ test('Studio draft matches all requested anchors, respects scoped settings and a
     if(p==='cyberdrive'){
       assert.deepEqual(plain(api.settings.positions.cd_brake),[80,80]);
       assert.equal(api.settings.size,1);
-      assert.equal(api.settings.cpDriveStickSize,1.5);
-      assert.equal(api.settings.cpDrivePedalSize,1.5);
+      assert.equal(api.settings.cpDriveStickSize,2);
+      assert.equal(api.settings.cpDrivePedalSize,undefined);
       assert.equal(api.settings.cpSteerReferenceSize,1.2);
     }else{
       assert.deepEqual(plain(api.settings.positions.cp_sprint),[64,91]);
@@ -378,29 +366,9 @@ test('initial assist increases actual first drag signal without altering wheel a
 });
 
 
-test('analog pedal pressure is monotonic and curve is configurable',()=>{
-  const {api}=boot('cyberdrive');
-  assert.equal(api.pedalPressure(170,170,80),1);
-  assert.equal(api.pedalPressure(210,170,80),.5);
-  assert.equal(api.pedalPressure(210,170,80,2),.25);
-  assert.equal(api.pedalPressure(250,170,80),0);
-  assert.equal(api.pedalPressure(300,170,80),0);
-});
-test('analog pedals keep independent pressure and release on cancel or reset',()=>{
-  const {api,pointer}=boot('cyberdrive',{cpAnalogPedals:true});api.activate();
-  const gas=api.fakeButton('cd_gas'),brake=api.fakeButton('cd_brake');
-  const pad=()=>api.read().find(Boolean);
-  pointer('pointerdown',380,210,1,gas);assert.equal(pad().buttons[7].value,.5);
-  pointer('pointerdown',380,230,2,brake);assert.equal(pad().buttons[6].value,.25);
-  pointer('pointermove',380,190,1,gas);assert.equal(pad().buttons[7].value,.75);assert.equal(pad().buttons[6].value,.25);
-  pointer('pointercancel',380,190,1,gas);assert.equal(pad().buttons[7].value,0);assert.equal(pad().buttons[6].value,.25);
-  api.reset();assert.equal(pad().buttons[6].value,0);
-});
-test('original full pressure pedals remain available by default',()=>{
-  const {api,pointer}=boot('cyberdrive');api.activate();const gas=api.fakeButton('cd_gas');
-  pointer('pointerdown',380,210,1,gas);assert.equal(api.read().find(Boolean).buttons[7].value,1);
-  pointer('pointerup',380,210,1,gas);assert.equal(api.read().find(Boolean).buttons[7].value,0);
-});
+
+
+
 test('weapon mode exposes only Y and supports directional hold-drag-release',()=>{
   const {api,pointer}=boot('cyberpunk');api.activate();api.setContext('radial');
   assert.deepEqual(plain(api.activeConfig().map(c=>c[0])),['cp_weapon']);
@@ -437,16 +405,7 @@ test('wheel return animation setting never delays the neutral axis',()=>{
 });
 
 
-test('analog acceleration and braking do not interfere with wheel steering',()=>{
-  const {api,touch,pointer}=boot('cyberdrive',{cpAnalogPedals:true});api.activate();api.fakeStick();
-  const gas=api.fakeButton('cd_gas'),brake=api.fakeButton('cd_brake'),pad=()=>api.read().find(Boolean);
-  pointer('pointerdown',380,190,11,gas);touch('touchstart',175,195,1);touch('touchmove',220,195,1);
-  assert.ok(pad().axes[0]>0);assert.equal(pad().buttons[7].value,.75);
-  pointer('pointerdown',380,210,12,brake);assert.equal(pad().buttons[6].value,.5);
-  const x=pad().axes[0];pointer('pointermove',380,230,11,gas);assert.equal(pad().axes[0],x);
-  touch('touchcancel',220,195,1);assert.equal(pad().axes[0],0);assert.equal(pad().buttons[7].value,.25);assert.equal(pad().buttons[6].value,.5);
-  api.reset();assert.equal(pad().buttons[6].value,0);assert.equal(pad().buttons[7].value,0);
-});
+
 test('menu contexts can switch without changing saved gameplay positions',()=>{
   const {api}=boot('cyberpunk',{cpStudio148:true,positions:{move:[15,77],cp_weapon:[89,42]}});
   api.activate();const original=plain(api.settings.positions);api.setContext('loot');api.setMenu('dialogue');
@@ -463,7 +422,7 @@ test('combined pedal pressure is symmetric, centered, progressive and mutually e
  for(let d=0;d<=32;d++){const a=at(210-d),b=at(210+d);assert.equal(a.gas,b.brake);assert.equal(a.brake,0);assert.equal(b.gas,0);}
 });
 test('combined mode replaces both pedals without modifying saved positions or other profiles',()=>{
- const {api}=boot('cyberdrive',{cpCombinedPedal:true,cpStudio148:true,positions:{cd_gas:[93,85],cd_brake:[78,85]}});
+ const {api}=boot('cyberdrive',{cpCombinedPedal:false,cpAnalogPedals:true,cpStudio148:true,positions:{cd_gas:[93,85],cd_brake:[78,85]}});assert.equal(api.settings.cpCombinedPedal,undefined);assert.equal(api.settings.cpAnalogPedals,undefined);
  const ids=api.activeConfig().map(c=>c[0]);assert.ok(ids.includes('cd_combined'));assert.ok(!ids.includes('cd_gas'));assert.ok(!ids.includes('cd_brake'));assert.ok(ids.includes('move'));assert.deepEqual(plain(api.settings.positions.cd_gas),[93,85]);
  api.setMenu('dialogue');assert.ok(!api.activeConfig().some(c=>c[0]==='cd_combined'));api.setMenu(null);assert.ok(api.activeConfig().some(c=>c[0]==='cd_combined'));
  assert.ok(!boot('cyberpunk',{cpCombinedPedal:true}).api.activeConfig().some(c=>c[0]==='cd_combined'));
@@ -482,7 +441,7 @@ test('combined pedal supports steering simultaneously, crosses neutral and reset
 
 test('game calibration migrates driving once with an exact backup and no layout or pedal changes',()=>{
  const {api}=boot('cyberdrive',{cpGameTune153:false,cpStudio148:true,cpDrive143:true,cpDrive146:true,cpDrive140:true,cpPrecision135:true,cpSteerTravel:1.5,cpSteering:2.1,cpSteerDead:.03,cpWheelResponse:.14,cpWheelOuterBoost:.1,cpSteerComp:.03,cpWheelFilter:true,cpCombinedPedal:true,cpCombinedDead:.09,cpDriveStickSize:1.5,positions:{move:[14,76],cd_combined:[86,84]}});
- const s=api.settings;assert.equal(s.cpSteering,1.85);assert.equal(s.cpSteerTravel,1.5);assert.equal(s.cpSteerDead,.015);assert.equal(s.cpWheelResponse,.05);assert.equal(s.cpSteerComp,0);assert.equal(s.cpWheelOuterBoost,.20);assert.equal(s.cpWheelFilter,false);assert.equal(s.cpCombinedPedal,true);assert.equal(s.cpCombinedDead,.09);assert.equal(s.cpDriveStickSize,1.5);assert.deepEqual(plain(s.positions.move),[14,76]);
+ const s=api.settings;assert.equal(s.cpSteering,1.85);assert.equal(s.cpSteerTravel,1.5);assert.equal(s.cpSteerDead,.015);assert.equal(s.cpWheelResponse,.05);assert.equal(s.cpSteerComp,0);assert.equal(s.cpWheelOuterBoost,.20);assert.equal(s.cpWheelFilter,false);assert.equal(s.cpCombinedPedal,undefined);assert.ok(api.activeConfig().some(c=>c[0]==='cd_combined'));assert.equal(s.cpCombinedDead,.09);assert.equal(s.cpDriveStickSize,1.5);assert.deepEqual(plain(s.positions.move),[14,76]);
  assert.equal(s.cpGameTunePrevious.cpSteering,2.1);api.applyGameSteering(s);assert.equal(s.cpGameTunePrevious.cpWheelResponse,.14);
  assert.equal(api.restoreGameSteering(s),true);assert.equal(s.cpSteering,2.1);assert.equal(s.cpWheelResponse,.14);assert.equal(s.cpWheelFilter,true);assert.equal(s.cpSteerComp,.03);assert.equal(s.cpGameTune153,true);assert.equal(api.restoreGameSteering(s),false);
 });
@@ -493,4 +452,42 @@ test('calibration is never automatically applied to on-foot profile or to a prev
 test('steering comparison start and end markers are retained in exported diagnostics',()=>{
  const {api,advance}=boot('cyberdrive');api.activate();api.startRecording();advance(100);api.markProblem('steering-test-start');advance(300);api.markProblem('steering-test-end');advance(10);api.stopRecording();
  assert.deepEqual(plain(api.report.markers.map(m=>m.type)),['steering-test-start','steering-test-end']);
+});
+
+
+test('larger controls migrate once, preserve calibration and save custom combined anchor',()=>{
+ const {api}=boot('cyberdrive',{cpLarge154:false,cpStudio148:true,cpDriveStickSize:1.5,cpWheelVisualScale:.8,cpCombinedHeight:.9,cpCombinedPedal:false,cpSteerTravel:1.5,cpSteering:1.85,positions:{move:[14,76],cd_combined:[86,84]}});
+ const s=api.settings;assert.equal(s.cpDriveStickSize,2);assert.equal(s.cpWheelVisualScale,1);assert.equal(s.cpCombinedHeight,1);assert.equal(s.cpLarge154,true);assert.equal(s.cpSteerTravel,1.5);assert.equal(s.cpSteering,1.85);assert.deepEqual(plain(s.positions.cd_combined),[86,84]);
+ assert.equal(boot('cyberdrive',{cpLarge154:true,cpStudio148:true,cpDriveStickSize:1.7,cpCombinedHeight:.85}).api.settings.cpDriveStickSize,1.7);
+});
+test('larger pedal and wheel use expanded dimensions and avoid other driving controls',()=>{
+ const {api}=boot('cyberdrive',{cpStudio148:true,positions:{cd_combined:[86,86]},cpDriveStickSize:2});
+ for(const [w,h] of [[956,330],[956,415],[844,390],[667,375],[500,300]]){
+   const r={width:w,height:h};const p=api.combinedPedalBox([86,86],r);assert.ok(p.height>h*.28);assert.ok(p.width>Math.min(52,h*.13,w*.10));
+   assert.ok(api.driveControlSize('move',88,w,h)>Math.min(132,h*.31));assert.ok(p.x-p.width/2>=0&&p.x+p.width/2<=w);assert.ok(p.y-p.height/2>=0&&p.y+p.height/2<=h);
+   for(const c of api.activeConfig().filter(c=>!c[7]&&!['cd_combined','look'].includes(c[0]))){
+     const d=c[0]==='move'?api.driveControlSize('move',c[5],w,h):Math.min(c[5],h*.145);
+     const x=Math.max(d/2,Math.min(w-d/2,w*c[3]/100)),y=Math.max(d/2,Math.min(h-d/2,h*c[4]/100));
+     assert.ok(Math.abs(x-p.x)>=p.width/2+d/2+2||Math.abs(y-p.y)>=p.height/2+d/2+2,w+' '+c[0]);
+   }
+ }
+});
+test('forward joystick boundary clicks LS once per excursion and re-arms inside the circle',()=>{
+ const {api,touch,advance}=boot('cyberpunk');api.activate();api.fakeStick();const pad=()=>api.read().find(Boolean);
+ touch('touchstart',100,200,1);touch('touchmove',100,161,1);assert.equal(pad().buttons[10].value,0);
+ touch('touchmove',100,157,1);assert.equal(pad().buttons[10].value,1);assert.ok(pad().axes[1]<-.9);
+ advance(160);assert.equal(pad().buttons[10].value,0);touch('touchmove',100,140,1);assert.equal(pad().buttons[10].value,0);
+ touch('touchmove',100,170,1);touch('touchmove',125,162,1);assert.equal(pad().buttons[10].value,1);
+ touch('touchcancel',125,162,1);assert.equal(pad().buttons[10].value,0);assert.equal(pad().axes[1],0);
+});
+test('sideways, backward, driving and interaction movement never trigger sprint boundary',()=>{
+ for(const [p,mode,dx,dy] of [['cyberpunk','gameplay',60,0],['cyberpunk','gameplay',0,60],['cyberdrive','gameplay',0,-60],['cyberpunk','loot',0,-60]]){
+   const {api,touch}=boot(p);api.activate();api.setContext(mode);api.fakeStick();touch('touchstart',100,200,1);touch('touchmove',100+dx,200+dy,1);assert.equal(api.read().find(Boolean).buttons[10].value,0);
+ }
+});
+test('manual sprint remains independent of joystick release',()=>{
+ const {api,touch,pointer}=boot('cyberpunk');api.activate();api.fakeStick();const sprint=api.fakeButton('cp_sprint'),pad=()=>api.read().find(Boolean);
+ touch('touchstart',100,200,1);touch('touchmove',100,150,1);assert.equal(pad().buttons[10].value,1);
+ pointer('pointerdown',380,210,11,sprint);touch('touchend',100,150,1);assert.equal(pad().buttons[10].value,1);
+ pointer('pointerup',380,210,11,sprint);assert.equal(pad().buttons[10].value,0);
 });
