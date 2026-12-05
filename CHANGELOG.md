@@ -1,5 +1,17 @@
 # Changelog
 
+## 1.1.56 — Streamlined Cyberpunk controls
+- Remove the D/R selector and its runtime state. Keep a single pedal: RT upward, LT downward for brake/reverse, both neutral on release.
+- One-time driving refinement: accelerator exponent 1.45; brake exponent 0.8, 75% travel to full pressure, 4% brake dead zone, independent wheel opacity 35%. Preserve existing steering calibration, control sizes, layouts, on-foot settings, and reporting mode.
+- Touching near the pedal center (within 20% of its half-travel) starts from a floating neutral origin; outside that zone direct pressure remains available. Show active pressure percentage and fill.
+- Record steering event-age, arrival-gap and timestamp-gap histograms; classify clock anomalies, count touch/pointer samples and coalesced samples, use latest matching touch and newer coalesced pointer samples when available. Timing remains a browser-clock estimate, not proof of physical latency; no prediction or extra smoothing.
+- Remove Cyberpunk tuning presets and advanced settings UI; retain profile selection, layout editing, diagnostics/recording/export and gameplay controls. Other profiles retain their existing settings. Simplify Cyberpunk recording badge.
+- 74 simulated regression tests passed. No real iPhone validation or actual remote latency measurement. No automatic side-margin relocation because the recorded stream bounds do not identify those internal black bars reliably.
+
+## 1.1.55 — Braking refinement and experimental direction selector
+- Add separate brake response, travel and dead-zone controls and pressure indicator. Introduce a D/R input selector, subsequently removed in 1.1.56.
+
+
 ## 1.1.54 — Larger wheel, single pedal and sprint boundary
 - Driving always uses the combined gas/brake/reverse slider; remove the separate-pedal controls and settings, while retaining previous saved positions as inert data. The combined pedal has independent height and width controls, a larger default size, and collision-aware horizontal placement without rewriting its saved anchor.
 - Enlarge the wheel from a 31% to a 40% HUD-height cap in normal driving, with a lower cap when optional controls are shown. The steering curve, reference travel, calibration and axis release behavior are unchanged. Existing driving profiles enlarge once; subsequent manual adjustments persist.
