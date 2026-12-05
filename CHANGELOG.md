@@ -1,5 +1,12 @@
 # Changelog
 
+## 1.1.57 — WoW interface passthrough and simplified settings
+- Add WoW UI/PLAY toolbar switch. UI mode releases virtual controls, hides the gameplay overlay, pauses camera swipes, bypasses the experimental synthetic right-click gesture and passes new native game-surface touches and mouse events through to the streaming client. PLAY restores the existing gameplay controls.
+- Record UI mode transitions and native input routing in diagnostic reports. No promise of remote right-click support: GeForce NOW and Safari still determine which native gestures reach the game.
+- Hide WoW tuning sliders, compatibility controls, reset/preset actions and advanced settings, matching the simplified Cyberpunk interface. Preserve existing saved calibration, button positions, session recovery and controller reporting. Keep game selection, overlay position editing, diagnostics and JSON export. Entering overlay layout edit exits UI mode.
+- 78 simulated regression tests passed; actual iPhone inventory use, right-click and interface panel dragging still need testing.
+
+
 ## 1.1.56 — Streamlined Cyberpunk controls
 - Remove the D/R selector and its runtime state. Keep a single pedal: RT upward, LT downward for brake/reverse, both neutral on release.
 - One-time driving refinement: accelerator exponent 1.45; brake exponent 0.8, 75% travel to full pressure, 4% brake dead zone, independent wheel opacity 35%. Preserve existing steering calibration, control sizes, layouts, on-foot settings, and reporting mode.
