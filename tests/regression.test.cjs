@@ -22,7 +22,7 @@ function boot(selected='wow',saved={}) {
   const context={window,document,Navigator,navigator:window.navigator,localStorage:{getItem:k=>storage.get(k)??null,setItem:(k,v)=>storage.set(k,v)},performance:{now:()=>now},innerWidth:500,innerHeight:300,setInterval(){return ++next;},clearInterval(){},setTimeout(fn,ms){timers.set(++next,{fn,at:now+ms});return next;},clearTimeout:id=>timers.delete(id),Element:class {}};
   const anchor='  if(document.body)mount();';
   assert.ok(source.includes(anchor),'test hook location changed');
-  const hook="globalThis.api={analyzeRecent,profiles,configs,profileStore,loadProfile,read,btn,reset,driveSteering,driveControlSize,fitCyberPair,cyberVector,claimThreshold,combinedPedalBox,setExtras(on){extras=on;},combinedPressure,radialVector,applyGameSteering,restoreGameSteering,markProblem,activeConfig,cyberStopDelay,setContext(mode){reset();contextMode=mode;config=activeConfig();},setMenu(mode){reset();menuMode=!!mode;menuNavMode=mode||'dialogue';config=activeConfig();},fakeButton(id){if(!hud)hud={append(){}};else if(!hud.append)hud.append=()=>{};makeControl(activeConfig().find(c=>c[0]===id)||configs[profile].find(c=>c[0]===id));return nodes.get(id);},startRecording,stopRecording,get report(){return report;},get profile(){return profile;},get settings(){return settings;},get cameraClaimed(){return !!screenGesture?.claimed;},get rightPending(){return !!itemRight;},activate(){enabled=true;visible=true;panel={hidden:true};root={classList:{add(){},remove(){}}};hitBounds={left:0,top:0,right:500,bottom:300,width:500,height:300};hitAt=Infinity;},suspend(){sessionBlocked=true;},resume(){sessionBlocked=false;},setMode(mode){settings.axisMode=mode;},setAxis(x){axes[0]=x;}, fakeStick(){hud={getBoundingClientRect:()=>({left:0,top:0,right:500,bottom:300,width:500,height:300})};const e={style:{left:'55px',top:'237px'},getBoundingClientRect:()=>({left:13,top:195,right:97,bottom:279,width:84,height:84}),addEventListener(){},contains:x=>x===e};const knob={style:{}};e.knob=knob;nodes.set('move',e);bindStick(e,'move',knob);return e;}};\n";
+  const hook="globalThis.api={analyzeRecent,profiles,configs,profileStore,loadProfile,read,btn,reset,driveSteering,driveControlSize,fitCyberPair,cyberVector,claimThreshold,combinedPedalBox,setExtras(on){extras=on;},combinedPressure,toggleDriveDirection,get reverseMode(){return reverseMode;},radialVector,applyGameSteering,restoreGameSteering,markProblem,activeConfig,cyberStopDelay,setContext(mode){reset();contextMode=mode;config=activeConfig();},setMenu(mode){reset();menuMode=!!mode;menuNavMode=mode||'dialogue';config=activeConfig();},fakeButton(id){if(!hud)hud={append(){}};else if(!hud.append)hud.append=()=>{};makeControl(activeConfig().find(c=>c[0]===id)||configs[profile].find(c=>c[0]===id));return nodes.get(id);},startRecording,stopRecording,get report(){return report;},get profile(){return profile;},get settings(){return settings;},get cameraClaimed(){return !!screenGesture?.claimed;},get rightPending(){return !!itemRight;},activate(){enabled=true;visible=true;panel={hidden:true};root={classList:{add(){},remove(){}}};hitBounds={left:0,top:0,right:500,bottom:300,width:500,height:300};hitAt=Infinity;},suspend(){sessionBlocked=true;},resume(){sessionBlocked=false;},setMode(mode){settings.axisMode=mode;},setAxis(x){axes[0]=x;}, fakeStick(){hud={getBoundingClientRect:()=>({left:0,top:0,right:500,bottom:300,width:500,height:300})};const e={style:{left:'55px',top:'237px'},getBoundingClientRect:()=>({left:13,top:195,right:97,bottom:279,width:84,height:84}),addEventListener(){},contains:x=>x===e};const knob={style:{}};e.knob=knob;nodes.set('move',e);bindStick(e,'move',knob);return e;}};\n";
   vm.runInNewContext(source.replace(anchor,hook+anchor),context);
   function advance(ms){now+=ms;for(const [id,t] of [...timers])if(t.at<=now){timers.delete(id);t.fn();}}
   function touch(type,x=100,y=100,id=1,target=null){const t={identifier:id,clientX:x,clientY:y,target};const e={type,timeStamp:now,changedTouches:[t],touches:type==='touchend'||type==='touchcancel'?[]:[t],cancelable:true,composedPath:()=>target?[target]:[],stopPropagation(){},preventDefault(){this.prevented=true;},stopImmediatePropagation(){this.stopped=true;}};for(const fn of listeners.get(type)||[]){fn(e);if(e.stopped)break;}return e;}
@@ -490,4 +490,30 @@ test('manual sprint remains independent of joystick release',()=>{
  touch('touchstart',100,200,1);touch('touchmove',100,150,1);assert.equal(pad().buttons[10].value,1);
  pointer('pointerdown',380,210,11,sprint);touch('touchend',100,150,1);assert.equal(pad().buttons[10].value,1);
  pointer('pointerup',380,210,11,sprint);assert.equal(pad().buttons[10].value,0);
+});
+
+test('brake pressure begins sooner and reaches full pressure at 75 percent downward travel',()=>{
+ const {api}=boot('cyberdrive');const p=y=>api.combinedPressure(y,210,32,.08,1,.8,.75,.04);
+ assert.equal(p(210).brake,0);assert.equal(p(211).brake,0);assert.ok(p(212).brake>0);
+ assert.equal(p(234).brake,1);assert.equal(p(234).gas,0);assert.equal(p(178).gas,1);
+ assert.ok(p(226).brake>api.combinedPressure(226,210,32,.08,1).brake);
+ for(let d=1;d<=32;d++){assert.ok(p(210+d).brake>=p(209+d).brake);assert.equal(p(210-d).brake,0);}
+});
+test('D/R selector swaps throttle and opposing brake without sending a gear-change input',()=>{
+ const {api,pointer}=boot('cyberdrive');api.activate();const pedal=api.fakeButton('cd_combined'),gear=api.fakeButton('cd_direction'),pad=()=>api.read().find(Boolean);
+ assert.equal(gear.textContent,'D');pointer('pointerdown',380,210,1,gear);assert.equal(api.reverseMode,false);pointer('pointerup',380,210,1,gear);assert.equal(api.reverseMode,true);assert.equal(gear.textContent,'R');assert.equal(pedal.dataset.direction,'R');assert.equal(pad().buttons[6].value,0);assert.equal(pad().buttons[7].value,0);
+ pointer('pointerdown',380,178,2,pedal);assert.equal(pad().buttons[6].value,1);assert.equal(pad().buttons[7].value,0);
+ pointer('pointerdown',380,210,3,gear);pointer('pointerup',380,210,3,gear);assert.equal(api.reverseMode,true);
+ pointer('pointermove',380,234,2,pedal);assert.equal(pad().buttons[6].value,0);assert.equal(pad().buttons[7].value,1);
+ pointer('pointerup',380,234,2,pedal);assert.equal(pad().buttons[7].value,0);assert.equal(pedal.dataset.pressure,'0');
+ pointer('pointerdown',380,210,4,gear);pointer('pointerup',380,210,4,gear);assert.equal(api.reverseMode,false);
+ pointer('pointerdown',380,234,5,pedal);assert.equal(pad().buttons[6].value,1);assert.equal(pad().buttons[7].value,0);
+ api.reset();assert.equal(pad().buttons[6].value,0);assert.equal(api.reverseMode,false);
+});
+test('selector cancels safely and reset clears reverse state',()=>{
+ const {api,pointer}=boot('cyberdrive');api.activate();const gear=api.fakeButton('cd_direction'),pedal=api.fakeButton('cd_combined');
+ pointer('pointerdown',380,210,1,gear);pointer('pointercancel',380,210,1,gear);assert.equal(api.reverseMode,false);
+ pointer('pointerdown',380,210,2,gear);pointer('pointerup',380,210,2,gear);assert.equal(api.reverseMode,true);
+ api.setMenu('dialogue');assert.equal(api.reverseMode,false);assert.equal(gear.textContent,'D');assert.equal(pedal.dataset.direction,'D');
+ assert.equal(api.toggleDriveDirection(),false);
 });
