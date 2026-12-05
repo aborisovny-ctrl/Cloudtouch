@@ -1,5 +1,18 @@
 # Changelog
 
+## 1.1.54 — Larger wheel, single pedal and sprint boundary
+- Driving always uses the combined gas/brake/reverse slider; remove the separate-pedal controls and settings, while retaining previous saved positions as inert data. The combined pedal has independent height and width controls, a larger default size, and collision-aware horizontal placement without rewriting its saved anchor.
+- Enlarge the wheel from a 31% to a 40% HUD-height cap in normal driving, with a lower cap when optional controls are shown. The steering curve, reference travel, calibration and axis release behavior are unchanged. Existing driving profiles enlarge once; subsequent manual adjustments persist.
+- On foot, crossing the movement joystick's visible outer circle forward or diagonally sends one 150 ms LS pulse. Re-entering within 88% of the radius re-arms the gesture. Sideways and backward motion, driving and interaction mode do not trigger it. Manual Sprint remains available. Diagnostic reports count boundary activations.
+- Validation: 67 simulated regression cases passed. Live iPhone testing is pending; arbitrary custom layouts may still need manual repositioning.
+
+## 1.1.53 — Game steering calibration
+- Reversible one-time steering-only calibration for reduced in-game dead zone and higher game steering sensitivity. Add steering test start/end markers.
+
+## 1.1.52 — Combined pedal
+- Introduce a center-neutral analog slider for gas and brake/reverse, initially optional, with independent steering and immediate neutral on release.
+
+
 ## 1.1.51 — Gameplay refinement
 - Driving: retain the anchored wheel, symmetric steering and existing saved positions; add an adjustable outer-turn boost, long-travel Responsive preset, wheel opacity, independent graphic scale and adjustable visual self-centering. The axis always returns to neutral on release; the visual animation never delays the signal.
 - Optional analog gas and brake: touch within a pedal and slide vertically to vary trigger pressure. The upper edge is full pressure; lower edge is zero. Release/cancel/reset returns the trigger to zero. Digital full-pressure pedals remain the default. Pedal drag-to-look is suspended while analog mode is enabled.
