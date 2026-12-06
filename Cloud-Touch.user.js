@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         Cloud Touch — WoW / FPS / Action RPG
 // @namespace    local.wow.touch
-// @version      1.1.61
+// @version      1.1.62
 // @description  Manual multi-game touch controller for GeForce NOW with independent profiles and two-thumb combat.
 // @match        https://play.geforcenow.com/*
 // @match        https://*.geforcenow.com/*
@@ -44,6 +44,90 @@
     return result;
   }
   const standaloneHint = installStandaloneHint(window);
+
+  // Passive page-realm WebRTC diagnostics. No payload bytes, SDP, ICE, tokens,
+  // addresses, text content, received messages, or injected traffic are collected.
+  function installRtcProbe(win,clock=()=>performance.now()){
+    const MAX_CHANNELS=32,MAX_WINDOWS=2048,WINDOW_MS=250,MAX_SHAPES=24;
+    const knownLabels=new Set(['control_channel_reliable','control_channel_partially_reliable','control_channel_unreliable','input_channel_partially_reliable','custom_message_on_sctp_private_reliable','custom_message_on_sctp_private_partially_reliable','cursor_channel','rtcp_on_sctp_private','input','control','mouse','keyboard','gamepad']);
+    const seen=new WeakMap(),peers=new WeakSet(),channels=[];
+    const hooks={send:false,createDataChannel:false,setRemoteDescription:false};
+    let capture=null,overflow=0;
+    const num=v=>Number.isSafeInteger(v)&&v>=0?v:null;
+    const state=v=>['connecting','open','closing','closed'].includes(v)?v:'unknown';
+    function refresh(dc,row){
+      try{row.id=num(dc.id);row.state=state(dc.readyState);row.ordered=typeof dc.ordered==='boolean'?dc.ordered:null;row.negotiated=typeof dc.negotiated==='boolean'?dc.negotiated:null;row.maxPacketLifeTime=num(dc.maxPacketLifeTime);row.maxRetransmits=num(dc.maxRetransmits);}catch(_){}
+    }
+    function remember(dc,origin){
+      if(!dc||(typeof dc!=='object'&&typeof dc!=='function'))return null;
+      if(seen.has(dc)){const row=seen.get(dc);if(row)row.origins[origin]=true;return row;}
+      if(channels.length>=MAX_CHANNELS){seen.set(dc,null);overflow++;return null;}
+      let label='unknown';try{if(knownLabels.has(dc.label))label=dc.label;}catch(_){}
+      const row={index:channels.length+1,label,id:null,state:'unknown',ordered:null,negotiated:null,maxPacketLifeTime:null,maxRetransmits:null,origins:{[origin]:true}};
+      seen.set(dc,row);channels.push(row);refresh(dc,row);
+      try{for(const type of ['open','close','closing'])dc.addEventListener(type,()=>refresh(dc,row));}catch(_){}
+      return row;
+    }
+    function watchPeer(pc){
+      if(!pc||peers.has(pc))return;
+      peers.add(pc);try{pc.addEventListener('datachannel',ev=>{try{remember(ev.channel,'remote');}catch(_){}});}catch(_){}
+    }
+    function shape(data){
+      if(typeof data==='string')return 'text-code-units:'+data.length;
+      try{
+        if(ArrayBuffer.isView(data))return 'binary-bytes:'+data.byteLength;
+        if(data instanceof ArrayBuffer)return 'binary-bytes:'+data.byteLength;
+        if(typeof win.Blob==='function'&&data instanceof win.Blob)return 'blob-bytes:'+data.size;
+      }catch(_){}
+      return 'other';
+    }
+    function countShape(map,k){if(map.has(k)||map.size<MAX_SHAPES)map.set(k,(map.get(k)||0)+1);else map.set('other-size',(map.get('other-size')||0)+1);}
+    function note(dc,data,ok){
+      const row=remember(dc,'send');if(!capture||!row)return;
+      // No reading or copying the data contents; only type and length.
+      const t=Math.max(0,Math.round(clock()-capture.start));
+      let a=capture.totals.get(row.index);if(!a){a={channel:row.index,successfulSends:0,failedSends:0,shapes:new Map(),firstMs:null,lastMs:null};capture.totals.set(row.index,a);}
+      if(!ok){a.failedSends++;return;}
+      a.successfulSends++;if(a.firstMs===null)a.firstMs=t;a.lastMs=t;
+      const k=shape(data);countShape(a.shapes,k);
+      const timeMs=Math.floor(t/WINDOW_MS)*WINDOW_MS,key=row.index+':'+timeMs;
+      let b=capture.windows.get(key);
+      if(!b){if(capture.windows.size>=MAX_WINDOWS){capture.omittedWindowSends++;return;}b={channel:row.index,timeMs,sends:0,shapes:new Map()};capture.windows.set(key,b);}
+      b.sends++;countShape(b.shapes,k);
+    }
+    function hook(proto,name,wrap){
+      try{if(!proto)return false;const original=proto[name];if(typeof original!=='function')return false;
+        const descriptor=Object.getOwnPropertyDescriptor(proto,name);
+        const patched=wrap(original);
+        Object.defineProperty(proto,name,descriptor?{...descriptor,value:patched}:{configurable:true,writable:true,value:patched});
+        return proto[name]===patched;
+      }catch(_){return false;}
+    }
+    try{
+      const pc=win.RTCPeerConnection?.prototype||win.webkitRTCPeerConnection?.prototype;
+      hooks.createDataChannel=hook(pc,'createDataChannel',original=>function(...args){const dc=Reflect.apply(original,this,args);try{watchPeer(this);remember(dc,'local');}catch(_){}return dc;});
+      hooks.setRemoteDescription=hook(pc,'setRemoteDescription',original=>function(...args){try{watchPeer(this);}catch(_){}return Reflect.apply(original,this,args);});
+      hooks.send=hook(win.RTCDataChannel?.prototype,'send',original=>function(...args){
+        let result;try{result=Reflect.apply(original,this,args);}catch(error){try{if(capture)note(this,args[0],false);}catch(_){}throw error;}
+        try{if(capture)note(this,args[0],true);else if(!seen.has(this))remember(this,'send');}catch(_){}
+        return result;
+      });
+    }catch(_){}
+    function start(now){capture={start:now,totals:new Map(),windows:new Map(),omittedWindowSends:0};}
+    function snapshot(){
+      const plainShapes=map=>Object.fromEntries(map);
+      const rows=channels.map(row=>({...row,origins:{...row.origins}}));
+      return {format:'cloud-touch-rtc-metadata-v1',scope:'top-page-realm-only',hooks:{...hooks},windowMs:WINDOW_MS,channelLimit:MAX_CHANNELS,windowLimit:MAX_WINDOWS,channels:rows,untrackedChannels:overflow,
+        totals:capture?Array.from(capture.totals.values(),a=>({...a,shapes:plainShapes(a.shapes)})):[],
+        windows:capture?Array.from(capture.windows.values(),b=>({...b,shapes:plainShapes(b.shapes)})):[],
+        omittedWindowSends:capture?.omittedWindowSends||0,
+        limitations:'Successful send means the local WebRTC API accepted a call, not server receipt. Size/timing correlations are not decoded input or proof of packet purpose. Workers, isolated worlds, iframes, cached methods and earlier connections may not be observable. Unknown labels are redacted. No packet contents or incoming messages are collected.'};
+    }
+    function stop(){capture=null;}
+    return {start,snapshot,stop};
+  }
+  const rtcProbe=installRtcProbe(window);
+
 
   const key = 'wow-touch-settings-v7';
   const defaults = {size:1,opacity:.55,axisMode:'snapshot',positions:{},appearance:{},cameraMode:'screen',cameraOrigin:'floating',moveOrigin:'floating',sensitivity:2.2,swipeGain:2.2,swipeStop:50,swipeJitter:.7,deadzone:.06,curve:'linear',moveCurve:'linear',invertX:false,invertY:false,isolateSticks:true,adaptiveCamera:true,lightweight:false,autoRunButton:true,leftHanded:false,fadeControls:false,verticalRatio:.8,wowSwipeThreshold:4,wowMoveSize:1,wowJumpSize:1,wowSteerRun:false,wowPrecision:true,wowHorizontalAssist:true,wowStrictCamera:false,wowInteract:true,wowInteractBinding:"2",wowLayoutPreset:"original",autoResume:true,keepScreenAwake:false,cpPrecision:true,cpStrict:true,cpThreshold:3,cpStop:45,cpAimScale:.70,cpTurnBoost:1.2,cpAimToggle:true,cpDragLook:true,cpDoubleTap:260,cpSteering:1.65,cpSteerTravel:0.65,cpSteerDead:0.035,cpSteerComp:0,cpSteerAdaptive:true,cpWheelFilter:false,cpWheelResponse:.10,cpWheelOuterBoost:0,cpWheelReturnMs:120,cpWheelOpacity:0,cpWheelVisualScale:1,cpCombinedDead:.08,cpCombinedHeight:1,cpCombinedWidth:1,cpPedalCurve:1,cpBrakeCurve:.8,cpBrakeTravel:.75,cpBrakeDead:.04,cpHipGain:.85,cpHorizontalAssist:true,cpHipStop:25,cpHudQuiet:false,cpFadeExtras:false,cpExitSwitch:false,cpDriveStickSize:2,cpPromptLabels:true};
@@ -237,12 +321,12 @@
     }
     return {profile:last?.profile||null,windowMs:ms,samples:rows.length,pollsPerSecond:ms?Math.round(polls*1000/ms):null,axisMeanMs:axisMean,steeringPollMeanMs:steerMean,steeringEventAgeMeanMs:total('steerEventAgeCount')?round(total('steerEventAgeSum')/total('steerEventAgeCount')):null,steeringHandlerMeanMs:steerEvents?round(total('steerHandlerSum')/steerEvents):null,steeringOverwritten:total('steerOverwritten'),steeringTimestampAnomalies:Object.fromEntries(['missing','future','over1000','regressed','duplicate','epochConverted'].map(k=>[k,rows.reduce((n,s)=>n+(s.steerTimestampAnomalies?.[k]||0),0)])),releasedPresses:press,missedPresses:missed,videoFps:fps,videoDropPct:dropPct,cameraSaturationPct:saturation,findings};
   }
-  function buildReport(r,complete,reason){return {format:'cloud-touch-diagnostics-v2',scriptVersion:'1.1.61',complete,reason,durationMs:Math.round(performance.now()-r.start),samplePeriodMs:DIAG_INTERVAL,histogramUpperBoundsMs:limits,initial:r.initial,final:recordConfig(),configChanges:r.configChanges,markers:r.markers,sessionEvents:r.sessionEvents||[],touchRouting:r.touchRouting||[],touchRoutingOmitted:r.touchRoutingOmitted||0,samples:r.samples,recentAnalysis:analyzeRecent(r.samples),unfinishedButtonPresses:r.press.map(p=>!!p),limitations:'Controller API polls and video statistics are local observations, not proof of remote input or end-to-end latency. Steering event timestamp age is a browser-clock estimate, not verified hardware or touch-delivery latency; invalid, future, >=1000ms and non-monotonic timestamps are counted separately. Touch events use the latest matching changedTouches entry; pointer coalescing is used only when a newer sample is exposed. Loop delay includes background throttling. Camera reversals can be intentional. Touch routing includes rounded stream-relative positions, local event types and routing decisions, not screenshots or remote input confirmation.'};}
+  function buildReport(r,complete,reason){return {format:'cloud-touch-diagnostics-v2',scriptVersion:'1.1.62',complete,reason,durationMs:Math.round(performance.now()-r.start),samplePeriodMs:DIAG_INTERVAL,histogramUpperBoundsMs:limits,initial:r.initial,final:recordConfig(),configChanges:r.configChanges,markers:r.markers,sessionEvents:r.sessionEvents||[],touchRouting:r.touchRouting||[],touchRoutingOmitted:r.touchRoutingOmitted||0,mouseTransport:rtcProbe.snapshot(),samples:r.samples,recentAnalysis:analyzeRecent(r.samples),unfinishedButtonPresses:r.press.map(p=>!!p),limitations:'Controller API polls and video statistics are local observations, not proof of remote input or end-to-end latency. Steering event timestamp age is a browser-clock estimate, not verified hardware or touch-delivery latency; invalid, future, >=1000ms and non-monotonic timestamps are counted separately. Touch events use the latest matching changedTouches entry; pointer coalescing is used only when a newer sample is exposed. Loop delay includes background throttling. Camera reversals can be intentional. Touch routing includes rounded stream-relative positions, local event types and routing decisions, not screenshots or remote input confirmation.'};}
   function persistReport(value){try{localStorage.setItem(DIAG_KEY,JSON.stringify(value));checkpointState='Saved on device';}catch(_){checkpointState='Local save unavailable; export before closing';}}
   function checkpoint(){if(recording){persistReport(buildReport(recording,false,'checkpoint'));recording.lastCheckpoint=performance.now();}}
   function sampleRecording(final=false){if(!recording)return;const r=recording,now=performance.now(),b=r.bucket,dt=now-r.lastSample;if(dt<5)return;const current=recordConfig(),signature=JSON.stringify(current);if(signature!==r.configSignature){if(r.configChanges.length<200)r.configChanges.push({tMs:Math.round(now-r.start),settings:current});r.configSignature=signature;}b.loopDelayMs=Math.max(0,dt-DIAG_INTERVAL);const view=window.visualViewport;let stream=null;try{const rect=streamBounds();if(rect)stream=[round(rect.width),round(rect.height)];}catch(_){}r.samples.push({tMs:Math.round(now-r.start),intervalMs:Math.round(dt),profile,contextMode,menuNavMode,enabled,lab,visible,dragMode:false,chatMode,wheelMode,menuMode,autoRunning,sessionBlocked,recoveryState,editing:edit,pageHidden:document.hidden,settingsOpen:!!panel&&!panel.hidden,axisMode:settings.axisMode,cameraMode:settings.cameraMode,swipeGain:settings.swipeGain,viewport:[innerWidth,innerHeight],visualViewport:view?[round(view.width),round(view.height),round(view.scale)]:null,streamSize:stream,streamRect:(()=>{const q=streamBounds();return q?[round(q.left),round(q.top),round(q.width),round(q.height)]:null;})(),orientation:innerWidth>innerHeight?'landscape':'portrait',...b,pollGapMax:round(b.pollGapMax),axisReadMean:b.axisReadSamples?round(b.axisReadSum/b.axisReadSamples):null,axisReadMax:round(b.axisReadMax),axisReadSum:undefined,axisPeak:b.axisPeak.map(round),axisAbsSum:b.axisAbsSum.map(round),buttonHoldTotalMs:b.buttonHoldTotalMs.map(round),buttonFirstReadTotalMs:b.buttonFirstReadTotalMs.map(round),buttonFirstReadMaxMs:b.buttonFirstReadMaxMs.map(round),axes:axes.map(round),video:videoStats(r)});r.lastSample=now;r.bucket=newBucket();if(!final&&(now-r.start>=DIAG_MAX||r.samples.length>=600)){stopRecording('time-limit',false);return;}if(now-r.lastCheckpoint>=10000)checkpoint();recordRefresh();}
-  function startRecording(){if(recording)return;const now=performance.now(),initial=recordConfig();report=null;recording={start:now,lastSample:now,lastPoll:null,lastCheckpoint:now,lastVideo:null,axisPending:null,steerPending:null,steerDirection:0,channelPending:[null,null],press:Array(17).fill(null),bucket:newBucket(),samples:[],markers:[],configChanges:[],touchRouting:[],touchRoutingOmitted:0,sessionEvents:[{tMs:0,type:"recording-start",state:recoveryState}],initial,configSignature:JSON.stringify(initial)};videoStats(recording);checkpoint();recordTimer=setInterval(()=>sampleRecording(),DIAG_INTERVAL);recordRefresh();}
-  function stopRecording(reason='user',finalSample=true){if(!recording)return;const r=recording;clearInterval(recordTimer);recordTimer=null;if(finalSample)sampleRecording(true);report=buildReport(r,true,reason);recording=null;persistReport(report);recordRefresh();}
+  function startRecording(){if(recording)return;const now=performance.now(),initial=recordConfig();rtcProbe.start(now);report=null;recording={start:now,lastSample:now,lastPoll:null,lastCheckpoint:now,lastVideo:null,axisPending:null,steerPending:null,steerDirection:0,channelPending:[null,null],press:Array(17).fill(null),bucket:newBucket(),samples:[],markers:[],configChanges:[],touchRouting:[],touchRoutingOmitted:0,sessionEvents:[{tMs:0,type:"recording-start",state:recoveryState}],initial,configSignature:JSON.stringify(initial)};videoStats(recording);checkpoint();recordTimer=setInterval(()=>sampleRecording(),DIAG_INTERVAL);recordRefresh();}
+  function stopRecording(reason='user',finalSample=true){if(!recording)return;const r=recording;clearInterval(recordTimer);recordTimer=null;if(finalSample)sampleRecording(true);report=buildReport(r,true,reason);rtcProbe.stop();recording=null;persistReport(report);recordRefresh();}
   function markProblem(type=markerType){if(!recording||recording.markers.length>=100)return;recording.markers.push({tMs:Math.round(performance.now()-recording.start),profile,type:problemTypes.includes(type)?type:markerType,mode:chatMode?'chat':menuMode?menuNavMode:contextMode});sampleRecording(true);checkpoint();recordRefresh();}
   function saveProgress(){if(!recording)return;sampleRecording(true);checkpoint();}
   window.addEventListener('pagehide',e=>{if(recording){if(e.persisted)saveProgress();else stopRecording('pagehide');}});
@@ -265,7 +349,7 @@
   try { Object.defineProperty(Navigator.prototype,'getGamepads',{configurable:true,writable:true,value:read}); installed=navigator.getGamepads===read; } catch (_) {}
   if (!installed) try {Object.defineProperty(navigator,'getGamepads',{configurable:true,value:read}); installed=navigator.getGamepads===read;} catch (_) {}
   const change = () => {stamp=performance.now();};
-  function btn(i,v){ recordButton(i,v);if(lab&&v>0)labButtons.add(i); buttons[i].value=v; buttons[i].pressed=v>.5; buttons[i].touched=v>0; change(); }
+  function btn(i,v){ if(recording&&profile==='wow'&&buttons[i].value!==v)routeLog('controller-button',null,null,{button:i,pressed:v>.5,value:v});recordButton(i,v);if(lab&&v>0)labButtons.add(i); buttons[i].value=v; buttons[i].pressed=v>.5; buttons[i].touched=v>0; change(); }
   const active=new Map();
   let cpAimLatched=false;
   function setCpAim(on){cpAimLatched=!!on;btn(6,on?1:0);const e=nodes.get('cp_aim');if(e){e.classList.toggle('held',on);e.setAttribute('aria-pressed',String(on));}}
