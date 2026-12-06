@@ -1,5 +1,17 @@
 # Changelog
 
+## 1.1.69 — Witcher 3 touch combat
+- Reorganize the default Witcher layout with a larger movement stick, separated attack/dodge/interact buttons, left-thumb Sign modifier, and always-available sword and consumable controls. Keep saved custom positions and standard Xbox bindings.
+- Witcher-specific camera: 4 CSS px swipe threshold, velocity-shaped response, horizontal assistance, 0.75 vertical scale, target 32 ms stop delay. Movement travel radius defaults to 0.48 of stick diameter instead of 0.34.
+- Allow right-side combat button drag to control camera while held. Defer camera ownership until actual movement so holding an action does not prevent an independent camera finger. Isolate Witcher overlay button and camera gestures with mixed-touch safeguards and neutral release on cancellation.
+- Keep standard manual sprint, attacks, Sign trigger and quick-access menu; no automated combat or assumption about Quick Casting settings. Show controller button prompts and expose the existing menu-navigation mode.
+- 107 simulated regression tests passed, including default layout spacing at 956×330, 956×440 and 500×300, movement range, camera behavior, held combat actions and other profile regressions. WoW mouse transport remains byte-identical. Live Witcher gameplay and Safari rendering not verified.
+
+## 1.1.68 — Simplified WoW toolbar
+- Remove UI/PLAY control; regular gameplay retains direct long-press inventory activation. Restore pre-1.1.67 Cloud Touch toolbar presentation while retaining improved foreground recovery. Clarify native Safari Hide Toolbar command cannot be reliably invoked by page script.
+- 100 simulated regression tests passed. Mouse transport unchanged.
+
+
 ## 1.1.67 — Foreground recovery and compact toolbar
 - Start a bounded seven-check foreground recovery burst after visibility return, focus, pageshow, orientation change or detection of a native Back to Game prompt. Deduplicate bursts, stop them when hidden, retain the 500 ms periodic monitor.
 - Reduce the observed native prompt stability delay from 750 ms to 200 ms and post-return playing-surface stability delay from 500 ms to 250 ms. Revalidate the uniquely matching visible native prompt before one automatic click. Preserve the 3 s attempt cooldown and manual fallback; do not reload or relaunch.
