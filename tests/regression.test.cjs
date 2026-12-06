@@ -646,7 +646,7 @@ test('Input verification accepts exact mouse button and both absolute frame cand
 });
 test('Input verification rejects unknown opcodes, invalid coordinates, lengths and reserved fields',()=>{
  const {api}=boot();
- for(const [kind,offset,value] of [['down',0,0],['down',9,0x21],['down',10,3],['down',14,6],['down',15,1],['absolute',18,1],['absolute',20,0xff],['gamepad',42,0]]){const b=testInputFrame(kind);b[offset]=value;assert.equal(api.identifyInputFrame(b),null,kind+':'+offset);}
+ for(const [kind,offset,value] of [['down',0,0],['down',9,0x21],['down',10,3],['down',14,6],['down',15,1],['absolute',18,1],['absolute',14,0xff],['gamepad',42,0]]){const b=testInputFrame(kind);b[offset]=value;assert.equal(api.identifyInputFrame(b),null,kind+':'+offset);}
  assert.equal(api.identifyInputFrame(new Uint8Array(29)),null);assert.equal(api.identifyInputFrame('private text'),null);
 });
 test('RTC verifier stores only matched fields and X transitions, does not inject data',()=>{
