@@ -1,5 +1,12 @@
 # Changelog
 
+## 1.1.65 — Timed WoW right-click (experimental)
+- v1.1.64 sent six right-click pairs accepted by the local WebRTC API, but the user reported no item activation. Both events in each pair were sent immediately with identical copied timestamps.
+- Send the right-button release after a target 100 ms pulse; derive distinct capture/send timestamps from the verified native release clock and measured elapsed time. On cancellation, release any outstanding right button immediately and clear the timer. Log actual local pulse duration and release reason. The session clock estimate and server recognition are not verified.
+- After a stationary WoW gesture lasts 350 ms, tolerate up to 12 CSS px drift before camera ownership; ordinary early swipes retain their existing thresholds. Preserve native left-click, dragging, Interact binding, saved positions and other profiles.
+- 95 simulated regression tests passed. This is a controlled timing experiment, not a verified inventory fix. Live server delivery and item activation still require testing.
+
+
 ## 1.1.64 — Direct WoW stationary hold right-click (experimental)
 - Live v1.1.63 capture matched 767 single-wrapped absolute mouse positions, 58 left downs, 58 left ups, and 133 controller states. No right-button frames were observed. Both Interact X press/release pairs reached the outgoing controller transport.
 - For an eligible trusted, single-finger WoW stationary hold (650–5000 ms, maximum 12 CSS px travel), observe the matching native position and left down/up on the same discovered local, reliable, ordered channel. Only after a normal touch release and successful native left up within 300 ms, send one right down/up pair using the verified left-release frame as a template. Keep the native left click and timestamps; do not guess channel IDs, cursor positions or the session clock.
