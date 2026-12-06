@@ -615,7 +615,7 @@ test('RTC observation is recording-scoped, discovers send-only channels and rese
 });
 test('RTC probe reports unavailable hooks and keeps normal recording functional',()=>{
  const {api,advance}=boot('wow');api.activate();api.startRecording();advance(30);api.btn(2,1);advance(120);api.btn(2,0);api.stopRecording();
- const report=api.report;assert.equal(report.scriptVersion,'1.1.65');assert.ok(Object.values(report.mouseTransport.hooks).every(x=>!x));assert.equal(report.mouseTransport.channels.length,0);
+ const report=api.report;assert.equal(report.scriptVersion,'1.1.66');assert.ok(Object.values(report.mouseTransport.hooks).every(x=>!x));assert.equal(report.mouseTransport.channels.length,0);
  assert.deepEqual(plain(report.touchRouting.filter(x=>x.type==='controller-button').map(x=>[x.button,x.pressed])),[[2,true],[2,false]]);
 });
 test('RTC observer bounds channel inventory and time windows without modifying send behavior',()=>{
@@ -671,7 +671,7 @@ test('Stationary hold matches native position/down/up and sends one right click 
  const bounds={left:0,top:0,width:100,height:100};const position=testInputFrame('absolute');const down=testInputFrame('down');const up=testInputFrame('up');
  const feed=(b,c=dc)=>bridge.observe(c,api.identifyInputFrame(b),b,p=>sent.push(p));
  bridge.begin(1,80,50,bounds);now=500;feed(position);now=530;feed(down);now=1500;bridge.end(1,81,50);now=1501;feed(up);feed(up);
- assert.equal(sent.length,1);now+=99;advance(99);assert.equal(sent.length,1);now++;advance(1);assert.equal(sent.length,2);assert.equal(events[2][0],'direct-right-click');assert.equal(events[2][3].upAccepted,true);assert.equal(events[2][3].pulseMs,100);
+ assert.equal(sent.length,1);now+=99;advance(99);assert.equal(sent.length,1);now++;advance(1);assert.equal(sent.length,2);assert.equal(events[3][0],'direct-right-click');assert.equal(events[3][3].upAccepted,true);assert.equal(events[3][3].pulseMs,100);
 });
 test('Bridge rejects short taps, drags, mismatched coordinates, channels, cancel, missing down and late releases',()=>{
  const {api}=boot();
@@ -685,16 +685,16 @@ test('Bridge rejects short taps, drags, mismatched coordinates, channels, cancel
   if(kind==='release-first')feed(testInputFrame('up'));
   bridge.end(1,80,50);if(kind==='disabled')enabled=false;if(kind==='late')now+=301;
   feed(testInputFrame('up'),kind==='channel'?{}:dc);
-  assert.equal(sends,0,kind);
+  assert.equal(sends,(['short','drag','channel','late','release-first'].includes(kind)?1:0),kind);
  }
 });
 test('RTC observer sends direct pair only after native release and does not recurse',()=>{
  const {api}=boot();const {probe,PC,sent,now,advance}=rtcFixture();
  const pc=new PC(),dc=pc.createDataChannel('unknown');dc.readyState='open';
- let release;const bridge=api.createWowHoldBridge(now,()=>true,()=>{},fn=>{release=fn;return 1;},()=>{});probe.setMouseObserver(bridge.observe);
+ let release;const bridge=api.createWowHoldBridge(now,()=>true,()=>{},(fn,ms)=>{if(ms===100)release=fn;return ms;},()=>{});probe.setMouseObserver(bridge.observe);
  probe.start(now());bridge.begin(1,80,50,{left:0,top:0,width:100,height:100});
- advance(500);dc.send(testInputFrame('absolute'));advance(30);dc.send(testInputFrame('down'));advance(900);bridge.end(1,80,50);advance(1);assert.equal(dc.send(testInputFrame('up')),123);
- assert.equal(sent.length,4);advance(100);release();assert.equal(sent.length,5);assert.deepEqual(plain(sent.slice(1).map(x=>api.identifyInputFrame(x.data).button)),[1,1,3,3]);
+ advance(500);dc.send(testInputFrame('absolute'));advance(30);dc.send(testInputFrame('down'));advance(900);bridge.end(1,80,50);advance(1);assert.equal(dc.send(testInputFrame('up')),undefined);
+ assert.equal(sent.length,2);advance(100);release();assert.equal(sent.length,3);assert.deepEqual(plain(sent.slice(1).map(x=>api.identifyInputFrame(x.data).button)),[3,3]);
  assert.equal(probe.snapshot().inputVerification.injection,true);
 });
 
@@ -708,8 +708,25 @@ test('Cancel releases a held right button exactly once even before timer fires',
  const {api,advance}=boot();let now=0;const sent=[],events=[],dc={};const bridge=api.createWowHoldBridge(()=>now,()=>true,(...a)=>events.push(a));const feed=b=>bridge.observe(dc,api.identifyInputFrame(b),b,p=>sent.push(p));
  bridge.begin(1,80,50,{left:0,top:0,width:100,height:100});now=500;feed(testInputFrame('absolute'));feed(testInputFrame('down'));now=1000;bridge.end(1,80,50);feed(testInputFrame('up'));assert.equal(sent.length,1);
  bridge.cancel();assert.equal(sent.length,2);assert.ok(new DataView(sent[1].buffer).getBigUint64(1)>new DataView(sent[0].buffer).getBigUint64(1));
- advance(150);bridge.cancel();assert.equal(sent.length,2);assert.equal(events[2][3].releaseReason,'cancel');
+ advance(150);bridge.cancel();assert.equal(sent.length,2);assert.equal(events[3][3].releaseReason,'cancel');
 });
 test('Stable late hold tolerates slight drift, not normal early swipes or large movements',()=>{
  const {api}=boot();let now=0;const bridge=api.createWowHoldBridge(()=>now,()=>true,()=>{});bridge.begin(1,80,50,{left:0,top:0,width:100,height:100});now=100;assert.equal(bridge.protectCamera(85,50),false);now=350;assert.equal(bridge.protectCamera(85,50),true);assert.equal(bridge.protectCamera(93,50),false);bridge.move(1,93,50);assert.equal(bridge.protectCamera(85,50),false);
+});
+
+test('Deferred left down is restored before native drag movement',()=>{
+ const {api}=boot(),{probe,PC,sent,now,advance}=rtcFixture();const pc=new PC(),dc=pc.createDataChannel('unknown');dc.readyState='open';
+ const bridge=api.createWowHoldBridge(now,()=>true,()=>{},()=>1,()=>{});probe.setMouseObserver(bridge.observe);
+ bridge.begin(1,80,50,{left:0,top:0,width:100,height:100});
+ advance(500);dc.send(testInputFrame('absolute'));advance(30);dc.send(testInputFrame('down'));
+ assert.equal(sent.length,1);bridge.move(1,95,50);assert.equal(sent.length,2);
+ dc.send(testInputFrame('absolute'));bridge.end(1,95,50);dc.send(testInputFrame('up'));
+ assert.deepEqual(plain(sent.map(x=>api.identifyInputFrame(x.data).kind)),['mouse-absolute','mouse-down','mouse-absolute','mouse-up']);assert.equal(api.identifyInputFrame(sent[1].data).button,1);
+});
+test('Quick tap passes native down/up without buffering',()=>{
+ const {api}=boot(),{probe,PC,sent,now,advance}=rtcFixture();const pc=new PC(),dc=pc.createDataChannel('unknown');dc.readyState='open';
+ const bridge=api.createWowHoldBridge(now,()=>true,()=>{},()=>1,()=>{});probe.setMouseObserver(bridge.observe);
+ bridge.begin(1,80,50,{left:0,top:0,width:100,height:100});advance(60);bridge.end(1,80,50);
+ dc.send(testInputFrame('absolute'));dc.send(testInputFrame('down'));dc.send(testInputFrame('up'));
+ assert.equal(sent.length,3);assert.deepEqual(plain(sent.slice(1).map(x=>api.identifyInputFrame(x.data).button)),[1,1]);
 });
