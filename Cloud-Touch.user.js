@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         Cloud Touch — WoW / FPS / Action RPG
 // @namespace    local.wow.touch
-// @version      1.1.62
+// @version      1.1.63
 // @description  Manual multi-game touch controller for GeForce NOW with independent profiles and two-thumb combat.
 // @match        https://play.geforcenow.com/*
 // @match        https://*.geforcenow.com/*
@@ -45,10 +45,44 @@
   }
   const standaloneHint = installStandaloneHint(window);
 
-  // Passive page-realm WebRTC diagnostics. No payload bytes, SDP, ICE, tokens,
-  // addresses, text content, received messages, or injected traffic are collected.
+  // Passive GFN input framing verification, based on the public OpenNOW Web
+  // inputProtocol.ts (revision 09b61b6b88ba53f73a090c74f9c294374e0e467a).
+  // Independently check only exact, known mouse and gamepad envelope shapes.
+  // No raw bytes, keyboard/text decoding, incoming traffic, SDP, credentials,
+  // or additional outgoing packets. A match is not proof of server acceptance.
+  function identifyInputFrame(data){
+    let v;
+    try{
+      if(ArrayBuffer.isView(data))v=new DataView(data.buffer,data.byteOffset,data.byteLength);
+      else if(data instanceof ArrayBuffer)v=new DataView(data);
+      else return null;
+      if(![28,36,38,54].includes(v.byteLength)||v.getUint8(0)!==0x23)return null;
+      const marker=v.getUint8(9),size=v.byteLength;
+      let offset,framing;
+      if(marker===0x22&&(size===28||size===36)){offset=10;framing='single';}
+      else if(marker===0x21&&size===38&&v.getUint16(10,false)===26){offset=12;framing='length-delimited';}
+      else if(marker===0x26&&size===54&&v.getUint8(13)===0x21&&v.getUint16(14,false)===38){offset=16;framing='partially-reliable';}
+      else return null;
+      const opcode=v.getUint32(offset,true),length=size-offset;
+      if(framing==='single'&&length===18&&(opcode===8||opcode===9)){
+        const button=v.getUint8(offset+4);
+        if(button<1||button>5||v.getUint8(offset+5)!==0||v.getUint32(offset+6,false)!==0)return null;
+        return {kind:opcode===8?'mouse-down':'mouse-up',framing,button};
+      }
+      if(framing!=='partially-reliable'&&opcode===5&&length===26){
+        const x=v.getUint16(offset+4,false),y=v.getUint16(offset+6,false),width=v.getUint16(offset+10,false),height=v.getUint16(offset+12,false);
+        if(!width||!height||x>width||y>height||v.getUint16(offset+8,false)!==0||v.getUint32(offset+14,false)!==0)return null;
+        return {kind:'mouse-absolute',framing,xy:[Math.round(100*x/width),Math.round(100*y/height)],extent:[width,height]};
+      }
+      if(framing==='partially-reliable'&&opcode===12&&length===38&&v.getUint16(offset+4,true)===26&&v.getUint16(offset+10,true)===20&&v.getUint16(offset+26,true)===85){
+        return {kind:'gamepad-state',framing,xPressed:!!(v.getUint16(offset+12,true)&0x4000)};
+      }
+    }catch(_){}
+    return null;
+  }
+  // Passive page-realm WebRTC diagnostics.
   function installRtcProbe(win,clock=()=>performance.now()){
-    const MAX_CHANNELS=32,MAX_WINDOWS=2048,WINDOW_MS=250,MAX_SHAPES=24;
+    const MAX_CHANNELS=32,MAX_WINDOWS=2048,WINDOW_MS=250,MAX_SHAPES=24,MAX_FRAME_EVENTS=1600;
     const knownLabels=new Set(['control_channel_reliable','control_channel_partially_reliable','control_channel_unreliable','input_channel_partially_reliable','custom_message_on_sctp_private_reliable','custom_message_on_sctp_private_partially_reliable','cursor_channel','rtcp_on_sctp_private','input','control','mouse','keyboard','gamepad']);
     const seen=new WeakMap(),peers=new WeakSet(),channels=[];
     const hooks={send:false,createDataChannel:false,setRemoteDescription:false};
@@ -84,12 +118,30 @@
     function countShape(map,k){if(map.has(k)||map.size<MAX_SHAPES)map.set(k,(map.get(k)||0)+1);else map.set('other-size',(map.get('other-size')||0)+1);}
     function note(dc,data,ok){
       const row=remember(dc,'send');if(!capture||!row)return;
-      // No reading or copying the data contents; only type and length.
+      // Inspect only allowlisted binary input envelopes; never retain raw bytes.
       const t=Math.max(0,Math.round(clock()-capture.start));
       let a=capture.totals.get(row.index);if(!a){a={channel:row.index,successfulSends:0,failedSends:0,shapes:new Map(),firstMs:null,lastMs:null};capture.totals.set(row.index,a);}
       if(!ok){a.failedSends++;return;}
       a.successfulSends++;if(a.firstMs===null)a.firstMs=t;a.lastMs=t;
       const k=shape(data);countShape(a.shapes,k);
+      const mouseCandidate=row.origins.local&&row.ordered===true&&row.maxPacketLifeTime===null&&row.maxRetransmits===null&&row.label!=='cursor_channel';
+      const padCandidate=row.label==='input_channel_partially_reliable';
+      if((mouseCandidate&&['binary-bytes:28','binary-bytes:36','binary-bytes:38'].includes(k))||(padCandidate&&k==='binary-bytes:54')){
+        const frame=identifyInputFrame(data);
+        const accepted=frame&&((mouseCandidate&&frame.kind.startsWith('mouse-'))||(padCandidate&&frame.kind==='gamepad-state'));
+        const key=row.index+':'+(accepted?frame.kind:'unmatched')+':'+k;
+        capture.frameCounts.set(key,(capture.frameCounts.get(key)||0)+1);
+        if(accepted){
+          // Keep every mouse event; keep only X state transitions for controller
+          // traffic, so a continuous camera swipe cannot exhaust the event budget.
+          const isPad=frame.kind==='gamepad-state';
+          if(!isPad||capture.lastX.get(row.index)!==frame.xPressed){
+            if(isPad)capture.lastX.set(row.index,frame.xPressed);
+            if(capture.frameEvents.length<MAX_FRAME_EVENTS)capture.frameEvents.push({tMs:t,channel:row.index,...frame});
+            else capture.omittedFrameEvents++;
+          }
+        }
+      }
       const timeMs=Math.floor(t/WINDOW_MS)*WINDOW_MS,key=row.index+':'+timeMs;
       let b=capture.windows.get(key);
       if(!b){if(capture.windows.size>=MAX_WINDOWS){capture.omittedWindowSends++;return;}b={channel:row.index,timeMs,sends:0,shapes:new Map()};capture.windows.set(key,b);}
@@ -113,7 +165,7 @@
         return result;
       });
     }catch(_){}
-    function start(now){capture={start:now,totals:new Map(),windows:new Map(),omittedWindowSends:0};}
+    function start(now){capture={start:now,totals:new Map(),windows:new Map(),omittedWindowSends:0,frameCounts:new Map(),frameEvents:[],lastX:new Map(),omittedFrameEvents:0};}
     function snapshot(){
       const plainShapes=map=>Object.fromEntries(map);
       const rows=channels.map(row=>({...row,origins:{...row.origins}}));
@@ -121,7 +173,8 @@
         totals:capture?Array.from(capture.totals.values(),a=>({...a,shapes:plainShapes(a.shapes)})):[],
         windows:capture?Array.from(capture.windows.values(),b=>({...b,shapes:plainShapes(b.shapes)})):[],
         omittedWindowSends:capture?.omittedWindowSends||0,
-        limitations:'Successful send means the local WebRTC API accepted a call, not server receipt. Size/timing correlations are not decoded input or proof of packet purpose. Workers, isolated worlds, iframes, cached methods and earlier connections may not be observable. Unknown labels are redacted. No packet contents or incoming messages are collected.'};
+        inputVerification:{format:'gfn-input-frame-check-v1',counts:capture?Object.fromEntries(capture.frameCounts):{},events:capture?capture.frameEvents.map(e=>({...e,...(e.xy?{xy:[...e.xy],extent:[...e.extent]}:{})})):[],omittedEvents:capture?.omittedFrameEvents||0,eventLimit:MAX_FRAME_EVENTS,injection:false},
+        limitations:'Successful send means the local WebRTC API accepted a call, not server receipt. Size/timing alone are not proof of packet purpose; inputVerification records only matches to explicitly checked public reference formats. Workers, isolated worlds, iframes, cached methods and earlier connections may not be observable. Unknown labels are redacted. No raw packets, keyboard/text content or incoming messages are collected; matched mouse event type, button, rounded normalized position and X state transitions are retained.'};
     }
     function stop(){capture=null;}
     return {start,snapshot,stop};
@@ -321,7 +374,7 @@
     }
     return {profile:last?.profile||null,windowMs:ms,samples:rows.length,pollsPerSecond:ms?Math.round(polls*1000/ms):null,axisMeanMs:axisMean,steeringPollMeanMs:steerMean,steeringEventAgeMeanMs:total('steerEventAgeCount')?round(total('steerEventAgeSum')/total('steerEventAgeCount')):null,steeringHandlerMeanMs:steerEvents?round(total('steerHandlerSum')/steerEvents):null,steeringOverwritten:total('steerOverwritten'),steeringTimestampAnomalies:Object.fromEntries(['missing','future','over1000','regressed','duplicate','epochConverted'].map(k=>[k,rows.reduce((n,s)=>n+(s.steerTimestampAnomalies?.[k]||0),0)])),releasedPresses:press,missedPresses:missed,videoFps:fps,videoDropPct:dropPct,cameraSaturationPct:saturation,findings};
   }
-  function buildReport(r,complete,reason){return {format:'cloud-touch-diagnostics-v2',scriptVersion:'1.1.62',complete,reason,durationMs:Math.round(performance.now()-r.start),samplePeriodMs:DIAG_INTERVAL,histogramUpperBoundsMs:limits,initial:r.initial,final:recordConfig(),configChanges:r.configChanges,markers:r.markers,sessionEvents:r.sessionEvents||[],touchRouting:r.touchRouting||[],touchRoutingOmitted:r.touchRoutingOmitted||0,mouseTransport:rtcProbe.snapshot(),samples:r.samples,recentAnalysis:analyzeRecent(r.samples),unfinishedButtonPresses:r.press.map(p=>!!p),limitations:'Controller API polls and video statistics are local observations, not proof of remote input or end-to-end latency. Steering event timestamp age is a browser-clock estimate, not verified hardware or touch-delivery latency; invalid, future, >=1000ms and non-monotonic timestamps are counted separately. Touch events use the latest matching changedTouches entry; pointer coalescing is used only when a newer sample is exposed. Loop delay includes background throttling. Camera reversals can be intentional. Touch routing includes rounded stream-relative positions, local event types and routing decisions, not screenshots or remote input confirmation.'};}
+  function buildReport(r,complete,reason){return {format:'cloud-touch-diagnostics-v2',scriptVersion:'1.1.63',complete,reason,durationMs:Math.round(performance.now()-r.start),samplePeriodMs:DIAG_INTERVAL,histogramUpperBoundsMs:limits,initial:r.initial,final:recordConfig(),configChanges:r.configChanges,markers:r.markers,sessionEvents:r.sessionEvents||[],touchRouting:r.touchRouting||[],touchRoutingOmitted:r.touchRoutingOmitted||0,mouseTransport:rtcProbe.snapshot(),samples:r.samples,recentAnalysis:analyzeRecent(r.samples),unfinishedButtonPresses:r.press.map(p=>!!p),limitations:'Controller API polls and video statistics are local observations, not proof of remote input or end-to-end latency. Steering event timestamp age is a browser-clock estimate, not verified hardware or touch-delivery latency; invalid, future, >=1000ms and non-monotonic timestamps are counted separately. Touch events use the latest matching changedTouches entry; pointer coalescing is used only when a newer sample is exposed. Loop delay includes background throttling. Camera reversals can be intentional. Touch routing includes rounded stream-relative positions, local event types and routing decisions, not screenshots or remote input confirmation.'};}
   function persistReport(value){try{localStorage.setItem(DIAG_KEY,JSON.stringify(value));checkpointState='Saved on device';}catch(_){checkpointState='Local save unavailable; export before closing';}}
   function checkpoint(){if(recording){persistReport(buildReport(recording,false,'checkpoint'));recording.lastCheckpoint=performance.now();}}
   function sampleRecording(final=false){if(!recording)return;const r=recording,now=performance.now(),b=r.bucket,dt=now-r.lastSample;if(dt<5)return;const current=recordConfig(),signature=JSON.stringify(current);if(signature!==r.configSignature){if(r.configChanges.length<200)r.configChanges.push({tMs:Math.round(now-r.start),settings:current});r.configSignature=signature;}b.loopDelayMs=Math.max(0,dt-DIAG_INTERVAL);const view=window.visualViewport;let stream=null;try{const rect=streamBounds();if(rect)stream=[round(rect.width),round(rect.height)];}catch(_){}r.samples.push({tMs:Math.round(now-r.start),intervalMs:Math.round(dt),profile,contextMode,menuNavMode,enabled,lab,visible,dragMode:false,chatMode,wheelMode,menuMode,autoRunning,sessionBlocked,recoveryState,editing:edit,pageHidden:document.hidden,settingsOpen:!!panel&&!panel.hidden,axisMode:settings.axisMode,cameraMode:settings.cameraMode,swipeGain:settings.swipeGain,viewport:[innerWidth,innerHeight],visualViewport:view?[round(view.width),round(view.height),round(view.scale)]:null,streamSize:stream,streamRect:(()=>{const q=streamBounds();return q?[round(q.left),round(q.top),round(q.width),round(q.height)]:null;})(),orientation:innerWidth>innerHeight?'landscape':'portrait',...b,pollGapMax:round(b.pollGapMax),axisReadMean:b.axisReadSamples?round(b.axisReadSum/b.axisReadSamples):null,axisReadMax:round(b.axisReadMax),axisReadSum:undefined,axisPeak:b.axisPeak.map(round),axisAbsSum:b.axisAbsSum.map(round),buttonHoldTotalMs:b.buttonHoldTotalMs.map(round),buttonFirstReadTotalMs:b.buttonFirstReadTotalMs.map(round),buttonFirstReadMaxMs:b.buttonFirstReadMaxMs.map(round),axes:axes.map(round),video:videoStats(r)});r.lastSample=now;r.bucket=newBucket();if(!final&&(now-r.start>=DIAG_MAX||r.samples.length>=600)){stopRecording('time-limit',false);return;}if(now-r.lastCheckpoint>=10000)checkpoint();recordRefresh();}
