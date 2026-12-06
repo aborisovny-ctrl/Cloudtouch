@@ -22,7 +22,7 @@ function boot(selected='wow',saved={}) {
   const context={window,document,Navigator,navigator:window.navigator,localStorage:{getItem:k=>storage.get(k)??null,setItem:(k,v)=>storage.set(k,v)},performance:{now:()=>now},innerWidth:500,innerHeight:300,setInterval(){return ++next;},clearInterval(){},setTimeout(fn,ms){timers.set(++next,{fn,at:now+ms});return next;},clearTimeout:id=>timers.delete(id),Element:class {}};
   const anchor='  if(document.body)mount();';
   assert.ok(source.includes(anchor),'test hook location changed');
-  const hook="globalThis.api={setWowUiMode,wowNativeUi,screenActive,canControl,fixedProfile,analyzeRecent,profiles,configs,profileStore,loadProfile,read,btn,reset,driveSteering,driveControlSize,fitCyberPair,cyberVector,claimThreshold,combinedPedalBox,setExtras(on){extras=on;},combinedPressure,pedalOrigin,eventClock,latestChangedTouch,latestPointerSample,noteSteerTiming,newBucket,radialVector,applyGameSteering,restoreGameSteering,markProblem,activeConfig,cyberStopDelay,setContext(mode){reset();contextMode=mode;config=activeConfig();},setMenu(mode){reset();menuMode=!!mode;menuNavMode=mode||'dialogue';config=activeConfig();},fakeButton(id){if(!hud)hud={append(){}};else if(!hud.append)hud.append=()=>{};makeControl(activeConfig().find(c=>c[0]===id)||configs[profile].find(c=>c[0]===id));return nodes.get(id);},startRecording,stopRecording,get report(){return report;},get profile(){return profile;},get settings(){return settings;},get cameraClaimed(){return !!screenGesture?.claimed;},activate(){enabled=true;visible=true;panel={hidden:true};root={classList:{add(){},remove(){}}};hitBounds={left:0,top:0,right:500,bottom:300,width:500,height:300};hitAt=Infinity;},suspend(){sessionBlocked=true;},resume(){sessionBlocked=false;},setMode(mode){settings.axisMode=mode;},setAxis(x){axes[0]=x;}, fakeStick(){hud={getBoundingClientRect:()=>({left:0,top:0,right:500,bottom:300,width:500,height:300})};const e={style:{left:'55px',top:'237px'},getBoundingClientRect:()=>({left:13,top:195,right:97,bottom:279,width:84,height:84}),addEventListener(){},contains:x=>x===e};const knob={style:{}};e.knob=knob;nodes.set('move',e);bindStick(e,'move',knob);return e;}};\n";
+  const hook="globalThis.api={installRtcProbe,rtcProbe,setWowUiMode,wowNativeUi,screenActive,canControl,fixedProfile,analyzeRecent,profiles,configs,profileStore,loadProfile,read,btn,reset,driveSteering,driveControlSize,fitCyberPair,cyberVector,claimThreshold,combinedPedalBox,setExtras(on){extras=on;},combinedPressure,pedalOrigin,eventClock,latestChangedTouch,latestPointerSample,noteSteerTiming,newBucket,radialVector,applyGameSteering,restoreGameSteering,markProblem,activeConfig,cyberStopDelay,setContext(mode){reset();contextMode=mode;config=activeConfig();},setMenu(mode){reset();menuMode=!!mode;menuNavMode=mode||'dialogue';config=activeConfig();},fakeButton(id){if(!hud)hud={append(){}};else if(!hud.append)hud.append=()=>{};makeControl(activeConfig().find(c=>c[0]===id)||configs[profile].find(c=>c[0]===id));return nodes.get(id);},startRecording,stopRecording,get report(){return report;},get profile(){return profile;},get settings(){return settings;},get cameraClaimed(){return !!screenGesture?.claimed;},activate(){enabled=true;visible=true;panel={hidden:true};root={classList:{add(){},remove(){}}};hitBounds={left:0,top:0,right:500,bottom:300,width:500,height:300};hitAt=Infinity;},suspend(){sessionBlocked=true;},resume(){sessionBlocked=false;},setMode(mode){settings.axisMode=mode;},setAxis(x){axes[0]=x;}, fakeStick(){hud={getBoundingClientRect:()=>({left:0,top:0,right:500,bottom:300,width:500,height:300})};const e={style:{left:'55px',top:'237px'},getBoundingClientRect:()=>({left:13,top:195,right:97,bottom:279,width:84,height:84}),addEventListener(){},contains:x=>x===e};const knob={style:{}};e.knob=knob;nodes.set('move',e);bindStick(e,'move',knob);return e;}};\n";
   vm.runInNewContext(source.replace(anchor,hook+anchor),context);
   function advance(ms){now+=ms;for(const [id,t] of [...timers])if(t.at<=now){timers.delete(id);t.fn();}}
   function touch(type,x=100,y=100,id=1,target=null){const t={identifier:id,clientX:x,clientY:y,target};const e={type,timeStamp:now,changedTouches:[t],touches:type==='touchend'||type==='touchcancel'?[]:[t],cancelable:true,composedPath:()=>target?[target]:[],stopPropagation(){},preventDefault(){this.prevented=true;},stopImmediatePropagation(){this.stopped=true;}};for(const fn of listeners.get(type)||[]){fn(e);if(e.stopped)break;}return e;}
@@ -572,3 +572,59 @@ test('WoW legacy swipe passes native pointer and touch release; suppresses only 
  assert.ok(mouse('click',0).defaultPrevented);
 });
 test('WoW records native holds instead of synthesizing right-click or controller pulses',()=>{const {api,touch,advance}=boot('wow');api.activate();api.startRecording();touch('touchstart',200,100);advance(900);touch('touchend',200,100);advance(100);api.stopRecording();assert.ok(api.report.touchRouting.some(e=>e.type==='native-hold-pass'));assert.ok(!api.report.touchRouting.some(e=>e.type==='item-right-down'));assert.doesNotMatch(source,/function beginItemRight\(|function queueItemUse\(|function pulseItemUse\(/);});
+
+function rtcFixture(){
+ let now=1000;
+ const sent=[],failure=new Error('native send failure');
+ class DC{
+  constructor(label,id=0){Object.assign(this,{label,id,readyState:'connecting',ordered:true,negotiated:false,maxPacketLifeTime:null,maxRetransmits:null,handlers:{}});}
+  addEventListener(t,fn){(this.handlers[t]??=[]).push(fn);}
+  emit(t){for(const fn of this.handlers[t]||[])fn({});}
+  send(data){if(this.readyState!=='open')throw failure;sent.push({dc:this,data});return 123;}
+ }
+ class PC{
+  constructor(){this.handlers={};}
+  addEventListener(t,fn){(this.handlers[t]??=[]).push(fn);}
+  createDataChannel(label){return new DC(label);}
+  setRemoteDescription(desc){this.desc=desc;return 'native-result';}
+  remote(dc){for(const fn of this.handlers.datachannel||[])fn({channel:dc});}
+ }
+ const {api}=boot('wow');
+ const probe=api.installRtcProbe({RTCDataChannel:DC,RTCPeerConnection:PC},()=>now);
+ return {probe,PC,DC,sent,failure,advance(ms){now+=ms;},now:()=>now};
+}
+test('RTC observer discovers local and remote channels and preserves native calls and errors',()=>{
+ const {probe,PC,DC,sent,failure,advance,now}=rtcFixture();const pc=new PC();
+ const dc=pc.createDataChannel('control_channel_reliable');assert.equal(dc.readyState,'connecting');
+ const sdp={sdp:'NEVER_EXPORT_SDP'};assert.equal(pc.setRemoteDescription(sdp),'native-result');assert.equal(pc.desc,sdp);
+ const remote=new DC('private-label-DO-NOT-EXPORT',7);pc.remote(remote);
+ probe.start(now());dc.readyState='open';dc.emit('open');remote.readyState='open';remote.emit('open');
+ const payload=new Uint8Array([42,43,44]);assert.equal(dc.send(payload),123);assert.equal(sent[0].data,payload);assert.equal(sent[0].dc,dc);
+ advance(300);remote.send('NEVER_EXPORT_TEXT');
+ dc.readyState='closed';dc.emit('close');let thrown;try{dc.send(payload);}catch(e){thrown=e;}assert.equal(thrown,failure);
+ const q=probe.snapshot();assert.ok(Object.values(q.hooks).every(Boolean));assert.equal(q.channels.length,2);assert.equal(q.channels[0].label,'control_channel_reliable');assert.equal(q.channels[0].state,'closed');assert.equal(q.channels[1].label,'unknown');assert.equal(q.channels[1].origins.remote,true);
+ assert.equal(q.totals[0].successfulSends,1);assert.equal(q.totals[0].failedSends,1);assert.deepEqual(plain(q.totals[0].shapes),{'binary-bytes:3':1});
+ assert.equal(q.windows[0].timeMs,0);assert.equal(q.windows[1].timeMs,250);
+ const json=JSON.stringify(q);assert.doesNotMatch(json,/NEVER_EXPORT|DO-NOT-EXPORT|native send failure/);
+});
+test('RTC observation is recording-scoped, discovers send-only channels and resets statistics',()=>{
+ const {probe,DC,now}=rtcFixture();const dc=new DC('mouse',4);dc.readyState='open';dc.send('before recording');
+ assert.equal(probe.snapshot().channels[0].origins.send,true);assert.equal(probe.snapshot().totals.length,0);
+ probe.start(now());dc.send(new ArrayBuffer(8));assert.deepEqual(plain(probe.snapshot().totals[0].shapes),{'binary-bytes:8':1});probe.stop();dc.send('after recording');assert.equal(probe.snapshot().totals.length,0);
+ probe.start(now());dc.send(new Uint8Array(2));assert.deepEqual(plain(probe.snapshot().totals[0].shapes),{'binary-bytes:2':1});assert.equal(probe.snapshot().channels.length,1);
+});
+test('RTC probe reports unavailable hooks and keeps normal recording functional',()=>{
+ const {api,advance}=boot('wow');api.activate();api.startRecording();advance(30);api.btn(2,1);advance(120);api.btn(2,0);api.stopRecording();
+ const report=api.report;assert.equal(report.scriptVersion,'1.1.62');assert.ok(Object.values(report.mouseTransport.hooks).every(x=>!x));assert.equal(report.mouseTransport.channels.length,0);
+ assert.deepEqual(plain(report.touchRouting.filter(x=>x.type==='controller-button').map(x=>[x.button,x.pressed])),[[2,true],[2,false]]);
+});
+test('RTC observer bounds channel inventory and time windows without modifying send behavior',()=>{
+ const {probe,PC,now,advance,sent}=rtcFixture();const pc=new PC(),first=pc.createDataChannel('input');first.readyState='open';
+ for(let i=0;i<40;i++)pc.createDataChannel('unknown-'+i);
+ probe.start(now());for(let i=0;i<2052;i++){first.send(new Uint8Array(i%30));advance(250);}
+ const q=probe.snapshot();assert.equal(q.channels.length,32);assert.equal(q.untrackedChannels,9);assert.equal(q.windows.length,2048);assert.equal(q.omittedWindowSends,4);assert.equal(q.totals[0].successfulSends,2052);assert.equal(sent.length,2052);assert.ok(Object.keys(q.totals[0].shapes).length<=25);
+});
+test('RTC observer never breaks a nonpatchable prototype',()=>{
+ const {api}=boot('wow');class DC{send(){return 'original';}}Object.defineProperty(DC.prototype,'send',{writable:false,configurable:false});
+ const probe=api.installRtcProbe({RTCDataChannel:DC});assert.equal(probe.snapshot().hooks.send,false);assert.equal(new DC().send(),'original');
+});
