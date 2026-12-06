@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         Cloud Touch — WoW / FPS / Action RPG
 // @namespace    local.wow.touch
-// @version      1.1.65
+// @version      1.1.66
 // @description  Manual multi-game touch controller for GeForce NOW with independent profiles and two-thumb combat.
 // @match        https://play.geforcenow.com/*
 // @match        https://*.geforcenow.com/*
@@ -99,6 +99,9 @@
     v.setBigUint64(1,stamp,false);v.setBigUint64(20,stamp,false);
     return packet;
   }
+  // Defer only the native left down of a still-held, matched WoW touch.
+  // A drag restores the buffered left down before further movement; a long
+  // stationary release replaces both left events with a single right pulse.
   function createWowHoldBridge(clock,eligible,log,schedule=setTimeout,unschedule=clearTimeout){
     const MIN_HOLD=650,MAX_HOLD=5000,TRAVEL=12,RELEASE_WINDOW=300,CLICK_MS=100,HOLD_STABLE_MS=350;
     let g=null,pending=null;
@@ -107,49 +110,73 @@
       let up=false;const elapsed=Math.max(0,clock()-p.at);
       try{stampRightPacket(p.up,Math.max(.001,elapsed));p.send(p.up);up=true;}
       catch(_){try{p.send(p.up);up=true;}catch(_){}}
-      log('direct-right-click',p.x,p.y,{downAccepted:true,upAccepted:up,afterNativeLeftRelease:true,pulseMs:Math.round(elapsed),releaseReason:reason,freshTimestamps:true});
+      log('direct-right-click',p.x,p.y,{downAccepted:true,upAccepted:up,replacedNativeLeft:true,pulseMs:Math.round(elapsed),releaseReason:reason,freshTimestamps:true});
     }
-    function cancel(){g=null;releaseRight('cancel');}
+    function clearGesture(reason,restore=false){
+      const h=g;g=null;if(!h)return;
+      if(h.timer!==null)unschedule(h.timer);
+      if(h.down){
+        let restored=false;
+        if(restore)try{h.send(h.down);restored=true;}catch(_){}
+        log(restore?'native-left-restored':'native-left-discarded',h.x,h.y,{reason,restored});
+      }
+    }
+    function cancel(){clearGesture('cancel');releaseRight('cancel');}
+    function drag(){clearGesture('drag',true);}
     function protectCamera(x,y){return !!g&&g.released===null&&eligible()&&clock()-g.at>=HOLD_STABLE_MS&&Math.hypot(x-g.x,y-g.y)<=TRAVEL;}
     function begin(id,x,y,bounds){
       cancel();if(!eligible()||!bounds||bounds.width<=0||bounds.height<=0)return;
-      g={id,x,y,at:clock(),bounds:{left:bounds.left,top:bounds.top,width:bounds.width,height:bounds.height},dc:null,position:false,down:false,released:null};
+      g={id,x,y,at:clock(),bounds:{left:bounds.left,top:bounds.top,width:bounds.width,height:bounds.height},dc:null,position:false,down:null,send:null,released:null,timer:null};
+      const h=g;h.timer=schedule(()=>{if(g===h)clearGesture('hold-timeout',true);},MAX_HOLD+RELEASE_WINDOW);
     }
-    function move(id,x,y){if(g&&g.id===id&&Math.hypot(x-g.x,y-g.y)>TRAVEL)cancel();}
+    function move(id,x,y){if(g&&g.id===id&&Math.hypot(x-g.x,y-g.y)>TRAVEL)drag();}
     function end(id,x,y,normal=true){
       move(id,x,y);if(!g||g.id!==id)return;
       const age=clock()-g.at;
-      if(!normal||!eligible()||age<MIN_HOLD||age>MAX_HOLD){cancel();return;}
+      if(!normal||!eligible()){cancel();return;}
+      if(age<MIN_HOLD||age>MAX_HOLD){clearGesture('ordinary-release',true);return;}
       g.released=clock();log('direct-hold-ready',g.x,g.y,{durationMs:Math.round(age)});
     }
+    // Returns true only when the caller must suppress the native send.
     function observe(dc,frame,data,send){
-      if(!g)return;
+      if(!g)return false;
       const now=clock();
-      if(!eligible()||now-g.at>MAX_HOLD+RELEASE_WINDOW||(g.released!==null&&now-g.released>RELEASE_WINDOW)){cancel();return;}
-      if(!frame||!frame.kind.startsWith('mouse-'))return;
-      if(g.dc&&g.dc!==dc){cancel();return;}
+      if(!eligible()){cancel();return false;}
+      if(now-g.at>MAX_HOLD+RELEASE_WINDOW||(g.released!==null&&now-g.released>RELEASE_WINDOW)){clearGesture('stale-release',true);return false;}
+      if(g.dc&&g.dc!==dc){clearGesture('different-channel',true);return false;}
+      if(!frame||!frame.kind.startsWith('mouse-')){
+        if(g.down&&g.dc===dc)clearGesture('unrecognized-frame',true);
+        return false;
+      }
       if(frame.kind==='mouse-absolute'){
         const b=g.bounds,px=b.left+frame.xy[0]*b.width/100,py=b.top+frame.xy[1]*b.height/100;
-        if(Math.hypot(px-g.x,py-g.y)>22){cancel();return;}
-        g.dc=dc;g.position=true;return;
+        if(Math.hypot(px-g.x,py-g.y)>22){drag();return false;}
+        g.dc=dc;g.position=true;return false;
       }
-      if(frame.button!==1){cancel();return;}
+      if(frame.button!==1){clearGesture('other-button',true);return false;}
       if(frame.kind==='mouse-down'){
-        if(!g.position||g.down){cancel();return;}
-        g.dc=dc;g.down=true;return;
+        if(!g.position||g.down||g.released!==null||now-g.at<HOLD_STABLE_MS){clearGesture('ordinary-down',true);return false;}
+        const bytes=ArrayBuffer.isView(data)?new Uint8Array(data.buffer,data.byteOffset,data.byteLength):new Uint8Array(data);
+        g.dc=dc;g.down=bytes.slice();g.send=send;
+        log('native-left-buffered',g.x,g.y,{elapsedMs:Math.round(now-g.at)});
+        return true;
       }
-      if(frame.kind!=='mouse-up')return;
-      const h=g;g=null;
-      if(!h.down||!h.position||h.dc!==dc||h.released===null||pending)return;
-      const pair=makeRightClickPair(data);if(!pair)return;
+      if(frame.kind!=='mouse-up')return false;
+      const h=g;
+      if(!h.down||!h.position||h.dc!==dc||h.released===null||pending){clearGesture('unqualified-release',true);return false;}
+      const pair=makeRightClickPair(data);if(!pair){clearGesture('invalid-template',true);return false;}
       const at=clock();
+      // Prepare both frames before changing native input state. If down fails,
+      // restore the original native down and allow the original up.
       try{send(stampRightPacket(pair[0],0));}
-      catch(_){log('direct-right-click',h.x,h.y,{downAccepted:false,upAccepted:false,afterNativeLeftRelease:true,pulseMs:0});return;}
+      catch(_){clearGesture('right-down-failed',true);return false;}
+      g=null;unschedule(h.timer);
       pending={up:pair[1],send,at,x:h.x,y:h.y,timer:null};
-      log('direct-right-down',h.x,h.y,{downAccepted:true,targetPulseMs:CLICK_MS});
+      log('direct-right-down',h.x,h.y,{downAccepted:true,targetPulseMs:CLICK_MS,replacedNativeLeft:true});
       pending.timer=schedule(()=>releaseRight('timer'),CLICK_MS);
+      return true;
     }
-    return {begin,move,end,cancel,observe,protectCamera};
+    return {begin,move,end,cancel,drag,observe,protectCamera};
   }
   // Page-realm WebRTC diagnostics and guarded explicit user-gesture mouse action.
   function installRtcProbe(win,clock=()=>performance.now()){
@@ -231,21 +258,23 @@
       hooks.createDataChannel=hook(pc,'createDataChannel',original=>function(...args){const dc=Reflect.apply(original,this,args);try{watchPeer(this);remember(dc,'local');}catch(_){}return dc;});
       hooks.setRemoteDescription=hook(pc,'setRemoteDescription',original=>function(...args){try{watchPeer(this);}catch(_){}return Reflect.apply(original,this,args);});
       hooks.send=hook(win.RTCDataChannel?.prototype,'send',original=>function(...args){
-        let result;try{result=Reflect.apply(original,this,args);}catch(error){try{if(capture)note(this,args[0],false);}catch(_){}throw error;}
-        try{if(capture)note(this,args[0],true);else if(!seen.has(this))remember(this,'send');}catch(_){}
+        const dc=this;
+        function transmit(packet){
+          let result;
+          try{result=Reflect.apply(original,dc,[packet]);}catch(error){try{if(capture)note(dc,packet,false);}catch(_){}throw error;}
+          try{if(capture)note(dc,packet,true);else if(!seen.has(dc))remember(dc,'send');}catch(_){}
+          return result;
+        }
         try{
-          const row=seen.get(this);
-          if(mouseObserver&&row?.origins.local&&row.ordered===true&&row.maxPacketLifeTime===null&&row.maxRetransmits===null&&row.label!=='cursor_channel'&&this.readyState==='open'){
+          const row=seen.get(dc);
+          if(mouseObserver&&row?.origins.local&&row.ordered===true&&row.maxPacketLifeTime===null&&row.maxRetransmits===null&&row.label!=='cursor_channel'&&dc.readyState==='open'){
             const frame=identifyInputFrame(args[0]);
-            if(frame?.kind.startsWith('mouse-'))mouseObserver(this,frame,args[0],packet=>{
-              // Bypass this wrapper to prevent recursive triggering; record local send result.
-              if(this.readyState!=='open')throw Error('closed input channel');
-              const value=Reflect.apply(original,this,[packet]);
-              try{if(capture)note(this,packet,true);}catch(_){}
-              return value;
-            });
+            if(mouseObserver(dc,frame,args[0],transmit)===true)return undefined;
           }
         }catch(_){}
+        // Preserve original call arguments and native result/error.
+        let result;try{result=Reflect.apply(original,dc,args);}catch(error){try{if(capture)note(dc,args[0],false);}catch(_){}throw error;}
+        try{if(capture)note(dc,args[0],true);else if(!seen.has(dc))remember(dc,'send');}catch(_){}
         return result;
       });
     }catch(_){}
@@ -458,7 +487,7 @@
     }
     return {profile:last?.profile||null,windowMs:ms,samples:rows.length,pollsPerSecond:ms?Math.round(polls*1000/ms):null,axisMeanMs:axisMean,steeringPollMeanMs:steerMean,steeringEventAgeMeanMs:total('steerEventAgeCount')?round(total('steerEventAgeSum')/total('steerEventAgeCount')):null,steeringHandlerMeanMs:steerEvents?round(total('steerHandlerSum')/steerEvents):null,steeringOverwritten:total('steerOverwritten'),steeringTimestampAnomalies:Object.fromEntries(['missing','future','over1000','regressed','duplicate','epochConverted'].map(k=>[k,rows.reduce((n,s)=>n+(s.steerTimestampAnomalies?.[k]||0),0)])),releasedPresses:press,missedPresses:missed,videoFps:fps,videoDropPct:dropPct,cameraSaturationPct:saturation,findings};
   }
-  function buildReport(r,complete,reason){return {format:'cloud-touch-diagnostics-v2',scriptVersion:'1.1.65',complete,reason,durationMs:Math.round(performance.now()-r.start),samplePeriodMs:DIAG_INTERVAL,histogramUpperBoundsMs:limits,initial:r.initial,final:recordConfig(),configChanges:r.configChanges,markers:r.markers,sessionEvents:r.sessionEvents||[],touchRouting:r.touchRouting||[],touchRoutingOmitted:r.touchRoutingOmitted||0,mouseTransport:rtcProbe.snapshot(),samples:r.samples,recentAnalysis:analyzeRecent(r.samples),unfinishedButtonPresses:r.press.map(p=>!!p),limitations:'Controller API polls and video statistics are local observations, not proof of remote input or end-to-end latency. Steering event timestamp age is a browser-clock estimate, not verified hardware or touch-delivery latency; invalid, future, >=1000ms and non-monotonic timestamps are counted separately. Touch events use the latest matching changedTouches entry; pointer coalescing is used only when a newer sample is exposed. Loop delay includes background throttling. Camera reversals can be intentional. Touch routing includes rounded stream-relative positions, local event types and routing decisions, not screenshots or remote input confirmation.'};}
+  function buildReport(r,complete,reason){return {format:'cloud-touch-diagnostics-v2',scriptVersion:'1.1.66',complete,reason,durationMs:Math.round(performance.now()-r.start),samplePeriodMs:DIAG_INTERVAL,histogramUpperBoundsMs:limits,initial:r.initial,final:recordConfig(),configChanges:r.configChanges,markers:r.markers,sessionEvents:r.sessionEvents||[],touchRouting:r.touchRouting||[],touchRoutingOmitted:r.touchRoutingOmitted||0,mouseTransport:rtcProbe.snapshot(),samples:r.samples,recentAnalysis:analyzeRecent(r.samples),unfinishedButtonPresses:r.press.map(p=>!!p),limitations:'Controller API polls and video statistics are local observations, not proof of remote input or end-to-end latency. Steering event timestamp age is a browser-clock estimate, not verified hardware or touch-delivery latency; invalid, future, >=1000ms and non-monotonic timestamps are counted separately. Touch events use the latest matching changedTouches entry; pointer coalescing is used only when a newer sample is exposed. Loop delay includes background throttling. Camera reversals can be intentional. Touch routing includes rounded stream-relative positions, local event types and routing decisions, not screenshots or remote input confirmation.'};}
   function persistReport(value){try{localStorage.setItem(DIAG_KEY,JSON.stringify(value));checkpointState='Saved on device';}catch(_){checkpointState='Local save unavailable; export before closing';}}
   function checkpoint(){if(recording){persistReport(buildReport(recording,false,'checkpoint'));recording.lastCheckpoint=performance.now();}}
   function sampleRecording(final=false){if(!recording)return;const r=recording,now=performance.now(),b=r.bucket,dt=now-r.lastSample;if(dt<5)return;const current=recordConfig(),signature=JSON.stringify(current);if(signature!==r.configSignature){if(r.configChanges.length<200)r.configChanges.push({tMs:Math.round(now-r.start),settings:current});r.configSignature=signature;}b.loopDelayMs=Math.max(0,dt-DIAG_INTERVAL);const view=window.visualViewport;let stream=null;try{const rect=streamBounds();if(rect)stream=[round(rect.width),round(rect.height)];}catch(_){}r.samples.push({tMs:Math.round(now-r.start),intervalMs:Math.round(dt),profile,contextMode,menuNavMode,enabled,lab,visible,dragMode:false,chatMode,wheelMode,menuMode,autoRunning,sessionBlocked,recoveryState,editing:edit,pageHidden:document.hidden,settingsOpen:!!panel&&!panel.hidden,axisMode:settings.axisMode,cameraMode:settings.cameraMode,swipeGain:settings.swipeGain,viewport:[innerWidth,innerHeight],visualViewport:view?[round(view.width),round(view.height),round(view.scale)]:null,streamSize:stream,streamRect:(()=>{const q=streamBounds();return q?[round(q.left),round(q.top),round(q.width),round(q.height)]:null;})(),orientation:innerWidth>innerHeight?'landscape':'portrait',...b,pollGapMax:round(b.pollGapMax),axisReadMean:b.axisReadSamples?round(b.axisReadSum/b.axisReadSamples):null,axisReadMax:round(b.axisReadMax),axisReadSum:undefined,axisPeak:b.axisPeak.map(round),axisAbsSum:b.axisAbsSum.map(round),buttonHoldTotalMs:b.buttonHoldTotalMs.map(round),buttonFirstReadTotalMs:b.buttonFirstReadTotalMs.map(round),buttonFirstReadMaxMs:b.buttonFirstReadMaxMs.map(round),axes:axes.map(round),video:videoStats(r)});r.lastSample=now;r.bucket=newBucket();if(!final&&(now-r.start>=DIAG_MAX||r.samples.length>=600)){stopRecording('time-limit',false);return;}if(now-r.lastCheckpoint>=10000)checkpoint();recordRefresh();}
@@ -693,7 +722,7 @@ if(diagnostics)diagnostics.textContent=`Stick events: ${stickEvents} | Nonzero p
     for(const t of ev.changedTouches||[])wowHoldBridge.move(t.identifier,t.clientX,t.clientY);
   },{capture:true,passive:true});
   for(const type of ['touchend','touchcancel'])window.addEventListener(type,ev=>{
-    if(type==='touchcancel'||ev.touches.length||screenGesture?.claimed){wowHoldBridge.cancel();return;}
+    if(type==='touchcancel'||ev.touches.length){wowHoldBridge.cancel();return;}if(screenGesture?.claimed){wowHoldBridge.drag();return;}
     for(const t of ev.changedTouches||[])wowHoldBridge.end(t.identifier,t.clientX,t.clientY,ev.isTrusted===true);
   },{capture:true,passive:true});
   function gamePoint(ev,x,y){if(!screenActive())return false;const path=ev.composedPath();if(path.includes(root)||path.some(el=>el instanceof Element&&(el.matches('button,a,input,textarea,select,[contenteditable=true],[role=button],[role=dialog]'))))return false;const r=hitStream();return !!r&&x>=r.left&&x<=r.right&&y>=r.top&&y<=r.bottom;}
@@ -781,7 +810,7 @@ if(!g.claimed){if(Math.hypot(x-g.startX,y-g.startY)<swipeThreshold()||(profile==
     if(cpFloatingId!==null){const t=latestChangedTouch(ev,cpFloatingId);if(t)stickRoutes.get(nodes.get('move'))?.moveFloating(t.clientX,t.clientY,ev.timeStamp);}
     let claimed=false;
     if(screenActive()&&screenGesture&&screenTouches.size===1){const g=screenGesture,t=ts.find(t=>t.identifier===g.id);if(t){const start=performance.now();if(cpGameplay()&&!g.shoot)cpTapTravel(g,t.clientX,t.clientY);claimed=screenMove(g,t.clientX,t.clientY);if(recording)recording.bucket.swipeHandlerMaxMs=Math.max(recording.bucket.swipeHandlerMaxMs,performance.now()-start);}}
-    if(profile==='wow'&&claimed&&screenGesture&&!screenGesture.routeClaimLogged){screenGesture.routeClaimLogged=true;routeLog('camera-claim',screenGesture.x,screenGesture.y,{elapsedMs:Math.round(performance.now()-screenGesture.startedAt)});}
+    if(profile==='wow'&&claimed&&screenGesture&&!screenGesture.routeClaimLogged){screenGesture.routeClaimLogged=true;wowHoldBridge.drag();routeLog('camera-claim',screenGesture.x,screenGesture.y,{elapsedMs:Math.round(performance.now()-screenGesture.startedAt)});}
     if(owned.length){blockCameraTouch(ev,owned,ts);}
     else if(claimed&&ts.length===1){if(ev.cancelable)ev.preventDefault();if(settings.isolateSticks)ev.stopImmediatePropagation();}
   },{capture:true,passive:false});
@@ -1022,7 +1051,7 @@ if(!g.claimed){if(Math.hypot(x-g.startX,y-g.startY)<swipeThreshold()||(profile==
     slider('Camera sensitivity','swipeGain',.4,4,.1);slider('Control size','size',.65,1.4,.05);slider('Control opacity','opacity',.2,1,.05);
     function select(label,k,values,host=panel){const l=make('label','',label);const e=make('select');e.setAttribute('aria-label',label);for(const [value,text] of values){const o=make('option','',text);o.value=value;e.append(o);}e.value=settings[k];e.addEventListener('change',()=>{reset();settings[k]=e.value;save();layout();sync();});l.append(e);host.append(l);controls[k]=e;}
     select('Camera mode','cameraMode',[['screen','Screen swipe (wide)'],['swipe','Dedicated swipe pad'],['joystick','Camera joystick'],['native','Native GeForce NOW touch']]);
-    const editRow=make('div','line');const editButton=iconButton('edit','Move controls',()=>{if(wowNativeUi())setWowUiMode(false);reset();edit=!edit;visible=true;hud.hidden=false;hud.classList.toggle('editing',edit);panel.hidden=true;sync();});const resetButton=iconButton('reset','Reset control positions',()=>{reset();settings.positions={};save();layout();});const editLabel=make('span','','Move / reset layout');editRow.append(editLabel,editButton,resetButton);panel.append(editRow);const wowUiHint=make('div','hint','Hold an item still for at least 0.65 seconds and release. A verified native left release can trigger a direct right-click. UI preserves native dragging; PLAY restores camera controls.');panel.append(wowUiHint);
+    const editRow=make('div','line');const editButton=iconButton('edit','Move controls',()=>{if(wowNativeUi())setWowUiMode(false);reset();edit=!edit;visible=true;hud.hidden=false;hud.classList.toggle('editing',edit);panel.hidden=true;sync();});const resetButton=iconButton('reset','Reset control positions',()=>{reset();settings.positions={};save();layout();});const editLabel=make('span','','Move / reset layout');editRow.append(editLabel,editButton,resetButton);panel.append(editRow);const wowUiHint=make('div','hint','Hold an item still for at least 0.65 seconds and release. A matched held native left-click is replaced with a direct right-click. UI preserves native dragging; PLAY restores camera controls.');panel.append(wowUiHint);
     const advanced=make('details');advanced.append(make('summary','','Compatibility'));function check(label,k,host=advanced){const l=make('label');const i=make('input');i.type='checkbox';i.checked=!!settings[k];i.addEventListener('change',()=>{reset();settings[k]=i.checked;save();layout();refreshFade();sync();});l.append(i,document.createTextNode(' '+label));host.append(l);controls[k]=i;}const wowSettings=make('details');wowSettings.append(make('summary','','WoW movement and camera'));
     const fine=make('details');fine.append(make('summary','','Fine tuning / bindings'));
     slider('Vertical sensitivity multiplier','verticalRatio',.25,1.5,.05,wowSettings);slider('Movement joystick size','wowMoveSize',.65,1.5,.05,wowSettings);slider('Jump button size','wowJumpSize',.65,1.5,.05,wowSettings);check('Steer while auto-running (pull back to stop)','wowSteerRun',wowSettings);check('Fade idle controls','fadeControls',wowSettings);check('Adaptive camera sensitivity','adaptiveCamera',wowSettings);
