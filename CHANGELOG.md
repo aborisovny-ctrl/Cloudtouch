@@ -1,5 +1,12 @@
 # Changelog
 
+## 1.1.63 — Mouse protocol verification
+- Check exact mouse-button, absolute-position and partially reliable gamepad frames against the public OpenNOW Web inputProtocol.ts at revision 09b61b6b88ba53f73a090c74f9c294374e0e467a. Treat the 36-byte single-wrapped absolute position as an unconfirmed candidate.
+- Record matched event types, mouse button numbers, rounded normalized positions, coordinate extents, X-button state transitions, and unmatched counts in mouseTransport.inputVerification. Bound retained events to 1600. Do not retain raw packets or decode keyboard/text or incoming traffic.
+- No packet injection or protocol rewriting. Existing native UI dragging, controls, saved layouts and Cyberpunk profiles unchanged.
+- 88 simulated regression tests passed. Real Safari verification is still required before constructing a right-click message; size agreement alone does not establish compatibility or remote acceptance.
+
+
 ## 1.1.62 — Experimental mouse transport diagnostics
 - Add a passive top-page WebRTC observer at document-start. Discover locally created, remotely announced and send-observed data channels; collect allowlisted channel labels, reliability properties and lifecycle state. Record outgoing message type/size counts and 250 ms time windows during diagnostic recordings, with bounded storage.
 - Preserve original send arguments, native return values and exceptions. No extra packets, payload inspection, protocol decoding, input injection, SDP, ICE addresses, tokens, incoming messages or text contents. Unknown channel labels are redacted.
