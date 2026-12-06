@@ -22,7 +22,7 @@ function boot(selected='wow',saved={}) {
   const context={window,document,Navigator,navigator:window.navigator,localStorage:{getItem:k=>storage.get(k)??null,setItem:(k,v)=>storage.set(k,v)},performance:{now:()=>now},innerWidth:500,innerHeight:300,setInterval(){return ++next;},clearInterval(){},setTimeout(fn,ms){timers.set(++next,{fn,at:now+ms});return next;},clearTimeout:id=>timers.delete(id),Element:class {}};
   const anchor='  if(document.body)mount();';
   assert.ok(source.includes(anchor),'test hook location changed');
-  const hook="globalThis.api={createRecoveryBurst,resumeAttemptReady,stampRightPacket,makeRightClickPair,createWowHoldBridge,identifyInputFrame,installRtcProbe,rtcProbe,setWowUiMode,wowNativeUi,screenActive,canControl,fixedProfile,analyzeRecent,profiles,configs,profileStore,loadProfile,read,btn,reset,driveSteering,driveControlSize,fitCyberPair,cyberVector,claimThreshold,combinedPedalBox,setExtras(on){extras=on;},combinedPressure,pedalOrigin,eventClock,latestChangedTouch,latestPointerSample,noteSteerTiming,newBucket,radialVector,applyGameSteering,restoreGameSteering,markProblem,activeConfig,cyberStopDelay,setContext(mode){reset();contextMode=mode;config=activeConfig();},setMenu(mode){reset();menuMode=!!mode;menuNavMode=mode||'dialogue';config=activeConfig();},fakeButton(id){if(!hud)hud={append(){}};else if(!hud.append)hud.append=()=>{};makeControl(activeConfig().find(c=>c[0]===id)||configs[profile].find(c=>c[0]===id));return nodes.get(id);},startRecording,stopRecording,get report(){return report;},get profile(){return profile;},get settings(){return settings;},get cameraClaimed(){return !!screenGesture?.claimed;},activate(){enabled=true;visible=true;panel={hidden:true};root={classList:{add(){},remove(){}}};hitBounds={left:0,top:0,right:500,bottom:300,width:500,height:300};hitAt=Infinity;},suspend(){sessionBlocked=true;},resume(){sessionBlocked=false;},setMode(mode){settings.axisMode=mode;},setAxis(x){axes[0]=x;}, fakeStick(){hud={getBoundingClientRect:()=>({left:0,top:0,right:500,bottom:300,width:500,height:300})};const e={style:{left:'55px',top:'237px'},getBoundingClientRect:()=>({left:13,top:195,right:97,bottom:279,width:84,height:84}),addEventListener(){},contains:x=>x===e};const knob={style:{}};e.knob=knob;nodes.set('move',e);bindStick(e,'move',knob);return e;}};\n";
+  const hook="globalThis.api={witcherVector,wtStopDelay,swipeThreshold,createRecoveryBurst,resumeAttemptReady,stampRightPacket,makeRightClickPair,createWowHoldBridge,identifyInputFrame,installRtcProbe,rtcProbe,setWowUiMode,wowNativeUi,screenActive,canControl,fixedProfile,analyzeRecent,profiles,configs,profileStore,loadProfile,read,btn,reset,driveSteering,driveControlSize,fitCyberPair,cyberVector,claimThreshold,combinedPedalBox,setExtras(on){extras=on;},combinedPressure,pedalOrigin,eventClock,latestChangedTouch,latestPointerSample,noteSteerTiming,newBucket,radialVector,applyGameSteering,restoreGameSteering,markProblem,activeConfig,cyberStopDelay,setContext(mode){reset();contextMode=mode;config=activeConfig();},setMenu(mode){reset();menuMode=!!mode;menuNavMode=mode||'dialogue';config=activeConfig();},fakeButton(id){if(!hud)hud={append(){}};else if(!hud.append)hud.append=()=>{};makeControl(activeConfig().find(c=>c[0]===id)||configs[profile].find(c=>c[0]===id));return nodes.get(id);},startRecording,stopRecording,get report(){return report;},get profile(){return profile;},get settings(){return settings;},get cameraClaimed(){return !!screenGesture?.claimed;},activate(){enabled=true;visible=true;panel={hidden:true};root={classList:{add(){},remove(){}}};hitBounds={left:0,top:0,right:500,bottom:300,width:500,height:300};hitAt=Infinity;},suspend(){sessionBlocked=true;},resume(){sessionBlocked=false;},setMode(mode){settings.axisMode=mode;},setAxis(x){axes[0]=x;}, fakeStick(){hud={getBoundingClientRect:()=>({left:0,top:0,right:500,bottom:300,width:500,height:300})};const e={style:{left:'55px',top:'237px'},getBoundingClientRect:()=>({left:13,top:195,right:97,bottom:279,width:84,height:84}),addEventListener(){},contains:x=>x===e};const knob={style:{}};e.knob=knob;nodes.set('move',e);bindStick(e,'move',knob);return e;}};\n";
   vm.runInNewContext(source.replace(anchor,hook+anchor),context);
   function advance(ms){now+=ms;for(const [id,t] of [...timers])if(t.at<=now){timers.delete(id);t.fn();}}
   function touch(type,x=100,y=100,id=1,target=null){const t={identifier:id,clientX:x,clientY:y,target};const e={type,timeStamp:now,changedTouches:[t],touches:type==='touchend'||type==='touchcancel'?[]:[t],cancelable:true,composedPath:()=>target?[target]:[],stopPropagation(){},preventDefault(){this.prevented=true;},stopImmediatePropagation(){this.stopped=true;}};for(const fn of listeners.get(type)||[]){fn(e);if(e.stopped)break;}return e;}
@@ -615,7 +615,7 @@ test('RTC observation is recording-scoped, discovers send-only channels and rese
 });
 test('RTC probe reports unavailable hooks and keeps normal recording functional',()=>{
  const {api,advance}=boot('wow');api.activate();api.startRecording();advance(30);api.btn(2,1);advance(120);api.btn(2,0);api.stopRecording();
- const report=api.report;assert.equal(report.scriptVersion,'1.1.68');assert.ok(Object.values(report.mouseTransport.hooks).every(x=>!x));assert.equal(report.mouseTransport.channels.length,0);
+ const report=api.report;assert.equal(report.scriptVersion,'1.1.69');assert.ok(Object.values(report.mouseTransport.hooks).every(x=>!x));assert.equal(report.mouseTransport.channels.length,0);
  assert.deepEqual(plain(report.touchRouting.filter(x=>x.type==='controller-button').map(x=>[x.button,x.pressed])),[[2,true],[2,false]]);
 });
 test('RTC observer bounds channel inventory and time windows without modifying send behavior',()=>{
@@ -751,4 +751,55 @@ test('WoW UI/PLAY button is removed; gameplay is the default without changing ho
  assert.ok(!source.includes('const wowUiButton='));assert.ok(!source.includes('Tap UI for interface'));
  assert.ok(source.includes('no UI mode switch is needed'));
  assert.ok(source.includes('Hide Toolbar'));
+});
+
+test('Witcher layout retains native Xbox mapping and exposes all core controls without extras',()=>{
+ const {api}=boot('witcher');const rows=api.configs.witcher;const map=Object.fromEntries(rows.filter(r=>Number.isInteger(r[1])).map(r=>[r[0],r[1]]));
+ assert.deepEqual(plain(map),{wt_fast:2,wt_strong:3,wt_dodge:1,wt_interact:0,wt_block:6,wt_quick:4,wt_sign:7,wt_item:5,wt_horse:10,wt_lock:11,wt_view:8,wt_menu:9,wt_up:12,wt_down:13,wt_left:14,wt_right:15});
+ assert.ok(rows.every(r=>!r[7]));
+ for(const [w,h] of [[956,330],[956,440],[500,300]]){
+   const boxes=rows.filter(r=>r[0]!=='look').map(r=>{const d=Math.min(r[5],h*(r[0]==='move'?.29:.145));return {id:r[0],d,x:Math.max(d/2,Math.min(w-d/2,w*r[3]/100)),y:Math.max(d/2,Math.min(h-d/2,h*r[4]/100))};});
+   for(let i=0;i<boxes.length;i++)for(let j=i+1;j<boxes.length;j++){const a=boxes[i],b=boxes[j];assert.ok(Math.hypot(a.x-b.x,a.y-b.y)>=(a.d+b.d)/2,a.id+' overlaps '+b.id+' at '+w+'x'+h);}
+ }
+});
+test('Witcher camera vector is bounded, symmetric and fine at low speeds',()=>{
+ const {api}=boot('witcher');
+ assert.deepEqual(plain(api.witcherVector(0,0,16)),[0,0]);
+ const slow=api.witcherVector(1,0,32)[0],fast=api.witcherVector(30,0,16)[0];assert.ok(slow>0&&slow<.15&&fast>slow&&fast<=1);
+ assert.equal(api.witcherVector(-30,0,16)[0],-fast);
+ assert.equal(api.witcherVector(30,0,16,2.2,.75,true)[0],-fast);
+ assert.ok(Math.abs(api.witcherVector(0,30,16)[1])<fast);
+ assert.equal(api.swipeThreshold(),4);assert.equal(api.wtStopDelay(),32);
+});
+test('Witcher longer movement travel provides partial movement and releases to neutral',()=>{
+ const {api,touch}=boot('witcher');api.activate();const e=api.fakeStick(),pad=()=>api.read().find(Boolean);
+ touch('touchstart',55,237,1,e);touch('touchmove',75,237,1,e);assert.ok(pad().axes[0]>.3&&pad().axes[0]<.6);
+ touch('touchmove',110,237,1,e);assert.equal(pad().axes[0],1);
+ touch('touchend',110,237,1,e);assert.deepEqual(plain(pad().axes),[0,0,0,0]);
+});
+test('Witcher hold attack and drag turns camera, stop timer and cancel release inputs',()=>{
+ const {api,pointer,advance}=boot('witcher');api.activate();const x=api.fakeButton('wt_fast'),pad=()=>api.read().find(Boolean);
+ pointer('pointerdown',380,210,1,x);assert.equal(pad().buttons[2].value,1);
+ advance(16);pointer('pointermove',410,210,1,x);assert.ok(pad().axes[2]>.5);
+ advance(32);assert.equal(pad().axes[2],0);assert.equal(pad().buttons[2].value,1);
+ pointer('pointercancel',410,210,1,x);assert.equal(pad().buttons[2].value,0);
+});
+test('Witcher stationary held action does not reserve the camera for other finger',()=>{
+ const {api,pointer,touch,advance}=boot('witcher');api.activate();const a=api.fakeButton('wt_interact'),pad=()=>api.read().find(Boolean);
+ pointer('pointerdown',380,210,1,a);assert.equal(pad().buttons[0].value,1);
+ touch('touchstart',200,100,2);advance(16);touch('touchmove',240,100,2);assert.equal(api.cameraClaimed,true);assert.ok(pad().axes[2]>.5);
+ touch('touchend',240,100,2);assert.equal(pad().axes[2],0);assert.equal(pad().buttons[0].value,1);
+ pointer('pointerup',380,210,1,a);assert.equal(pad().buttons[0].value,0);
+});
+test('Witcher supports standard manual sign modifier and menu navigation without auto-casting',()=>{
+ const {api,pointer}=boot('witcher');api.activate();const rt=api.fakeButton('wt_sign'),a=api.fakeButton('wt_interact'),pad=()=>api.read().find(Boolean);
+ pointer('pointerdown',380,210,1,rt);pointer('pointerdown',380,210,2,a);assert.equal(pad().buttons[7].value,1);assert.equal(pad().buttons[0].value,1);
+ pointer('pointerup',380,210,2,a);assert.equal(pad().buttons[0].value,0);assert.equal(pad().buttons[7].value,1);
+ pointer('pointerup',380,210,1,rt);assert.equal(pad().buttons[7].value,0);
+ api.setMenu('inventory');assert.ok(api.activeConfig().some(r=>r[0]==='menu_scroll'));assert.ok(api.activeConfig().some(r=>r[0]==='mn_a'));
+});
+test('Witcher tuning preserves saved positions and other profiles have no Witcher calibration',()=>{
+ const custom={positions:{wt_fast:[88,65],move:[13,79]},opacity:.35,wtMoveTravel:.56,wtStop:45,swipeGain:3};
+ const {api}=boot('witcher',custom);for(const k of Object.keys(custom))assert.deepEqual(plain(api.settings[k]),custom[k]);
+ for(const p of ['wow','starfield','cyberpunk','cyberdrive','standard'])assert.equal(boot(p).api.settings.wtMoveTravel,undefined);
 });
