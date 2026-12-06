@@ -1,5 +1,18 @@
 # Changelog
 
+## 1.1.67 — Foreground recovery and compact toolbar
+- Start a bounded seven-check foreground recovery burst after visibility return, focus, pageshow, orientation change or detection of a native Back to Game prompt. Deduplicate bursts, stop them when hidden, retain the 500 ms periodic monitor.
+- Reduce the observed native prompt stability delay from 750 ms to 200 ms and post-return playing-surface stability delay from 500 ms to 250 ms. Revalidate the uniquely matching visible native prompt before one automatic click. Preserve the 3 s attempt cooldown and manual fallback; do not reload or relaunch.
+- Reevaluate screen wake-lock availability on return. iOS may suspend Safari regardless of wake lock; no hidden-page spoofing or artificial background keepalive.
+- Collapse the toolbar by default when connecting gameplay controls, resuming a suspended session, returning to WoW PLAY, switching profiles, or exiting settings/editing. Leave an expand arrow accessible while playing. Entering WoW UI opens the toolbar for access to PLAY; user can manually collapse it. Recovery and editing retain necessary access.
+- Mouse transport code is byte-for-byte unchanged from v1.1.66, including the verified inventory activation mechanism. No changes to gamepad mappings or saved layout/calibration.
+- 100 simulated regression tests passed. Real Safari foreground recovery and toolbar rendering remain to be verified.
+
+## 1.1.66 — Pure WoW right-click
+- Buffer eligible native left-button down; replace matched stationary hold with right-button down/up rather than appending a right-click to native left-click. Restore buffered left down for drag and preserve short taps.
+- User confirmed inventory activation worked. 97 simulated tests passed; dragging and skinning not independently confirmed by user.
+
+
 ## 1.1.65 — Timed WoW right-click (experimental)
 - v1.1.64 sent six right-click pairs accepted by the local WebRTC API, but the user reported no item activation. Both events in each pair were sent immediately with identical copied timestamps.
 - Send the right-button release after a target 100 ms pulse; derive distinct capture/send timestamps from the verified native release clock and measured elapsed time. On cancellation, release any outstanding right button immediately and clear the timer. Log actual local pulse duration and release reason. The session clock estimate and server recognition are not verified.
