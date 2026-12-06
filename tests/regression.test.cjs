@@ -22,7 +22,7 @@ function boot(selected='wow',saved={}) {
   const context={window,document,Navigator,navigator:window.navigator,localStorage:{getItem:k=>storage.get(k)??null,setItem:(k,v)=>storage.set(k,v)},performance:{now:()=>now},innerWidth:500,innerHeight:300,setInterval(){return ++next;},clearInterval(){},setTimeout(fn,ms){timers.set(++next,{fn,at:now+ms});return next;},clearTimeout:id=>timers.delete(id),Element:class {}};
   const anchor='  if(document.body)mount();';
   assert.ok(source.includes(anchor),'test hook location changed');
-  const hook="globalThis.api={identifyInputFrame,installRtcProbe,rtcProbe,setWowUiMode,wowNativeUi,screenActive,canControl,fixedProfile,analyzeRecent,profiles,configs,profileStore,loadProfile,read,btn,reset,driveSteering,driveControlSize,fitCyberPair,cyberVector,claimThreshold,combinedPedalBox,setExtras(on){extras=on;},combinedPressure,pedalOrigin,eventClock,latestChangedTouch,latestPointerSample,noteSteerTiming,newBucket,radialVector,applyGameSteering,restoreGameSteering,markProblem,activeConfig,cyberStopDelay,setContext(mode){reset();contextMode=mode;config=activeConfig();},setMenu(mode){reset();menuMode=!!mode;menuNavMode=mode||'dialogue';config=activeConfig();},fakeButton(id){if(!hud)hud={append(){}};else if(!hud.append)hud.append=()=>{};makeControl(activeConfig().find(c=>c[0]===id)||configs[profile].find(c=>c[0]===id));return nodes.get(id);},startRecording,stopRecording,get report(){return report;},get profile(){return profile;},get settings(){return settings;},get cameraClaimed(){return !!screenGesture?.claimed;},activate(){enabled=true;visible=true;panel={hidden:true};root={classList:{add(){},remove(){}}};hitBounds={left:0,top:0,right:500,bottom:300,width:500,height:300};hitAt=Infinity;},suspend(){sessionBlocked=true;},resume(){sessionBlocked=false;},setMode(mode){settings.axisMode=mode;},setAxis(x){axes[0]=x;}, fakeStick(){hud={getBoundingClientRect:()=>({left:0,top:0,right:500,bottom:300,width:500,height:300})};const e={style:{left:'55px',top:'237px'},getBoundingClientRect:()=>({left:13,top:195,right:97,bottom:279,width:84,height:84}),addEventListener(){},contains:x=>x===e};const knob={style:{}};e.knob=knob;nodes.set('move',e);bindStick(e,'move',knob);return e;}};\n";
+  const hook="globalThis.api={makeRightClickPair,createWowHoldBridge,identifyInputFrame,installRtcProbe,rtcProbe,setWowUiMode,wowNativeUi,screenActive,canControl,fixedProfile,analyzeRecent,profiles,configs,profileStore,loadProfile,read,btn,reset,driveSteering,driveControlSize,fitCyberPair,cyberVector,claimThreshold,combinedPedalBox,setExtras(on){extras=on;},combinedPressure,pedalOrigin,eventClock,latestChangedTouch,latestPointerSample,noteSteerTiming,newBucket,radialVector,applyGameSteering,restoreGameSteering,markProblem,activeConfig,cyberStopDelay,setContext(mode){reset();contextMode=mode;config=activeConfig();},setMenu(mode){reset();menuMode=!!mode;menuNavMode=mode||'dialogue';config=activeConfig();},fakeButton(id){if(!hud)hud={append(){}};else if(!hud.append)hud.append=()=>{};makeControl(activeConfig().find(c=>c[0]===id)||configs[profile].find(c=>c[0]===id));return nodes.get(id);},startRecording,stopRecording,get report(){return report;},get profile(){return profile;},get settings(){return settings;},get cameraClaimed(){return !!screenGesture?.claimed;},activate(){enabled=true;visible=true;panel={hidden:true};root={classList:{add(){},remove(){}}};hitBounds={left:0,top:0,right:500,bottom:300,width:500,height:300};hitAt=Infinity;},suspend(){sessionBlocked=true;},resume(){sessionBlocked=false;},setMode(mode){settings.axisMode=mode;},setAxis(x){axes[0]=x;}, fakeStick(){hud={getBoundingClientRect:()=>({left:0,top:0,right:500,bottom:300,width:500,height:300})};const e={style:{left:'55px',top:'237px'},getBoundingClientRect:()=>({left:13,top:195,right:97,bottom:279,width:84,height:84}),addEventListener(){},contains:x=>x===e};const knob={style:{}};e.knob=knob;nodes.set('move',e);bindStick(e,'move',knob);return e;}};\n";
   vm.runInNewContext(source.replace(anchor,hook+anchor),context);
   function advance(ms){now+=ms;for(const [id,t] of [...timers])if(t.at<=now){timers.delete(id);t.fn();}}
   function touch(type,x=100,y=100,id=1,target=null){const t={identifier:id,clientX:x,clientY:y,target};const e={type,timeStamp:now,changedTouches:[t],touches:type==='touchend'||type==='touchcancel'?[]:[t],cancelable:true,composedPath:()=>target?[target]:[],stopPropagation(){},preventDefault(){this.prevented=true;},stopImmediatePropagation(){this.stopped=true;}};for(const fn of listeners.get(type)||[]){fn(e);if(e.stopped)break;}return e;}
@@ -615,7 +615,7 @@ test('RTC observation is recording-scoped, discovers send-only channels and rese
 });
 test('RTC probe reports unavailable hooks and keeps normal recording functional',()=>{
  const {api,advance}=boot('wow');api.activate();api.startRecording();advance(30);api.btn(2,1);advance(120);api.btn(2,0);api.stopRecording();
- const report=api.report;assert.equal(report.scriptVersion,'1.1.63');assert.ok(Object.values(report.mouseTransport.hooks).every(x=>!x));assert.equal(report.mouseTransport.channels.length,0);
+ const report=api.report;assert.equal(report.scriptVersion,'1.1.64');assert.ok(Object.values(report.mouseTransport.hooks).every(x=>!x));assert.equal(report.mouseTransport.channels.length,0);
  assert.deepEqual(plain(report.touchRouting.filter(x=>x.type==='controller-button').map(x=>[x.button,x.pressed])),[[2,true],[2,false]]);
 });
 test('RTC observer bounds channel inventory and time windows without modifying send behavior',()=>{
@@ -655,4 +655,45 @@ test('RTC verifier stores only matched fields and X transitions, does not inject
  pad.send(testInputFrame('gamepad','single',0));pad.send(testInputFrame('gamepad','single',1));pad.send(testInputFrame('gamepad','single',1));pad.send(testInputFrame('gamepad','single',0));
  const q=probe.snapshot().inputVerification;
  assert.equal(sent.length,8);assert.equal(q.injection,false);assert.equal(q.counts['1:unmatched:binary-bytes:28'],1);assert.equal(q.counts['2:gamepad-state:binary-bytes:54'],4);assert.equal(q.events.length,6);assert.deepEqual(plain(q.events.filter(e=>e.kind==='gamepad-state').map(e=>e.xPressed)),[false,true,false]);
+});
+
+test('Right click pair derives only from verified native left release, preserving timestamps and source',()=>{
+ const {api}=boot();const native=testInputFrame('up','single',1);native[8]=43;native[27]=77;
+ const pair=api.makeRightClickPair(native);
+ assert.equal(pair.length,2);
+ assert.deepEqual(plain(pair.map(p=>api.identifyInputFrame(p))),[{kind:'mouse-down',framing:'single',button:3},{kind:'mouse-up',framing:'single',button:3}]);
+ assert.ok(pair.every(p=>p[8]===43&&p[27]===77));assert.equal(native[14],1);
+ assert.equal(api.makeRightClickPair(testInputFrame('down')),null);
+ assert.equal(api.makeRightClickPair(testInputFrame('up','single',3)),null);
+});
+test('Stationary hold matches native position/down/up and sends one right click pair',()=>{
+ const {api}=boot();let now=0;const events=[],sent=[],dc={};const bridge=api.createWowHoldBridge(()=>now,()=>true,(...a)=>events.push(a));
+ const bounds={left:0,top:0,width:100,height:100};const position=testInputFrame('absolute');const down=testInputFrame('down');const up=testInputFrame('up');
+ const feed=(b,c=dc)=>bridge.observe(c,api.identifyInputFrame(b),b,p=>sent.push(p));
+ bridge.begin(1,80,50,bounds);now=500;feed(position);now=530;feed(down);now=1500;bridge.end(1,81,50);now=1501;feed(up);feed(up);
+ assert.equal(sent.length,2);assert.equal(events[1][0],'direct-right-click');assert.equal(events[1][3].upAccepted,true);
+});
+test('Bridge rejects short taps, drags, mismatched coordinates, channels, cancel, missing down and late releases',()=>{
+ const {api}=boot();
+ for(const kind of ['short','drag','wrong-position','channel','cancel','missing-down','late','disabled','release-first']){
+  let now=0,enabled=true,sends=0;const dc={},bridge=api.createWowHoldBridge(()=>now,()=>enabled,()=>{});
+  const feed=(b,c=dc)=>bridge.observe(c,api.identifyInputFrame(b),b,()=>sends++);
+  bridge.begin(1,kind==='wrong-position'?10:80,50,{left:0,top:0,width:100,height:100});
+  now=500;feed(testInputFrame('absolute'));now=530;if(kind!=='missing-down')feed(testInputFrame('down'));
+  if(kind==='drag')bridge.move(1,98,50);if(kind==='cancel')bridge.cancel();
+  now=kind==='short'?600:1600;
+  if(kind==='release-first')feed(testInputFrame('up'));
+  bridge.end(1,80,50);if(kind==='disabled')enabled=false;if(kind==='late')now+=301;
+  feed(testInputFrame('up'),kind==='channel'?{}:dc);
+  assert.equal(sends,0,kind);
+ }
+});
+test('RTC observer sends direct pair only after native release and does not recurse',()=>{
+ const {api}=boot();const {probe,PC,sent,now,advance}=rtcFixture();
+ const pc=new PC(),dc=pc.createDataChannel('unknown');dc.readyState='open';
+ const bridge=api.createWowHoldBridge(now,()=>true,()=>{});probe.setMouseObserver(bridge.observe);
+ probe.start(now());bridge.begin(1,80,50,{left:0,top:0,width:100,height:100});
+ advance(500);dc.send(testInputFrame('absolute'));advance(30);dc.send(testInputFrame('down'));advance(900);bridge.end(1,80,50);advance(1);assert.equal(dc.send(testInputFrame('up')),123);
+ assert.equal(sent.length,5);assert.deepEqual(plain(sent.slice(1).map(x=>api.identifyInputFrame(x.data).button)),[1,1,3,3]);
+ assert.equal(probe.snapshot().inputVerification.injection,true);
 });
