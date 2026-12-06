@@ -1,5 +1,12 @@
 # Changelog
 
+## 1.1.70 — WoW Retail profile
+- Add WoW Retail as a seventh independently selectable profile with storage key cloud-touch-settings-v110-wowretail. Seed new Retail settings from a deep copy of the current Forever layout and selected control calibration; never share the storage key.
+- Share the existing WoW touch routing, precision camera, movement/auto-run, Jump and Interact controls, native taps, guarded direct hold/right-click, and diagnostics. Keep the minimal toolbar without a UI/PLAY button.
+- Include native Retail controller setup guidance: /console GamePadEnable 1; enable Interact Key and verify Jump and Interact With Target bindings. No addon required by the script.
+- 113 simulated regression tests passed. Mouse transport implementation is byte-identical to v1.1.69. Actual Retail gameplay and inventory activation still require live verification; server-side bindings are not set automatically.
+
+
 ## 1.1.69 — Witcher 3 touch combat
 - Reorganize the default Witcher layout with a larger movement stick, separated attack/dodge/interact buttons, left-thumb Sign modifier, and always-available sword and consumable controls. Keep saved custom positions and standard Xbox bindings.
 - Witcher-specific camera: 4 CSS px swipe threshold, velocity-shaped response, horizontal assistance, 0.75 vertical scale, target 32 ms stop delay. Movement travel radius defaults to 0.48 of stick diameter instead of 0.34.
