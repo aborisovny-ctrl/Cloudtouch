@@ -105,7 +105,7 @@
     function releaseRight(reason){
       const p=pending;if(!p)return;pending=null;unschedule(p.timer);
       let up=false;const elapsed=Math.max(0,clock()-p.at);
-      try{stampRightPacket(p.up,elapsed);p.send(p.up);up=true;}
+      try{stampRightPacket(p.up,Math.max(.001,elapsed));p.send(p.up);up=true;}
       catch(_){try{p.send(p.up);up=true;}catch(_){}}
       log('direct-right-click',p.x,p.y,{downAccepted:true,upAccepted:up,afterNativeLeftRelease:true,pulseMs:Math.round(elapsed),releaseReason:reason,freshTimestamps:true});
     }
