@@ -1,5 +1,13 @@
 # Changelog
 
+## 1.1.62 — Experimental mouse transport diagnostics
+- Add a passive top-page WebRTC observer at document-start. Discover locally created, remotely announced and send-observed data channels; collect allowlisted channel labels, reliability properties and lifecycle state. Record outgoing message type/size counts and 250 ms time windows during diagnostic recordings, with bounded storage.
+- Preserve original send arguments, native return values and exceptions. No extra packets, payload inspection, protocol decoding, input injection, SDP, ICE addresses, tokens, incoming messages or text contents. Unknown channel labels are redacted.
+- Add timestamped WoW virtual controller button transitions to the existing touch-routing log for comparison against outgoing WebRTC activity.
+- Existing native touch behavior, UI dragging, Interact binding, saved layouts and Cyberpunk profiles remain unchanged.
+- 85 simulated regression tests passed. Live Safari must be refreshed with this version installed before starting a stream. A channel may be inaccessible in a worker, isolated execution world or another realm. A successful local send is not proof of remote input delivery. Inventory right-click is not yet implemented.
+
+
 ## 1.1.57 — WoW interface passthrough and simplified settings
 - Add WoW UI/PLAY toolbar switch. UI mode releases virtual controls, hides the gameplay overlay, pauses camera swipes, bypasses the experimental synthetic right-click gesture and passes new native game-surface touches and mouse events through to the streaming client. PLAY restores the existing gameplay controls.
 - Record UI mode transitions and native input routing in diagnostic reports. No promise of remote right-click support: GeForce NOW and Safari still determine which native gestures reach the game.
