@@ -1,5 +1,12 @@
 # Changelog
 
+## 1.1.64 — Direct WoW stationary hold right-click (experimental)
+- Live v1.1.63 capture matched 767 single-wrapped absolute mouse positions, 58 left downs, 58 left ups, and 133 controller states. No right-button frames were observed. Both Interact X press/release pairs reached the outgoing controller transport.
+- For an eligible trusted, single-finger WoW stationary hold (650–5000 ms, maximum 12 CSS px travel), observe the matching native position and left down/up on the same discovered local, reliable, ordered channel. Only after a normal touch release and successful native left up within 300 ms, send one right down/up pair using the verified left-release frame as a template. Keep the native left click and timestamps; do not guess channel IDs, cursor positions or the session clock.
+- Cancel on drags, multitouch, camera claims, reset, overlay button use, ineligible game state, unmatched position, different channel or stale release. No new controls or settings. Native dragging and other profiles remain unchanged by design.
+- Log direct-hold-ready and direct-right-click locally, including whether each send was accepted. No raw packet bytes exported. Native left-click still occurs; this is not a pure right-click replacement. Immediate right down/up and matching native timestamps require live verification. 92 simulated regression tests passed; no real Safari or remote gameplay test yet.
+
+
 ## 1.1.63 — Mouse protocol verification
 - Check exact mouse-button, absolute-position and partially reliable gamepad frames against the public OpenNOW Web inputProtocol.ts at revision 09b61b6b88ba53f73a090c74f9c294374e0e467a. Treat the 36-byte single-wrapped absolute position as an unconfirmed candidate.
 - Record matched event types, mouse button numbers, rounded normalized positions, coordinate extents, X-button state transitions, and unmatched counts in mouseTransport.inputVerification. Bound retained events to 1600. Do not retain raw packets or decode keyboard/text or incoming traffic.
