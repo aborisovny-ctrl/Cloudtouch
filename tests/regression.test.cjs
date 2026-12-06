@@ -22,7 +22,7 @@ function boot(selected='wow',saved={}) {
   const context={window,document,Navigator,navigator:window.navigator,localStorage:{getItem:k=>storage.get(k)??null,setItem:(k,v)=>storage.set(k,v)},performance:{now:()=>now},innerWidth:500,innerHeight:300,setInterval(){return ++next;},clearInterval(){},setTimeout(fn,ms){timers.set(++next,{fn,at:now+ms});return next;},clearTimeout:id=>timers.delete(id),Element:class {}};
   const anchor='  if(document.body)mount();';
   assert.ok(source.includes(anchor),'test hook location changed');
-  const hook="globalThis.api={installRtcProbe,rtcProbe,setWowUiMode,wowNativeUi,screenActive,canControl,fixedProfile,analyzeRecent,profiles,configs,profileStore,loadProfile,read,btn,reset,driveSteering,driveControlSize,fitCyberPair,cyberVector,claimThreshold,combinedPedalBox,setExtras(on){extras=on;},combinedPressure,pedalOrigin,eventClock,latestChangedTouch,latestPointerSample,noteSteerTiming,newBucket,radialVector,applyGameSteering,restoreGameSteering,markProblem,activeConfig,cyberStopDelay,setContext(mode){reset();contextMode=mode;config=activeConfig();},setMenu(mode){reset();menuMode=!!mode;menuNavMode=mode||'dialogue';config=activeConfig();},fakeButton(id){if(!hud)hud={append(){}};else if(!hud.append)hud.append=()=>{};makeControl(activeConfig().find(c=>c[0]===id)||configs[profile].find(c=>c[0]===id));return nodes.get(id);},startRecording,stopRecording,get report(){return report;},get profile(){return profile;},get settings(){return settings;},get cameraClaimed(){return !!screenGesture?.claimed;},activate(){enabled=true;visible=true;panel={hidden:true};root={classList:{add(){},remove(){}}};hitBounds={left:0,top:0,right:500,bottom:300,width:500,height:300};hitAt=Infinity;},suspend(){sessionBlocked=true;},resume(){sessionBlocked=false;},setMode(mode){settings.axisMode=mode;},setAxis(x){axes[0]=x;}, fakeStick(){hud={getBoundingClientRect:()=>({left:0,top:0,right:500,bottom:300,width:500,height:300})};const e={style:{left:'55px',top:'237px'},getBoundingClientRect:()=>({left:13,top:195,right:97,bottom:279,width:84,height:84}),addEventListener(){},contains:x=>x===e};const knob={style:{}};e.knob=knob;nodes.set('move',e);bindStick(e,'move',knob);return e;}};\n";
+  const hook="globalThis.api={identifyInputFrame,installRtcProbe,rtcProbe,setWowUiMode,wowNativeUi,screenActive,canControl,fixedProfile,analyzeRecent,profiles,configs,profileStore,loadProfile,read,btn,reset,driveSteering,driveControlSize,fitCyberPair,cyberVector,claimThreshold,combinedPedalBox,setExtras(on){extras=on;},combinedPressure,pedalOrigin,eventClock,latestChangedTouch,latestPointerSample,noteSteerTiming,newBucket,radialVector,applyGameSteering,restoreGameSteering,markProblem,activeConfig,cyberStopDelay,setContext(mode){reset();contextMode=mode;config=activeConfig();},setMenu(mode){reset();menuMode=!!mode;menuNavMode=mode||'dialogue';config=activeConfig();},fakeButton(id){if(!hud)hud={append(){}};else if(!hud.append)hud.append=()=>{};makeControl(activeConfig().find(c=>c[0]===id)||configs[profile].find(c=>c[0]===id));return nodes.get(id);},startRecording,stopRecording,get report(){return report;},get profile(){return profile;},get settings(){return settings;},get cameraClaimed(){return !!screenGesture?.claimed;},activate(){enabled=true;visible=true;panel={hidden:true};root={classList:{add(){},remove(){}}};hitBounds={left:0,top:0,right:500,bottom:300,width:500,height:300};hitAt=Infinity;},suspend(){sessionBlocked=true;},resume(){sessionBlocked=false;},setMode(mode){settings.axisMode=mode;},setAxis(x){axes[0]=x;}, fakeStick(){hud={getBoundingClientRect:()=>({left:0,top:0,right:500,bottom:300,width:500,height:300})};const e={style:{left:'55px',top:'237px'},getBoundingClientRect:()=>({left:13,top:195,right:97,bottom:279,width:84,height:84}),addEventListener(){},contains:x=>x===e};const knob={style:{}};e.knob=knob;nodes.set('move',e);bindStick(e,'move',knob);return e;}};\n";
   vm.runInNewContext(source.replace(anchor,hook+anchor),context);
   function advance(ms){now+=ms;for(const [id,t] of [...timers])if(t.at<=now){timers.delete(id);t.fn();}}
   function touch(type,x=100,y=100,id=1,target=null){const t={identifier:id,clientX:x,clientY:y,target};const e={type,timeStamp:now,changedTouches:[t],touches:type==='touchend'||type==='touchcancel'?[]:[t],cancelable:true,composedPath:()=>target?[target]:[],stopPropagation(){},preventDefault(){this.prevented=true;},stopImmediatePropagation(){this.stopped=true;}};for(const fn of listeners.get(type)||[]){fn(e);if(e.stopped)break;}return e;}
@@ -615,7 +615,7 @@ test('RTC observation is recording-scoped, discovers send-only channels and rese
 });
 test('RTC probe reports unavailable hooks and keeps normal recording functional',()=>{
  const {api,advance}=boot('wow');api.activate();api.startRecording();advance(30);api.btn(2,1);advance(120);api.btn(2,0);api.stopRecording();
- const report=api.report;assert.equal(report.scriptVersion,'1.1.62');assert.ok(Object.values(report.mouseTransport.hooks).every(x=>!x));assert.equal(report.mouseTransport.channels.length,0);
+ const report=api.report;assert.equal(report.scriptVersion,'1.1.63');assert.ok(Object.values(report.mouseTransport.hooks).every(x=>!x));assert.equal(report.mouseTransport.channels.length,0);
  assert.deepEqual(plain(report.touchRouting.filter(x=>x.type==='controller-button').map(x=>[x.button,x.pressed])),[[2,true],[2,false]]);
 });
 test('RTC observer bounds channel inventory and time windows without modifying send behavior',()=>{
@@ -627,4 +627,32 @@ test('RTC observer bounds channel inventory and time windows without modifying s
 test('RTC observer never breaks a nonpatchable prototype',()=>{
  const {api}=boot('wow');class DC{send(){return 'original';}}Object.defineProperty(DC.prototype,'send',{writable:false,configurable:false});
  const probe=api.installRtcProbe({RTCDataChannel:DC});assert.equal(probe.snapshot().hooks.send,false);assert.equal(new DC().send(),'original');
+});
+
+function testInputFrame(kind,framing='single',button=1){
+ const pad=kind==='gamepad',absolute=kind==='absolute',offset=pad?16:framing==='single'?10:12;
+ const v=new DataView(new ArrayBuffer(offset+(pad?38:absolute?26:18)));
+ v.setUint8(0,0x23);v.setUint8(9,pad?0x26:framing==='single'?0x22:0x21);
+ if(pad){v.setUint8(13,0x21);v.setUint16(14,38);v.setUint32(offset,12,true);v.setUint16(offset+4,26,true);v.setUint16(offset+10,20,true);v.setUint16(offset+26,85,true);v.setUint16(offset+12,button?0x4000:0,true);}
+ else if(absolute){if(framing!=='single')v.setUint16(10,26);v.setUint32(offset,5,true);v.setUint16(offset+4,80);v.setUint16(offset+6,30);v.setUint16(offset+10,100);v.setUint16(offset+12,60);}
+ else{v.setUint32(offset,kind==='down'?8:9,true);v.setUint8(offset+4,button);}
+ return new Uint8Array(v.buffer);
+}
+test('Input verification accepts exact mouse button and both absolute frame candidates',()=>{
+ const {api}=boot();
+ for(const kind of ['down','up'])for(const button of [1,3])assert.deepEqual(plain(api.identifyInputFrame(testInputFrame(kind,'single',button))),{kind:'mouse-'+kind,framing:'single',button});
+ for(const framing of ['single','length-delimited'])assert.deepEqual(plain(api.identifyInputFrame(testInputFrame('absolute',framing))),{kind:'mouse-absolute',framing,xy:[80,50],extent:[100,60]});
+ assert.deepEqual(plain(api.identifyInputFrame(testInputFrame('gamepad','single',1))),{kind:'gamepad-state',framing:'partially-reliable',xPressed:true});
+});
+test('Input verification rejects unknown opcodes, invalid coordinates, lengths and reserved fields',()=>{
+ const {api}=boot();
+ for(const [kind,offset,value] of [['down',0,0],['down',9,0x21],['down',10,3],['down',14,6],['down',15,1],['absolute',18,1],['absolute',20,0xff],['gamepad',42,0]]){const b=testInputFrame(kind);b[offset]=value;assert.equal(api.identifyInputFrame(b),null,kind+':'+offset);}
+ assert.equal(api.identifyInputFrame(new Uint8Array(29)),null);assert.equal(api.identifyInputFrame('private text'),null);
+});
+test('RTC verifier stores only matched fields and X transitions, does not inject data',()=>{
+ const {probe,PC,sent,now}=rtcFixture();const pc=new PC(),mouse=pc.createDataChannel('unknown'),pad=pc.createDataChannel('input_channel_partially_reliable');mouse.readyState=pad.readyState='open';probe.start(now());
+ mouse.send(testInputFrame('absolute'));mouse.send(testInputFrame('down','single',1));mouse.send(testInputFrame('up','single',1));mouse.send(new Uint8Array(28));
+ pad.send(testInputFrame('gamepad','single',0));pad.send(testInputFrame('gamepad','single',1));pad.send(testInputFrame('gamepad','single',1));pad.send(testInputFrame('gamepad','single',0));
+ const q=probe.snapshot().inputVerification;
+ assert.equal(sent.length,8);assert.equal(q.injection,false);assert.equal(q.counts['1:unmatched:binary-bytes:28'],1);assert.equal(q.counts['2:gamepad-state:binary-bytes:54'],4);assert.equal(q.events.length,6);assert.deepEqual(plain(q.events.filter(e=>e.kind==='gamepad-state').map(e=>e.xPressed)),[false,true,false]);
 });
