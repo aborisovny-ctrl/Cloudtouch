@@ -4,7 +4,7 @@ const fs = require('node:fs');
 const path = require('node:path');
 const vm = require('node:vm');
 const source = fs.readFileSync(path.join(__dirname, '../preview/Cloud-Touch.user.js'), 'utf8');
-const names = ['wow','starfield','witcher','cyberpunk','cyberdrive','standard','wowretail'];
+const names = ['wow','cyberpunk','cyberdrive'];
 const keys = names.map(p => p === 'wow' ? 'wow-touch-settings-v7' : 'cloud-touch-settings-v110-'+p);
 const plain = x => JSON.parse(JSON.stringify(x));
 function boot(selected='wow',saved={}) {
@@ -19,8 +19,7 @@ function boot(selected='wow',saved={}) {
   const target={isConnected:true,closest:()=>null,dispatchEvent(e){for(const fn of listeners.get(e.type)||[]){fn(e);if(e.stopped)break;}if(!e.stopped)mouseEvents.push(e);return !e.defaultPrevented;}};
   function mockElement(){const attrs=new Map(),classes=new Set();return {dataset:{},style:{setProperty(k,v){this[k]=String(v);}},classList:{add:k=>classes.add(k),remove:k=>classes.delete(k),contains:k=>classes.has(k),toggle(k,v){if(v)classes.add(k);else classes.delete(k);}},setAttribute:(k,v)=>attrs.set(k,v),getAttribute:k=>attrs.get(k),append(){},addEventListener(){},removeEventListener(){},setPointerCapture(){},getBoundingClientRect:()=>({left:350,top:170,right:410,bottom:250,width:60,height:80})};}
   const document={body:null,hidden:false,querySelectorAll:()=>[],addEventListener(){},elementFromPoint:()=>target,createElement:mockElement};
-  // Use the same ArrayBuffer constructor as native RTC fixture sends; the VM otherwise creates a separate realm.
-  const context={ArrayBuffer,window,document,Navigator,navigator:window.navigator,localStorage:{getItem:k=>storage.get(k)??null,setItem:(k,v)=>storage.set(k,v)},performance:{now:()=>now},innerWidth:500,innerHeight:300,setInterval(){return ++next;},clearInterval(){},setTimeout(fn,ms){timers.set(++next,{fn,at:now+ms});return next;},clearTimeout:id=>timers.delete(id),Element:class {}};
+  const context={window,document,Navigator,ArrayBuffer,navigator:window.navigator,localStorage:{getItem:k=>storage.get(k)??null,setItem:(k,v)=>storage.set(k,v)},performance:{now:()=>now},innerWidth:500,innerHeight:300,setInterval(){return ++next;},clearInterval(){},setTimeout(fn,ms){timers.set(++next,{fn,at:now+ms});return next;},clearTimeout:id=>timers.delete(id),Element:class {}};
   const anchor='  if(document.body)mount();';
   assert.ok(source.includes(anchor),'test hook location changed');
   const hook="globalThis.api={isWoW,isWowProfile,retailDefaults,wowHoldEligible,witcherVector,wtStopDelay,swipeThreshold,createRecoveryBurst,resumeAttemptReady,stampRightPacket,makeRightClickPair,createWowHoldBridge,identifyInputFrame,installRtcProbe,rtcProbe,setWowUiMode,wowNativeUi,screenActive,canControl,fixedProfile,analyzeRecent,profiles,configs,profileStore,loadProfile,read,btn,reset,driveSteering,driveControlSize,fitCyberPair,cyberVector,claimThreshold,combinedPedalBox,setExtras(on){extras=on;},combinedPressure,pedalOrigin,eventClock,latestChangedTouch,latestPointerSample,noteSteerTiming,newBucket,radialVector,applyGameSteering,restoreGameSteering,markProblem,activeConfig,cyberStopDelay,setContext(mode){reset();contextMode=mode;config=activeConfig();},setMenu(mode){reset();menuMode=!!mode;menuNavMode=mode||'dialogue';config=activeConfig();},fakeButton(id){if(!hud)hud={append(){}};else if(!hud.append)hud.append=()=>{};makeControl(activeConfig().find(c=>c[0]===id)||configs[profile].find(c=>c[0]===id));return nodes.get(id);},startRecording,stopRecording,get report(){return report;},get profile(){return profile;},get settings(){return settings;},get cameraClaimed(){return !!screenGesture?.claimed;},activate(){enabled=true;visible=true;panel={hidden:true};root={classList:{add(){},remove(){}}};hitBounds={left:0,top:0,right:500,bottom:300,width:500,height:300};hitAt=Infinity;},suspend(){sessionBlocked=true;},resume(){sessionBlocked=false;},setMode(mode){settings.axisMode=mode;},setAxis(x){axes[0]=x;}, fakeStick(){hud={getBoundingClientRect:()=>({left:0,top:0,right:500,bottom:300,width:500,height:300})};const e={style:{left:'55px',top:'237px'},getBoundingClientRect:()=>({left:13,top:195,right:97,bottom:279,width:84,height:84}),addEventListener(){},contains:x=>x===e};const knob={style:{}};e.knob=knob;nodes.set('move',e);bindStick(e,'move',knob);return e;}};\n";
@@ -146,7 +145,7 @@ test('drive migration changes only the old precision pairing and leaves other pr
   assert.equal(custom.cpSteerTravel,1.30);assert.equal(custom.cpSteering,2.25);
   const once=boot('cyberdrive',{cpPrecision135:true,cpDrive140:true,cpSteerTravel:1.30,cpSteering:2.15}).api.settings;
   assert.equal(once.cpSteerTravel,1.30);assert.equal(once.cpSteering,2.15);
-  assert.equal(boot('standard',{moveOrigin:'fixed'}).api.settings.moveOrigin,'fixed');
+  assert.equal(boot('wow',{moveOrigin:'fixed'}).api.settings.moveOrigin,'fixed');
 });
 
 test('longer steering travel softens midrange with initial assist disabled while retaining full steering',()=>{
@@ -559,7 +558,7 @@ test('WoW streamlined settings preserve recorded calibration and positions',()=>
  const pos={move:[7.772435897435896,76.46586345381525],jump:[82.37179487179486,77.67068273092369],interact:[83.85416666666666,54.29718875502009],autorun:[21.474358974358974,90.2008032128514]};
  const saved={positions:pos,swipeGain:4,size:1.25,opacity:.35,wowMoveSize:1.25,wowJumpSize:1,verticalRatio:.65,wowSwipeThreshold:4,swipeStop:35,swipeJitter:.5,wowSteerRun:true,keepScreenAwake:true,axisMode:'snapshot',cameraMode:'screen',fastTouch114:true,noZones125:true,wowLegacySwipe124:true};
  const {api}=boot('wow',saved);assert.ok(api.fixedProfile());for(const k of Object.keys(saved))assert.deepEqual(plain(api.settings[k]),saved[k],k);
- for(const p of ['cyberpunk','cyberdrive'])assert.ok(boot(p).api.fixedProfile());assert.equal(boot('standard').api.fixedProfile(),false);
+ for(const p of ['cyberpunk','cyberdrive'])assert.ok(boot(p).api.fixedProfile());assert.equal(boot('wow').api.fixedProfile(),true);
  assert.ok(source.includes('wowSettings.hidden=true'));assert.ok(source.includes('mobileLayout.hidden=true'));assert.ok(source.includes('panel.append(recorder)'));assert.ok(source.includes("if(wowNativeUi())setWowUiMode(false);reset();edit=!edit"));
 });
 
@@ -754,88 +753,6 @@ test('WoW UI/PLAY button is removed; gameplay is the default without changing ho
  assert.ok(source.includes('Hide Toolbar'));
 });
 
-test('Witcher layout retains native Xbox mapping and exposes all core controls without extras',()=>{
- const {api}=boot('witcher');const rows=api.configs.witcher;const map=Object.fromEntries(rows.filter(r=>Number.isInteger(r[1])).map(r=>[r[0],r[1]]));
- assert.deepEqual(plain(map),{wt_fast:2,wt_strong:3,wt_dodge:1,wt_interact:0,wt_block:6,wt_quick:4,wt_sign:7,wt_item:5,wt_horse:10,wt_lock:11,wt_view:8,wt_menu:9,wt_up:12,wt_down:13,wt_left:14,wt_right:15});
- assert.ok(rows.every(r=>!r[7]));
- for(const [w,h] of [[956,330],[956,440],[500,300]]){
-   const boxes=rows.filter(r=>r[0]!=='look').map(r=>{const d=Math.min(r[5],h*(r[0]==='move'?.29:.145));return {id:r[0],d,x:Math.max(d/2,Math.min(w-d/2,w*r[3]/100)),y:Math.max(d/2,Math.min(h-d/2,h*r[4]/100))};});
-   for(let i=0;i<boxes.length;i++)for(let j=i+1;j<boxes.length;j++){const a=boxes[i],b=boxes[j];assert.ok(Math.hypot(a.x-b.x,a.y-b.y)>=(a.d+b.d)/2,a.id+' overlaps '+b.id+' at '+w+'x'+h);}
- }
-});
-test('Witcher camera vector is bounded, symmetric and fine at low speeds',()=>{
- const {api}=boot('witcher');
- assert.deepEqual(plain(api.witcherVector(0,0,16)),[0,0]);
- const slow=api.witcherVector(1,0,32)[0],fast=api.witcherVector(30,0,16)[0];assert.ok(slow>0&&slow<.15&&fast>slow&&fast<=1);
- assert.equal(api.witcherVector(-30,0,16)[0],-fast);
- assert.equal(api.witcherVector(30,0,16,2.2,.75,true)[0],-fast);
- assert.ok(Math.abs(api.witcherVector(0,30,16)[1])<fast);
- assert.equal(api.swipeThreshold(),4);assert.equal(api.wtStopDelay(),32);
-});
-test('Witcher longer movement travel provides partial movement and releases to neutral',()=>{
- const {api,touch}=boot('witcher');api.activate();const e=api.fakeStick(),pad=()=>api.read().find(Boolean);
- touch('touchstart',55,237,1,e);touch('touchmove',75,237,1,e);assert.ok(pad().axes[0]>.3&&pad().axes[0]<.6);
- touch('touchmove',110,237,1,e);assert.equal(pad().axes[0],1);
- touch('touchend',110,237,1,e);assert.deepEqual(plain(pad().axes),[0,0,0,0]);
-});
-test('Witcher hold attack and drag turns camera, stop timer and cancel release inputs',()=>{
- const {api,pointer,advance}=boot('witcher');api.activate();const x=api.fakeButton('wt_fast'),pad=()=>api.read().find(Boolean);
- pointer('pointerdown',380,210,1,x);assert.equal(pad().buttons[2].value,1);
- advance(16);pointer('pointermove',410,210,1,x);assert.ok(pad().axes[2]>.5);
- advance(32);assert.equal(pad().axes[2],0);assert.equal(pad().buttons[2].value,1);
- pointer('pointercancel',410,210,1,x);assert.equal(pad().buttons[2].value,0);
-});
-test('Witcher stationary held action does not reserve the camera for other finger',()=>{
- const {api,pointer,touch,advance}=boot('witcher');api.activate();const a=api.fakeButton('wt_interact'),pad=()=>api.read().find(Boolean);
- pointer('pointerdown',380,210,1,a);assert.equal(pad().buttons[0].value,1);
- touch('touchstart',200,100,2);advance(16);touch('touchmove',240,100,2);assert.equal(api.cameraClaimed,true);assert.ok(pad().axes[2]>.5);
- touch('touchend',240,100,2);assert.equal(pad().axes[2],0);assert.equal(pad().buttons[0].value,1);
- pointer('pointerup',380,210,1,a);assert.equal(pad().buttons[0].value,0);
-});
-test('Witcher supports standard manual sign modifier and menu navigation without auto-casting',()=>{
- const {api,pointer}=boot('witcher');api.activate();const rt=api.fakeButton('wt_sign'),a=api.fakeButton('wt_interact'),pad=()=>api.read().find(Boolean);
- pointer('pointerdown',380,210,1,rt);pointer('pointerdown',380,210,2,a);assert.equal(pad().buttons[7].value,1);assert.equal(pad().buttons[0].value,1);
- pointer('pointerup',380,210,2,a);assert.equal(pad().buttons[0].value,0);assert.equal(pad().buttons[7].value,1);
- pointer('pointerup',380,210,1,rt);assert.equal(pad().buttons[7].value,0);
- api.setMenu('inventory');assert.ok(api.activeConfig().some(r=>r[0]==='menu_scroll'));assert.ok(api.activeConfig().some(r=>r[0]==='mn_a'));
-});
-test('Witcher tuning preserves saved positions and other profiles have no Witcher calibration',()=>{
- const custom={positions:{wt_fast:[88,65],move:[13,79]},opacity:.35,wtMoveTravel:.56,wtStop:45,swipeGain:3};
- const {api}=boot('witcher',custom);for(const k of Object.keys(custom))assert.deepEqual(plain(api.settings[k]),custom[k]);
- for(const p of ['wow','starfield','cyberpunk','cyberdrive','standard'])assert.equal(boot(p).api.settings.wtMoveTravel,undefined);
-});
-
-test('Retail reuses the WoW controls, independent settings key and no UI button',()=>{
- const {api}=boot('wowretail');api.activate();
- assert.ok(api.isWoW());assert.ok(api.fixedProfile());assert.ok(api.wowHoldEligible());
- assert.equal(api.profileStore('wowretail'),'cloud-touch-settings-v110-wowretail');assert.notEqual(api.profileStore('wowretail'),api.profileStore('wow'));
- assert.deepEqual(plain(api.configs.wowretail),plain(api.configs.wow));assert.notEqual(api.configs.wowretail,api.configs.wow);
- assert.ok(!source.includes('const wowUiButton='));assert.ok(source.includes("['wowretail','WoW Retail']"));
-});
-test('First-use Retail calibration copies current Forever values without sharing or overwriting them',()=>{
- const {api,storage}=boot('wow',{positions:{move:[12,78],jump:[82,74],interact:[84,54]},swipeGain:4,opacity:.35,size:1.25,verticalRatio:.65,wowSteerRun:true,keepScreenAwake:true});
- storage.delete(api.profileStore('wowretail'));
- const before=storage.get(api.profileStore('wow')),retail=api.loadProfile('wowretail');
- for(const k of ['positions','swipeGain','opacity','size','verticalRatio','wowSteerRun','keepScreenAwake'])assert.deepEqual(plain(retail[k]),plain(api.settings[k]),k);
- retail.positions.move[0]=99;retail.swipeGain=2;
- assert.equal(api.settings.positions.move[0],12);assert.equal(storage.get(api.profileStore('wow')),before);
- storage.set(api.profileStore('wowretail'),JSON.stringify(retail));const restored=api.loadProfile('wowretail');
- assert.equal(restored.positions.move[0],99);assert.equal(restored.swipeGain,2);assert.equal(api.settings.swipeGain,4);
-});
-test('Retail normal gameplay uses native taps, precision swipes, and neutral release',()=>{
- const {api,touch,advance}=boot('wowretail');api.activate();const pad=()=>api.read().find(Boolean);
- assert.ok(!touch('touchstart',200,100).prevented);advance(60);assert.ok(!touch('touchend',200,100).prevented);
- touch('touchstart',200,100);advance(20);assert.ok(touch('touchmove',230,100).prevented);assert.ok(pad().axes[2]>0);
- touch('touchend',230,100);assert.deepEqual(plain(pad().axes),[0,0,0,0]);
-});
-test('Retail controller buttons use WoW binding and diagnostic events; resets release all inputs',()=>{
- const {api,pointer,advance}=boot('wowretail',{wowInteractBinding:2});api.activate();const a=api.fakeButton('interact'),pad=()=>api.read().find(Boolean);api.startRecording();
- pointer('pointerdown',380,210,1,a);assert.equal(pad().buttons[2].value,1);advance(100);pointer('pointerup',380,210,1,a);assert.equal(pad().buttons[2].value,0);
- api.btn(0,1);api.reset();assert.equal(pad().buttons[0].value,0);advance(30);api.stopRecording();
- assert.equal(api.report.initial.profile,'wowretail');assert.ok(api.report.touchRouting.some(e=>e.type==='controller-button'&&e.button===2&&e.pressed));
-});
-test('Retail direct hold eligibility remains limited to active WoW profiles',()=>{
- for(const p of names){const {api}=boot(p);api.activate();assert.equal(api.wowHoldEligible(),p==='wow'||p==='wowretail');api.suspend();assert.equal(api.wowHoldEligible(),false);}
-});
-
 test('Preview version and recovery settings remain visible even for fixed profiles',()=>{assert.ok(source.includes("Touch controls · v1.1.71"));assert.ok(source.includes('panel.append(recoveryPanel)'));assert.ok(!source.includes('advanced.append(recoveryPanel)'));});
+
+test('Only WoW Forever and Cyberpunk modes are selectable; retired selection safely falls back',()=>{for(const p of ['starfield','witcher','standard','wowretail']){const {api,storage}=boot(p);assert.equal(api.profile,'wow');assert.equal(storage.get('cloud-touch-profile-v110'),'wow');assert.deepEqual(Object.keys(api.configs),names);}assert.ok(source.includes("[['wow','WoW Forever'],['cyberpunk','Cyberpunk 2077 — On foot'],['cyberdrive','Cyberpunk 2077 — Driving']]"));});

@@ -1,6 +1,6 @@
 # Cloud Touch companion
 
-This is an independent PWA. The stable gameplay userscript is unchanged; preview is based on v1.1.70 and includes a visible version label and accessible recovery settings for all profiles. Separate regression suites cover both. The companion has seven preferred profiles (Retail requires the preview script), local notes, local JSON backup/restore and diagnostic inspection, a GeForce NOW launcher and a version checker. It does **not** read/write Safari's gameplay settings, inject input, or install scripts. A user-entered installed version is not device detection.
+This is an independent PWA. The legacy stable gameplay userscript is unchanged for rollback; preview restricts active profiles to WoW Forever and Cyberpunk and is based on v1.1.70 and includes a visible version label and accessible recovery settings for all profiles. Separate regression suites cover both. The companion has three active profiles (WoW Forever and Cyberpunk on foot/driving), local notes, local JSON backup/restore and diagnostic inspection, a GeForce NOW launcher and a version checker. It does **not** read/write Safari's gameplay settings, inject input, or install scripts. A user-entered installed version is not device detection.
 
 ## Build and test
 
