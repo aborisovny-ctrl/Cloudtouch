@@ -3,7 +3,7 @@ const root=path.resolve(__dirname,'..'),out=path.join(root,'dist'),site=path.joi
 const git=(...args)=>cp.execFileSync('git',args,{cwd:root,encoding:'utf8'}).trim();
 const commit=git('rev-parse','HEAD');const ref=process.env.GITHUB_REF||('refs/heads/'+git('branch','--show-current'));const channel=ref==='refs/heads/main'?'stable':'preview';
 const source=fs.readFileSync(path.join(root,'Cloud-Touch.user.js'));const match=source.toString('utf8').match(/^\/\/\s*@version\s+(\d+\.\d+\.\d+)\s*$/m);if(!match)throw Error('No valid userscript version');
-const appVersion='0.1.0',scriptVersion=match[1],build={appVersion,scriptVersion,commit,channel};
+const appVersion='0.2.0',scriptVersion=match[1],previewSource=fs.readFileSync(path.join(root,'preview','Cloud-Touch.user.js'),'utf8'),previewMatch=previewSource.match(/^\/\/\s*@version\s+(\d+\.\d+\.\d+)\s*$/m);if(!previewMatch)throw Error('Missing preview version');const previewVersion=previewMatch[1],build={appVersion,scriptVersion,commit,channel,previewVersion};
 fs.rmSync(out,{recursive:true,force:true});fs.mkdirSync(site,{recursive:true});fs.mkdirSync(scripts,{recursive:true});fs.cpSync(path.join(root,'companion'),site,{recursive:true});
 fs.writeFileSync(path.join(site,'release.json'),JSON.stringify(build,null,2)+'\n');fs.writeFileSync(path.join(site,'build-info.mjs'),'export const build='+JSON.stringify(build)+';\n');
 const sw=path.join(site,'sw.js');fs.writeFileSync(sw,fs.readFileSync(sw,'utf8').replace('__BUILD__',commit));
