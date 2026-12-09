@@ -1,5 +1,10 @@
 # Changelog
 
+## Companion 0.2.0 / gameplay preview 1.1.71
+- Preserve stable 1.1.28 byte-for-byte. Preview based on the repository's 1.1.70 Retail branch (10da698); seven profiles, newer controls and diagnostics retained. Preview 1.1.71 displays its version in settings and exposes session recovery options for fixed-layout profiles. No input packet, binding or layout changes from 1.1.70.
+- Companion adds Retail, separate stable/preview version status, explicit preview installer and local diagnostic metric summaries. Preview has independent update metadata, not an automatic stable-channel promotion. Device validation pending.
+
+
 ## Unreleased
 - Repository setup: normalize the userscript filename, retain the original v1.1.28 blob, document the development process and add regression tests.
 - No gameplay changes.
