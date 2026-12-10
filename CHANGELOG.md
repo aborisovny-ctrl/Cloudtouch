@@ -1,5 +1,10 @@
 # Changelog
 
+## Companion 0.2.3 / gameplay preview 1.1.73 (review candidate)
+- Gate controls and gamepad values immediately when hidden, clear stale button routing ownership on reset, and release held buttons on lost pointer capture. Preserve layouts, bindings, steering tuning, active profiles, and stable 1.1.28.
+- Correct version labels, use the visible version input for installation gating, reject stale verification after offline transitions and malformed manifests, and omit impossible diagnostic percentages.
+- Ten targeted before/after checks exercised with JavaScript mocks or source assertions; add Node regression cases. Native Safari/GeForce NOW gameplay and the iOS shortcut require device verification. No stable promotion.
+
 ## Companion 0.2.2
 - Add one-tap iOS Shortcuts installation, fixed preview URL, in-app setup and recorded-version downgrade guard. No changes to gameplay script bytes. Real iOS folder access and shortcut behavior require device testing.
 
