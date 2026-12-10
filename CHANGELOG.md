@@ -1,5 +1,8 @@
 # Changelog
 
+## Companion 0.2.5
+- Keep the user-confirmed Files installation workflow and its download fallback; remove the redundant Shortcuts, raw Safari installer, legacy installer and archive links from the UI and remove obsolete installer code. Show one published gameplay version. Move the local profile selector into collapsible notes and keep diagnostics/backup available without clutter. No gameplay changes.
+
 ## Companion 0.2.4
 - Prepare and validate the published gameplay preview, then share it to Files when supported or download the .user.js file for manual placement in the selected Userscripts directory. No toolbar or Shortcut required. No gameplay changes. iOS file sharing and download behavior still require device validation.
 
