@@ -1,5 +1,8 @@
 # Changelog
 
+## Companion 0.2.4
+- Prepare and validate the published gameplay preview, then share it to Files when supported or download the .user.js file for manual placement in the selected Userscripts directory. No toolbar or Shortcut required. No gameplay changes. iOS file sharing and download behavior still require device validation.
+
 ## Companion 0.2.2
 - Add one-tap iOS Shortcuts installation, fixed preview URL, in-app setup and recorded-version downgrade guard. No changes to gameplay script bytes. Real iOS folder access and shortcut behavior require device testing.
 
