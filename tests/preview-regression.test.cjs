@@ -615,7 +615,7 @@ test('RTC observation is recording-scoped, discovers send-only channels and rese
 });
 test('RTC probe reports unavailable hooks and keeps normal recording functional',()=>{
  const {api,advance}=boot('wow');api.activate();api.startRecording();advance(30);api.btn(2,1);advance(120);api.btn(2,0);api.stopRecording();
- const report=api.report;assert.equal(report.scriptVersion,'1.1.106');assert.ok(Object.values(report.mouseTransport.hooks).every(x=>!x));assert.equal(report.mouseTransport.channels.length,0);
+ const report=api.report;assert.equal(report.scriptVersion,'1.1.116');assert.ok(Object.values(report.mouseTransport.hooks).every(x=>!x));assert.equal(report.mouseTransport.channels.length,0);
  assert.deepEqual(plain(report.touchRouting.filter(x=>x.type==='controller-button').map(x=>[x.button,x.pressed])),[[2,true],[2,false]]);
 });
 test('RTC observer bounds channel inventory and time windows without modifying send behavior',()=>{
@@ -753,7 +753,7 @@ test('WoW UI/PLAY button is removed; gameplay is the default without changing ho
  assert.ok(source.includes('Hide Toolbar'));
 });
 
-test('Preview version and recovery settings remain visible even for fixed profiles',()=>{assert.ok(source.includes("Touch controls · v1.1.106"));assert.ok(source.includes('panel.append(recoveryPanel)'));assert.ok(!source.includes('advanced.append(recoveryPanel)'));});
+test('Preview version and recovery settings remain visible even for fixed profiles',()=>{assert.ok(source.includes("Touch controls · v1.1.116"));assert.ok(source.includes('panel.append(recoveryPanel)'));assert.ok(!source.includes('advanced.append(recoveryPanel)'));});
 
 test('Only WoW Forever and Cyberpunk modes are selectable; retired selection safely falls back',()=>{for(const p of ['starfield','witcher','standard','wowretail']){const {api,storage}=boot(p);assert.equal(api.profile,'wow');assert.equal(storage.get('cloud-touch-profile-v110'),'wow');assert.deepEqual(Object.keys(api.configs),names);}assert.ok(source.includes("[['wow','WoW Forever'],['cyberpunk','Cyberpunk 2077 — On foot'],['cyberdrive','Cyberpunk 2077 — Driving']]"));});
 
@@ -859,3 +859,23 @@ test('V204 nonfinite Cyberpunk swipe coordinates produce zero output',()=>{const
 test('V205 invalid pedal coordinates return neutral gas and brake',()=>{const {api}=boot('cyberdrive');const v=api.combinedPressure(NaN,210,32);assert.equal(v.gas,0);assert.equal(v.brake,0);assert.equal(v.raw,0);});
 
 test('V206 disabling double-tap prevents collecting a stale first tap',()=>{const {api,touch,advance}=boot('cyberpunk',{cpDoubleTapFire:false});api.activate();touch('touchstart',370,140,1);advance(30);touch('touchend',370,140,1);api.settings.cpDoubleTapFire=true;advance(70);touch('touchstart',370,140,2);assert.ok(!api.read().find(Boolean).buttons[7].pressed);});
+
+test('V207 steering reference remains independent of later visual size changes',()=>{const {api}=boot('cyberdrive',{cpStudio148:true,size:1.2});assert.equal(api.settings.cpSteerReferenceSize,1.2);api.settings.size=.8;assert.equal(api.settings.cpSteerReferenceSize,1.2);});
+
+test('V208 invalid steering inputs return finite neutral output',()=>{const {api}=boot('cyberdrive');assert.deepEqual(plain(api.driveSteering(NaN,0,.02,1.5,0,false)),{raw:0,output:0,filtered:false});assert.equal(api.driveSteering(.5,0,1,1.5,0,false).output,0);});
+
+test('V209 vertical camera sensitivity is accessible outside hidden advanced controls',()=>{assert.ok(source.includes('panel.append(controls.verticalRatio.parentElement);'));});
+
+test('V210 camera inversion settings remain accessible for all profiles',()=>{assert.ok(source.includes("panel.append(controls.invertX.parentElement,controls.invertY.parentElement)"));});
+
+test('V211 Cyberpunk aim and double-tap timing sliders are profile-specific',()=>{assert.ok(source.includes("slider('Aim sensitivity multiplier','cpAimScale',.2,1,.05)"));assert.ok(source.includes("slider('Double-tap window (ms)','cpDoubleTap',180,400,10)"));assert.ok(source.includes("controls.cpAimScale.parentElement.hidden=profile!=='cyberpunk'"));});
+
+test('V212 Cyberpunk driving travel and response are independently adjustable',()=>{assert.ok(source.includes("slider('Steering travel','cpSteerTravel',.35,1.8,.05)"));assert.ok(source.includes("slider('Steering response','cpSteering',.7,3,.05)"));assert.ok(source.includes("controls.cpSteerTravel.parentElement.hidden=profile!=='cyberdrive'"));});
+
+test('V213 optional idle fading is accessible for both game families',()=>{assert.ok(source.includes('panel.append(controls.fadeControls.parentElement)'));assert.ok(source.includes("check('Fade idle secondary controls','cpFadeExtras',panel)"));});
+
+test('V214 optional permanent Fire control does not require other extras',()=>{const {api}=boot('cyberpunk',{cpFireAlways:true});assert.equal(api.activeConfig().find(c=>c[0]==='cp_fire')[7],false);assert.equal(boot('cyberpunk').api.activeConfig().find(c=>c[0]==='cp_fire')[7],true);});
+
+test('V215 opt-in short tap duration preserves a quick jump for a controller poll',()=>{const {api,pointer,advance}=boot('wow',{minimumTapMs:80});api.activate();const e=api.fakeButton('jump'),pad=()=>api.read().find(Boolean);pointer('pointerdown',380,200,1,e);advance(10);pointer('pointerup',380,200,1,e);assert.ok(pad().buttons[0].pressed);advance(70);assert.ok(!pad().buttons[0].pressed);});
+
+test('V216 a second digital press does not inherit a previous delayed release',()=>{const {api,pointer,advance}=boot('wow',{minimumTapMs:80});api.activate();const e=api.fakeButton('jump'),pad=()=>api.read().find(Boolean);pointer('pointerdown',380,200,1,e);advance(5);pointer('pointerup',380,200,1,e);advance(20);pointer('pointerdown',380,200,2,e);advance(100);assert.ok(pad().buttons[0].pressed);pointer('pointercancel',380,200,2,e);assert.ok(!pad().buttons[0].pressed);assert.ok(source.includes("minimumTapMs:wowNum('minimumTapMs',0,0,120)"));});
