@@ -615,7 +615,7 @@ test('RTC observation is recording-scoped, discovers send-only channels and rese
 });
 test('RTC probe reports unavailable hooks and keeps normal recording functional',()=>{
  const {api,advance}=boot('wow');api.activate();api.startRecording();advance(30);api.btn(2,1);advance(120);api.btn(2,0);api.stopRecording();
- const report=api.report;assert.equal(report.scriptVersion,'1.1.72');assert.ok(Object.values(report.mouseTransport.hooks).every(x=>!x));assert.equal(report.mouseTransport.channels.length,0);
+ const report=api.report;assert.equal(report.scriptVersion,'1.1.74');assert.ok(Object.values(report.mouseTransport.hooks).every(x=>!x));assert.equal(report.mouseTransport.channels.length,0);
  assert.deepEqual(plain(report.touchRouting.filter(x=>x.type==='controller-button').map(x=>[x.button,x.pressed])),[[2,true],[2,false]]);
 });
 test('RTC observer bounds channel inventory and time windows without modifying send behavior',()=>{
@@ -753,6 +753,26 @@ test('WoW UI/PLAY button is removed; gameplay is the default without changing ho
  assert.ok(source.includes('Hide Toolbar'));
 });
 
-test('Preview version and recovery settings remain visible even for fixed profiles',()=>{assert.ok(source.includes("Touch controls · v1.1.72"));assert.ok(source.includes('panel.append(recoveryPanel)'));assert.ok(!source.includes('advanced.append(recoveryPanel)'));});
+test('Preview version and recovery settings remain visible even for fixed profiles',()=>{assert.ok(source.includes("Touch controls · v1.1.74"));assert.ok(source.includes('panel.append(recoveryPanel)'));assert.ok(!source.includes('advanced.append(recoveryPanel)'));});
 
 test('Only WoW Forever and Cyberpunk modes are selectable; retired selection safely falls back',()=>{for(const p of ['starfield','witcher','standard','wowretail']){const {api,storage}=boot(p);assert.equal(api.profile,'wow');assert.equal(storage.get('cloud-touch-profile-v110'),'wow');assert.deepEqual(Object.keys(api.configs),names);}assert.ok(source.includes("[['wow','WoW Forever'],['cyberpunk','Cyberpunk 2077 — On foot'],['cyberdrive','Cyberpunk 2077 — Driving']]"));});
+
+// Inventory input order can differ across Safari/GFN builds. Use the same
+// verified mouse packet fixture and real RTC observer path as the other tests.
+for(const timing of ['early-down','post-release-pair','hold-down'])test('WoW inventory hold emits a single right-click for '+timing,()=>{
+ const {api}=boot(),{probe,PC,sent,now,advance}=rtcFixture();const dc=new PC().createDataChannel('unknown');dc.readyState='open';let release;
+ const bridge=api.createWowHoldBridge(now,()=>true,()=>{},(fn,ms)=>{if(ms===100)release=fn;return ms;},()=>{});probe.setMouseObserver(bridge.observe);
+ bridge.begin(1,80,50,{left:0,top:0,width:100,height:100});
+ const pairDown=()=>{dc.send(testInputFrame('absolute'));dc.send(testInputFrame('down'));};
+ if(timing==='early-down'){advance(30);pairDown();advance(770);}else if(timing==='hold-down'){advance(500);pairDown();advance(300);}else advance(800);
+ bridge.end(1,80,50);if(timing==='post-release-pair'){advance(20);pairDown();}dc.send(testInputFrame('up'));
+ assert.equal(typeof release,'function');advance(100);release();assert.deepEqual(plain(sent.map(x=>api.identifyInputFrame(x.data).kind)),['mouse-absolute','mouse-down','mouse-up']);assert.deepEqual(plain(sent.slice(1).map(x=>api.identifyInputFrame(x.data).button)),[3,3]);
+});
+test('Early native down on a short touch is restored as an ordinary left click',()=>{
+ const {api}=boot(),{probe,PC,sent,now,advance}=rtcFixture();const dc=new PC().createDataChannel('unknown');dc.readyState='open';const bridge=api.createWowHoldBridge(now,()=>true,()=>{},()=>1,()=>{});probe.setMouseObserver(bridge.observe);
+ bridge.begin(1,80,50,{left:0,top:0,width:100,height:100});advance(20);dc.send(testInputFrame('absolute'));dc.send(testInputFrame('down'));advance(80);bridge.end(1,80,50);dc.send(testInputFrame('up'));assert.deepEqual(plain(sent.slice(1).map(x=>api.identifyInputFrame(x.data).button)),[1,1]);
+});
+test('Unrelated gamepad reports do not cancel a matched inventory hold',()=>{
+ const {api}=boot();let now=0;const sent=[],dc={},pad={};let finish;const bridge=api.createWowHoldBridge(()=>now,()=>true,()=>{},(fn,ms)=>{if(ms===100)finish=fn;return ms;},()=>{});const feed=(b,c=dc)=>bridge.observe(c,api.identifyInputFrame(b),b,p=>sent.push(p));
+ bridge.begin(1,80,50,{left:0,top:0,width:100,height:100});now=20;feed(testInputFrame('absolute'));assert.equal(feed(testInputFrame('down')),true);now=200;assert.equal(feed(testInputFrame('gamepad'),pad),false);now=800;bridge.end(1,80,50);assert.equal(feed(testInputFrame('up')),true);now=900;finish();assert.deepEqual(plain(sent.map(p=>api.identifyInputFrame(p).button)),[3,3]);
+});
