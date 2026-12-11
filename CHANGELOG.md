@@ -1,5 +1,8 @@
 # Changelog
 
+## Companion 0.2.6 / gameplay preview 1.1.75
+- Add per-game drag layout editor, per-control position and size sliders, selected-control reset, and one-time sparse layout application through the existing Files installer. Preserve unrelated game settings and separate profiles. Use Safari-specific launch URL in iOS standalone mode with a copy-link fallback. No native device verification yet.
+
 ## Gameplay preview 1.1.74 — WoW Forever inventory hold
 - Accept matched native left-click sequences that begin early or occur after a qualified stationary touch release, while restoring the original left down for short taps and drags. Ignore unrelated gamepad reports during a matched hold. No Cyberpunk layout or binding changes.
 - Preserve the existing 650 ms minimum, 12 px travel limit, trusted single-touch requirement, verified native mouse templates and 100 ms right-click pulse. Remote item activation requires iPhone/GFN validation. Version 1.1.73 remains a separate unmerged review candidate.
