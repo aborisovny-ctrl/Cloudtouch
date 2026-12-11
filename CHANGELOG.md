@@ -1,5 +1,10 @@
 # Changelog
 
+## Gameplay preview 1.1.76 — ten sequential gameplay-only cycles
+- Foreground input and neutral-output guards, lost capture and reused-pointer cleanup.
+- Optional Forever full controller panel, standard menu trigger/stick-click inputs for every game, and overlapping-owner-safe LB+RB / LT+RT controls for Forever's native shortcuts and action bars. Native hold-to-use remains available with the panel open when no overlay input is held. Existing minimal gameplay layout remains the default.
+- Expose in-game gain, size, opacity and layout reset; reset also clears imported individual scales. No companion changes. Simulated regression validation only; GFN, actual control reach, game-specific menus, and item activation need device testing.
+
 ## Companion 0.2.6 / gameplay preview 1.1.75
 - Add per-game drag layout editor, per-control position and size sliders, selected-control reset, and one-time sparse layout application through the existing Files installer. Preserve unrelated game settings and separate profiles. Use Safari-specific launch URL in iOS standalone mode with a copy-link fallback. No native device verification yet.
 
