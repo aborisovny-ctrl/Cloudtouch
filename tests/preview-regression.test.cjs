@@ -615,7 +615,7 @@ test('RTC observation is recording-scoped, discovers send-only channels and rese
 });
 test('RTC probe reports unavailable hooks and keeps normal recording functional',()=>{
  const {api,advance}=boot('wow');api.activate();api.startRecording();advance(30);api.btn(2,1);advance(120);api.btn(2,0);api.stopRecording();
- const report=api.report;assert.equal(report.scriptVersion,'1.1.156');assert.ok(Object.values(report.mouseTransport.hooks).every(x=>!x));assert.equal(report.mouseTransport.channels.length,0);
+ const report=api.report;assert.equal(report.scriptVersion,'1.1.166');assert.ok(Object.values(report.mouseTransport.hooks).every(x=>!x));assert.equal(report.mouseTransport.channels.length,0);
  assert.deepEqual(plain(report.touchRouting.filter(x=>x.type==='controller-button').map(x=>[x.button,x.pressed])),[[2,true],[2,false]]);
 });
 test('RTC observer bounds channel inventory and time windows without modifying send behavior',()=>{
@@ -753,7 +753,7 @@ test('WoW UI/PLAY button is removed; gameplay is the default without changing ho
  assert.ok(source.includes('Hide Toolbar'));
 });
 
-test('Preview version and recovery settings remain visible even for fixed profiles',()=>{assert.ok(source.includes("Touch controls · v1.1.156"));assert.ok(source.includes('panel.append(recoveryPanel)'));assert.ok(!source.includes('advanced.append(recoveryPanel)'));});
+test('Preview version and recovery settings remain visible even for fixed profiles',()=>{assert.ok(source.includes("Touch controls · v1.1.166"));assert.ok(source.includes('panel.append(recoveryPanel)'));assert.ok(!source.includes('advanced.append(recoveryPanel)'));});
 
 test('Only WoW Forever and Cyberpunk modes are selectable; retired selection safely falls back',()=>{for(const p of ['starfield','witcher','standard','wowretail']){const {api,storage}=boot(p);assert.equal(api.profile,'wow');assert.equal(storage.get('cloud-touch-profile-v110'),'wow');assert.deepEqual(Object.keys(api.configs),names);}assert.ok(source.includes("[['wow','WoW Forever'],['cyberpunk','Cyberpunk 2077 — On foot'],['cyberdrive','Cyberpunk 2077 — Driving']]"));});
 
@@ -959,3 +959,23 @@ test('V254 gameplay output remains neutral while layout editing',()=>{const {api
 test('V255 exposed steering response range matches actual clamping',()=>{assert.ok(source.includes("slider('Steering response','cpSteering',1,2.5,.05)"));assert.ok(source.includes("wowNum('cpSteering',2.40,1,2.5)"));});
 
 test('V256 tuning groups organize active settings rather than hiding them in compatibility',()=>{assert.ok(source.includes("const cameraTuning=make('details')"));assert.ok(source.includes("const profileTuning=make('details')"));assert.ok(source.includes("profileTuning.append(controls[k].parentElement)"));});
+
+test('V257 camera ownership can transfer to a held aim button after a screen swipe ends',()=>{const {api,pointer,touch,advance}=boot('cyberpunk',{cpAimToggle:false});api.activate();const aim=api.fakeButton('cp_aim'),pad=()=>api.read().find(Boolean);touch('touchstart',340,130,1);advance(20);touch('touchmove',380,140,1);pointer('pointerdown',380,200,9,aim);touch('touchend',380,140,1);advance(30);pointer('pointermove',420,210,9,aim);assert.notEqual(pad().axes[2],0);pointer('pointerup',420,210,9,aim);assert.equal(pad().axes[2],0);});
+
+test('V258 malformed touchmove cannot claim the camera or create an axis signal',()=>{const {api,touch,advance}=boot('cyberpunk');api.activate();touch('touchstart',370,140,1);advance(30);touch('touchmove',NaN,150,1);assert.equal(api.cameraClaimed,false);assert.equal(api.read().find(Boolean).axes[2],0);touch('touchmove',400,150,1);assert.ok(api.cameraClaimed);});
+
+test('V259 malformed button drag cannot steal a subsequent free-thumb camera',()=>{const {api,pointer,touch,advance}=boot('cyberpunk',{cpAimToggle:false});api.activate();const e=api.fakeButton('cp_aim');pointer('pointerdown',380,200,9,e);pointer('pointermove',NaN,210,9,e);touch('touchstart',350,130,1);advance(20);touch('touchmove',400,140,1);assert.notEqual(api.read().find(Boolean).axes[2],0);});
+
+test('V260 missing changed-touch entries cannot crash input sampling',()=>{const {api}=boot();const valid={identifier:3,clientX:10,clientY:20};assert.equal(api.latestChangedTouch({changedTouches:[valid,null]},3),valid);});
+
+test('V261 invalid inventory origin never buffers native mouse events',()=>{const {api}=boot();let now=0;const b=api.createWowHoldBridge(()=>now,()=>true,()=>{},()=>1,()=>{});const dc={};b.begin(1,NaN,50,{left:0,top:0,width:100,height:100});now=30;const feed=p=>b.observe(dc,api.identifyInputFrame(p),p,()=>{});feed(testInputFrame('absolute'));assert.equal(feed(testInputFrame('down')),false);});
+
+test('V262 invalid touch move cannot later produce an inventory right click',()=>{const {api}=boot();let now=0;const b=api.createWowHoldBridge(()=>now,()=>true,()=>{},()=>1,()=>{});const dc={};const feed=p=>b.observe(dc,api.identifyInputFrame(p),p,()=>{});b.begin(1,80,50,{left:0,top:0,width:100,height:100});now=30;feed(testInputFrame('absolute'));feed(testInputFrame('down'));b.move(1,NaN,50);now=800;b.end(1,80,50);assert.equal(feed(testInputFrame('up')),false);});
+
+test('V263 stale non-release packet cannot restore an orphaned mouse down',()=>{const {api}=boot();let now=0;const sent=[],dc={};const b=api.createWowHoldBridge(()=>now,()=>true,()=>{},()=>1,()=>{});const feed=p=>b.observe(dc,api.identifyInputFrame(p),p,q=>sent.push(q));b.begin(1,80,50,{left:0,top:0,width:100,height:100});now=30;feed(testInputFrame('absolute'));feed(testInputFrame('down'));now=700;b.end(1,80,50);now=1001;feed(testInputFrame('absolute'));assert.equal(sent.length,0);});
+
+test('V264 reused screen touch identifier remains native after controls are hidden',()=>{const {api,touch}=boot('cyberpunk');api.activate();assert.ok(touch('touchstart',370,140,3).prevented);api.reset();api.setVisible(false);const a=touch('touchstart',370,140,3),b=touch('touchend',370,140,3);assert.ok(!a.prevented&&!b.prevented);});
+
+test('V265 new pointer in native mode cannot inherit previous screen capture',()=>{const {api,pointer,target}=boot('cyberpunk');api.activate();assert.ok(pointer('pointerdown',370,140,3,target).prevented);api.reset();api.setVisible(false);pointer('pointerdown',370,140,3,target);assert.ok(!pointer('pointerup',370,140,3,target).prevented);});
+
+test('V266 stick capture cleanup includes lostpointercapture',()=>{assert.ok(source.includes("for(const type of ['pointerdown','pointermove','pointerup','pointercancel','lostpointercapture']) window.addEventListener"));assert.ok(source.includes("type==='lostpointercapture'){ownedStickPointers.delete"));});
