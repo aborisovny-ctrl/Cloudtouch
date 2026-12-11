@@ -19,3 +19,6 @@ For iPhone validation: install home-screen app, check online/offline, verify upd
 
 ## iPhone script installation
 Use Prepare script for Files, then Share / Save to Files or the download fallback. Save the .user.js file into the directory selected in Userscripts; back up the old file outside that directory and replace it rather than keeping duplicates. Reload the game in Safari and verify the displayed script version. The app cannot silently access the folder or confirm installation. The prior Shortcuts and raw installer links are no longer exposed in the companion. Git history remains available for rollback.
+
+## Companion layout editor
+Drag or adjust individual gameplay controls in the companion. Only edited controls are embedded in the downloaded preview script; install through Files and reload Safari. Each profile revision applies once and does not reset unrelated gameplay tuning. The editor is an approximate landscape preview, not a live read of Safari settings. The iOS standalone launcher tries the Safari-specific URL scheme; a copy-link fallback is available if iOS blocks it.
