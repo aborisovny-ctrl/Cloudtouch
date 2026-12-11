@@ -1,5 +1,20 @@
 # Changelog
 
+## Gameplay preview 1.1.87–1.1.186 — 100 sequential versioned cycles
+- 1.1.87–1.1.96: Independent manual/gesture fire ownership; neutral hidden output; reused touch/pointer cleanup; finite axes; saved-layout revision and ownership validation.
+- 1.1.97–1.1.106: Inventory release timeout, duplicate touchend protection, saved anchor/size/opacity validation, snapshot isolation and malformed input handling.
+- 1.1.107–1.1.116: Independent steering calibration, camera inversion, aim tuning, optional persistent fire, fade and minimum digital tap duration.
+- 1.1.117–1.1.126: Discard unmatched buffered mouse-down, optional inventory hold, camera and Interact remapping, auto-run steering, configurable hold drift, individual resizing/reset.
+- 1.1.127–1.1.136: Coalesced-coordinate validation, shortcut pulse duration, native context recovery, precise X/Y editing, noninteractive preview and overlap warnings.
+- 1.1.137–1.1.146: Optional Forever ally/enemy targeting, LT/RT modifiers and sticky alternative; Cyberpunk hold/toggle scanner, adjustable movement zone and fire distance, pedal response.
+- 1.1.147–1.1.156: Independent camera thumb while holding aim, scanner drag-to-look, scanner/fire arbitration, accessible pressed state, movement/radial travel, neutral edit output and grouped settings.
+- 1.1.157–1.1.166: Camera handoff, invalid touch/pointer handling, safe inventory release, stale ID and lost-capture cleanup.
+- 1.1.167–1.1.176: Neutralize input before native menu press, optional sprint and drag-look, movement curve/dead zone, steering dead zone/filter/initial response, optional auto-run/Interact visibility.
+- 1.1.177–1.1.186: Mirrored WoW layout with canonical saved anchors, invalid stick-sample guard, secondary-control dimming, opt-in exit-layout switch, numeric sliders, interaction diagnostics, targeting labels, geometry guard, wheel visual scale, reporting selection.
+- Each version was separately committed after a new failing check and a successful cumulative regression run. Tests were persisted in batches. Final persisted script and test suite: 226/226 checks in the simulated JavaScript harness, including 100 new versioned checks. Some checks are static source assertions. Earlier assertions were updated for intentional behavior changes or label ordering. A concurrent branch change was isolated by continuing from the last verified commit rather than overwriting it.
+- Scope: gameplay preview only. Companion and legacy script unchanged. Actual iPhone Safari rendering, GeForce NOW transport, remote game action mapping, and long-session ergonomics remain unverified.
+- Research: Blizzard Forever controller guide, Apple Game Controls HIG, NVIDIA GeForce NOW iOS input support, Microsoft Xbox Accessibility Guideline 107, W3C Pointer Events, MDN Gamepad/Touch Events, and CD Projekt Red accessibility guidance.
+
 ## Gameplay preview 1.1.77–1.1.86 — sequential versioned improvements
 - 1.1.77: Preserve Cyberpunk hold-to-aim preference and release LT normally.
 - 1.1.78: Expose toggle/hold aiming in the active Cyberpunk settings.
