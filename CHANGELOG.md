@@ -1,5 +1,20 @@
 # Changelog
 
+## Gameplay preview 1.1.77–1.1.86 — sequential versioned improvements
+- 1.1.77: Preserve Cyberpunk hold-to-aim preference and release LT normally.
+- 1.1.78: Expose toggle/hold aiming in the active Cyberpunk settings.
+- 1.1.79: Optional dedicated Fire/RT control, supporting drag-to-aim.
+- 1.1.80: Protect manually held RT against delayed release from an earlier double-tap fire gesture.
+- 1.1.81: Optional double-tap firing; default remains on.
+- 1.1.82: Forever shortcut palette in the optional controller panel, using Blizzard's documented shoulder/D-pad/face-button combinations for backpack, quests, chat, buffs and ability sets.
+- 1.1.83: Readable shortcut and paired modifier labels.
+- 1.1.84: Expose Cyberpunk native-touch access and gate overlay input when hidden or settings are open.
+- 1.1.85: Reject invalid button indices and normalize button values to finite 0–1.
+- 1.1.86: Configure Forever stationary inventory hold duration from 450 to 1,000 ms; default 650 ms.
+- Every script version was committed separately after a new failing check was reproduced, fixed and the cumulative simulated regression suite passed. Final 126/126. Native browser rendering, cloud transport, remote game actions and real iPhone ergonomics remain unverified.
+- Research: Blizzard's Forever gamepad guide; NVIDIA iOS touch and keyboard/mouse support articles; Apple Game Controls HIG and WWDC handheld controls guidance; Microsoft Xbox Accessibility Guideline 107; Android game controller recommended practices; W3C Pointer Events and MDN Gamepad, Touch Events and Page Visibility APIs; CD Projekt Red hacking guidance and Cyberpunk controller references. No companion app or legacy script changes.
+
+
 ## Gameplay preview 1.1.76 — ten sequential gameplay-only cycles
 - Foreground input and neutral-output guards, lost capture and reused-pointer cleanup.
 - Optional Forever full controller panel, standard menu trigger/stick-click inputs for every game, and overlapping-owner-safe LB+RB / LT+RT controls for Forever's native shortcuts and action bars. Native hold-to-use remains available with the panel open when no overlay input is held. Existing minimal gameplay layout remains the default.
