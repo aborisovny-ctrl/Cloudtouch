@@ -530,7 +530,7 @@ test('steering timing records valid histogram entries and separates clock anomal
 test('latest steering sample uses the owned touch and only newer matching pointer samples',()=>{
  const {api}=boot('cyberdrive');const t=api.latestChangedTouch({changedTouches:[{identifier:1,clientX:10},{identifier:2,clientX:90},{identifier:1,clientX:30}]},1);assert.equal(t.clientX,30);
  assert.equal(api.latestChangedTouch({changedTouches:[{identifier:2}]},1),null);
- const ev={pointerId:4,timeStamp:50,clientX:10,getCoalescedEvents:()=>[{pointerId:4,timeStamp:49,clientX:20},{pointerId:9,timeStamp:60,clientX:90},{pointerId:4,timeStamp:51,clientX:30}]};
+ const ev={pointerId:4,timeStamp:50,clientX:10,getCoalescedEvents:()=>[{pointerId:4,timeStamp:49,clientX:20},{pointerId:9,timeStamp:60,clientX:90},{pointerId:4,timeStamp:51,clientX:30,clientY:10}]};
  const q=api.latestPointerSample(ev);assert.equal(q.sample.clientX,30);assert.equal(q.count,3);assert.equal(q.used,true);
  const stale={pointerId:4,timeStamp:50,getCoalescedEvents:()=>[{pointerId:4,timeStamp:49}]};assert.equal(api.latestPointerSample(stale).used,false);
 });
@@ -615,7 +615,7 @@ test('RTC observation is recording-scoped, discovers send-only channels and rese
 });
 test('RTC probe reports unavailable hooks and keeps normal recording functional',()=>{
  const {api,advance}=boot('wow');api.activate();api.startRecording();advance(30);api.btn(2,1);advance(120);api.btn(2,0);api.stopRecording();
- const report=api.report;assert.equal(report.scriptVersion,'1.1.116');assert.ok(Object.values(report.mouseTransport.hooks).every(x=>!x));assert.equal(report.mouseTransport.channels.length,0);
+ const report=api.report;assert.equal(report.scriptVersion,'1.1.117');assert.ok(Object.values(report.mouseTransport.hooks).every(x=>!x));assert.equal(report.mouseTransport.channels.length,0);
  assert.deepEqual(plain(report.touchRouting.filter(x=>x.type==='controller-button').map(x=>[x.button,x.pressed])),[[2,true],[2,false]]);
 });
 test('RTC observer bounds channel inventory and time windows without modifying send behavior',()=>{
@@ -753,7 +753,7 @@ test('WoW UI/PLAY button is removed; gameplay is the default without changing ho
  assert.ok(source.includes('Hide Toolbar'));
 });
 
-test('Preview version and recovery settings remain visible even for fixed profiles',()=>{assert.ok(source.includes("Touch controls · v1.1.116"));assert.ok(source.includes('panel.append(recoveryPanel)'));assert.ok(!source.includes('advanced.append(recoveryPanel)'));});
+test('Preview version and recovery settings remain visible even for fixed profiles',()=>{assert.ok(source.includes("Touch controls · v1.1.117"));assert.ok(source.includes('panel.append(recoveryPanel)'));assert.ok(!source.includes('advanced.append(recoveryPanel)'));});
 
 test('Only WoW Forever and Cyberpunk modes are selectable; retired selection safely falls back',()=>{for(const p of ['starfield','witcher','standard','wowretail']){const {api,storage}=boot(p);assert.equal(api.profile,'wow');assert.equal(storage.get('cloud-touch-profile-v110'),'wow');assert.deepEqual(Object.keys(api.configs),names);}assert.ok(source.includes("[['wow','WoW Forever'],['cyberpunk','Cyberpunk 2077 — On foot'],['cyberdrive','Cyberpunk 2077 — Driving']]"));});
 
@@ -879,3 +879,5 @@ test('V214 optional permanent Fire control does not require other extras',()=>{c
 test('V215 opt-in short tap duration preserves a quick jump for a controller poll',()=>{const {api,pointer,advance}=boot('wow',{minimumTapMs:80});api.activate();const e=api.fakeButton('jump'),pad=()=>api.read().find(Boolean);pointer('pointerdown',380,200,1,e);advance(10);pointer('pointerup',380,200,1,e);assert.ok(pad().buttons[0].pressed);advance(70);assert.ok(!pad().buttons[0].pressed);});
 
 test('V216 a second digital press does not inherit a previous delayed release',()=>{const {api,pointer,advance}=boot('wow',{minimumTapMs:80});api.activate();const e=api.fakeButton('jump'),pad=()=>api.read().find(Boolean);pointer('pointerdown',380,200,1,e);advance(5);pointer('pointerup',380,200,1,e);advance(20);pointer('pointerdown',380,200,2,e);advance(100);assert.ok(pad().buttons[0].pressed);pointer('pointercancel',380,200,2,e);assert.ok(!pad().buttons[0].pressed);assert.ok(source.includes("minimumTapMs:wowNum('minimumTapMs',0,0,120)"));});
+
+test('V217 malformed coalesced coordinates cannot override valid steering',()=>{const {api}=boot('cyberdrive');const valid={pointerId:4,timeStamp:52,clientX:30,clientY:20};const ev={pointerId:4,timeStamp:50,clientX:10,clientY:20,getCoalescedEvents:()=>[valid,{pointerId:4,timeStamp:53,clientX:NaN,clientY:20},{pointerId:4,timeStamp:54,clientX:30,clientY:Infinity}]};assert.equal(api.latestPointerSample(ev).sample,valid);});
