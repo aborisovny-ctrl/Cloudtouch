@@ -615,7 +615,7 @@ test('RTC observation is recording-scoped, discovers send-only channels and rese
 });
 test('RTC probe reports unavailable hooks and keeps normal recording functional',()=>{
  const {api,advance}=boot('wow');api.activate();api.startRecording();advance(30);api.btn(2,1);advance(120);api.btn(2,0);api.stopRecording();
- const report=api.report;assert.equal(report.scriptVersion,'1.1.75');assert.ok(Object.values(report.mouseTransport.hooks).every(x=>!x));assert.equal(report.mouseTransport.channels.length,0);
+ const report=api.report;assert.equal(report.scriptVersion,'1.1.76');assert.ok(Object.values(report.mouseTransport.hooks).every(x=>!x));assert.equal(report.mouseTransport.channels.length,0);
  assert.deepEqual(plain(report.touchRouting.filter(x=>x.type==='controller-button').map(x=>[x.button,x.pressed])),[[2,true],[2,false]]);
 });
 test('RTC observer bounds channel inventory and time windows without modifying send behavior',()=>{
@@ -753,7 +753,7 @@ test('WoW UI/PLAY button is removed; gameplay is the default without changing ho
  assert.ok(source.includes('Hide Toolbar'));
 });
 
-test('Preview version and recovery settings remain visible even for fixed profiles',()=>{assert.ok(source.includes("Touch controls · v1.1.75"));assert.ok(source.includes('panel.append(recoveryPanel)'));assert.ok(!source.includes('advanced.append(recoveryPanel)'));});
+test('Preview version and recovery settings remain visible even for fixed profiles',()=>{assert.ok(source.includes("Touch controls · v1.1.76"));assert.ok(source.includes('panel.append(recoveryPanel)'));assert.ok(!source.includes('advanced.append(recoveryPanel)'));});
 
 test('Only WoW Forever and Cyberpunk modes are selectable; retired selection safely falls back',()=>{for(const p of ['starfield','witcher','standard','wowretail']){const {api,storage}=boot(p);assert.equal(api.profile,'wow');assert.equal(storage.get('cloud-touch-profile-v110'),'wow');assert.deepEqual(Object.keys(api.configs),names);}assert.ok(source.includes("[['wow','WoW Forever'],['cyberpunk','Cyberpunk 2077 — On foot'],['cyberdrive','Cyberpunk 2077 — Driving']]"));});
 
@@ -779,3 +779,23 @@ test('Unrelated gamepad reports do not cancel a matched inventory hold',()=>{
 
 test('Companion layout applies only explicit overrides, once per revision and per profile',()=>{const {api}=boot();const target={positions:{move:[10,75],jump:[70,80]},size:1,opacity:.5};const preset={revision:'100',controls:{move:{scale:1.3},jump:{position:[90,60]},bad:{scale:1.4}}};assert.equal(api.applyCompanionLayout(target,'wow',preset),true);assert.deepEqual(plain(target.positions),{move:[10,75],jump:[90,60]});assert.deepEqual(plain(target.controlScales),{move:1.3});assert.equal(target.opacity,.5);target.positions.jump=[88,65];assert.equal(api.applyCompanionLayout(target,'wow',preset),false);assert.deepEqual(plain(target.positions.jump),[88,65]);assert.equal(api.applyCompanionLayout(target,'wow',{revision:'101',controls:{move:{scale:9},jump:{position:[-1,50]}}}),false);});
 test('Embedded layouts apply to inactive profiles and preserve existing tuning',()=>{const payload={wow:{revision:'200',controls:{jump:{position:[90,61],scale:1.4}}},cyberpunk:{revision:'201',controls:{cp_aim:{position:[70,55],scale:.8}}}};const script=source.replace('const companionLayout = null; // CLOUD_TOUCH_LAYOUT_PAYLOAD','const companionLayout = '+JSON.stringify(payload)+'; // CLOUD_TOUCH_LAYOUT_PAYLOAD');const {api,storage}=boot('wow',{swipeGain:3},script);assert.deepEqual(plain(api.settings.positions.jump),[90,61]);assert.equal(api.controlScale('jump'),1.4);assert.equal(api.settings.swipeGain,3);const cyber=JSON.parse(storage.get(keys[1]));assert.deepEqual(cyber.positions.cp_aim,[70,55]);assert.equal(cyber.controlScales.cp_aim,.8);assert.equal(JSON.parse(storage.get(keys[2])).companionLayoutRevision,undefined);});
+
+test('C1 hidden document cannot accept a new overlay control',()=>{const {api,document}=boot();api.activate();document.hidden=true;assert.equal(api.canControl(),false);});
+
+test('C2 hidden document returns neutral output in every axis mode',()=>{for(const mode of ['snapshot','fresh','live']){const {api,document}=boot();api.activate();api.setMode(mode);api.btn(5,1);api.setAxis(.8);document.hidden=true;const p=api.read().find(Boolean);assert.deepEqual(plain(p.axes),[0,0,0,0]);assert.ok(p.buttons.every(b=>b.value===0));}});
+
+test('C3 lost pointer capture releases held buttons at window routing',()=>{const {api,pointer}=boot('cyberpunk');api.activate();const e=api.fakeButton('cp_jump');pointer('pointerdown',400,200,4,e);assert.equal(api.read().find(Boolean).buttons[0].pressed,true);pointer('lostpointercapture',400,200,4,e);assert.equal(api.read().find(Boolean).buttons[0].pressed,false);});
+
+test('C4 reused pointer outside overlay is not swallowed after reset',()=>{const {api,pointer,target}=boot();api.activate();const e=api.fakeButton('jump');pointer('pointerdown',380,220,7,e);api.reset();const q=pointer('pointerdown',250,150,7,target);assert.ok(!q.prevented);assert.equal(api.read().find(Boolean).buttons[0].pressed,false);});
+
+test('C5 Forever can access the optional native controller panel without replacing minimal gameplay',()=>{const {api}=boot();assert.ok(!api.activeConfig().some(c=>c[0]==='mn_menu'));api.setMenu('inventory');for(const b of [0,1,2,3,4,5,8,9,12,13,14,15])assert.ok(api.activeConfig().some(c=>c[1]===b));assert.ok(source.includes('menuButton.hidden=false;menuButton.classList.toggle'));assert.ok(source.includes("isWoW()?'Full controller / game menus'"));});
+
+test('C6 native full panel includes triggers and stick clicks in every profile',()=>{for(const p of names){const {api,pointer}=boot(p);api.activate();api.setMenu('inventory');for(const b of [6,7,10,11]){const row=api.activeConfig().find(c=>c[1]===b);assert.ok(row);const e=api.fakeButton(row[0]);pointer('pointerdown',380,200,b,e);assert.equal(api.read().find(Boolean).buttons[b].pressed,true);pointer('pointerup',380,200,b,e);assert.equal(api.read().find(Boolean).buttons[b].pressed,false);}}});
+
+test('C7 Forever shoulder and trigger chords are held and released without dropping independently held modifiers',()=>{const {api,pointer}=boot();api.activate();api.setMenu('inventory');const row=api.activeConfig().find(c=>c[0]==='mn_shoulders');assert.ok(row);const chord=api.fakeButton('mn_shoulders'),lb=api.fakeButton('mn_lb'),triggers=api.fakeButton('mn_triggers');const pad=()=>api.read().find(Boolean);pointer('pointerdown',380,200,1,lb);pointer('pointerdown',380,200,2,chord);assert.ok(pad().buttons[4].pressed&&pad().buttons[5].pressed);pointer('pointerup',380,200,2,chord);assert.ok(pad().buttons[4].pressed&&!pad().buttons[5].pressed);pointer('pointerup',380,200,1,lb);assert.ok(!pad().buttons[4].pressed);pointer('pointerdown',380,200,3,triggers);assert.ok(pad().buttons[6].pressed&&pad().buttons[7].pressed);api.reset();assert.ok(pad().buttons.every(b=>!b.pressed));});
+
+test('C8 Forever inventory hold remains eligible in full controller mode when no overlay control is held',()=>{const {api}=boot();api.activate();api.setMenu('inventory');assert.equal(api.wowHoldEligible(),true);});
+
+test('C9 active profiles expose camera gain, global size, opacity and layout reset',()=>{assert.ok(source.includes("for(const k of ['swipeGain','size','opacity'])controls[k].parentElement.hidden=false;"));assert.ok(source.includes('resetButton.hidden=false;'));});
+
+test('C10 layout reset clears imported per-control scaling as well as position overrides',()=>{assert.ok(source.includes('settings.positions={};settings.controlScales={};save();layout();'));});
