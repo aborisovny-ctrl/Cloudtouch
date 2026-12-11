@@ -615,7 +615,7 @@ test('RTC observation is recording-scoped, discovers send-only channels and rese
 });
 test('RTC probe reports unavailable hooks and keeps normal recording functional',()=>{
  const {api,advance}=boot('wow');api.activate();api.startRecording();advance(30);api.btn(2,1);advance(120);api.btn(2,0);api.stopRecording();
- const report=api.report;assert.equal(report.scriptVersion,'1.1.166');assert.ok(Object.values(report.mouseTransport.hooks).every(x=>!x));assert.equal(report.mouseTransport.channels.length,0);
+ const report=api.report;assert.equal(report.scriptVersion,'1.1.175');assert.ok(Object.values(report.mouseTransport.hooks).every(x=>!x));assert.equal(report.mouseTransport.channels.length,0);
  assert.deepEqual(plain(report.touchRouting.filter(x=>x.type==='controller-button').map(x=>[x.button,x.pressed])),[[2,true],[2,false]]);
 });
 test('RTC observer bounds channel inventory and time windows without modifying send behavior',()=>{
@@ -753,7 +753,7 @@ test('WoW UI/PLAY button is removed; gameplay is the default without changing ho
  assert.ok(source.includes('Hide Toolbar'));
 });
 
-test('Preview version and recovery settings remain visible even for fixed profiles',()=>{assert.ok(source.includes("Touch controls · v1.1.166"));assert.ok(source.includes('panel.append(recoveryPanel)'));assert.ok(!source.includes('advanced.append(recoveryPanel)'));});
+test('Preview version and recovery settings remain visible even for fixed profiles',()=>{assert.ok(source.includes("Touch controls · v1.1.175"));assert.ok(source.includes('panel.append(recoveryPanel)'));assert.ok(!source.includes('advanced.append(recoveryPanel)'));});
 
 test('Only WoW Forever and Cyberpunk modes are selectable; retired selection safely falls back',()=>{for(const p of ['starfield','witcher','standard','wowretail']){const {api,storage}=boot(p);assert.equal(api.profile,'wow');assert.equal(storage.get('cloud-touch-profile-v110'),'wow');assert.deepEqual(Object.keys(api.configs),names);}assert.ok(source.includes("[['wow','WoW Forever'],['cyberpunk','Cyberpunk 2077 — On foot'],['cyberdrive','Cyberpunk 2077 — Driving']]"));});
 
@@ -979,3 +979,21 @@ test('V264 reused screen touch identifier remains native after controls are hidd
 test('V265 new pointer in native mode cannot inherit previous screen capture',()=>{const {api,pointer,target}=boot('cyberpunk');api.activate();assert.ok(pointer('pointerdown',370,140,3,target).prevented);api.reset();api.setVisible(false);pointer('pointerdown',370,140,3,target);assert.ok(!pointer('pointerup',370,140,3,target).prevented);});
 
 test('V266 stick capture cleanup includes lostpointercapture',()=>{assert.ok(source.includes("for(const type of ['pointerdown','pointermove','pointerup','pointercancel','lostpointercapture']) window.addEventListener"));assert.ok(source.includes("type==='lostpointercapture'){ownedStickPointers.delete"));});
+
+test('V267 native pause clears held movement while preserving menu press',()=>{const {api,touch,pointer}=boot('cyberpunk');api.activate();api.fakeStick();const menu=api.fakeButton('cp_menu');touch('touchstart',100,220,1);touch('touchmove',140,220,1);assert.notEqual(api.read().find(Boolean).axes[0],0);pointer('pointerdown',380,210,12,menu);assert.equal(api.read().find(Boolean).axes[0],0);assert.equal(api.read().find(Boolean).buttons[9].value,1);});
+
+test('V268 manual sprint preference disables automatic edge sprint',()=>{const {api,touch,pointer}=boot('cyberpunk',{cpSprintBoundary:false});api.activate();api.fakeStick();touch('touchstart',100,220,1);touch('touchmove',100,80,1);assert.equal(api.read().find(Boolean).buttons[10].value,0);const sprint=api.fakeButton('cp_sprint');pointer('pointerdown',380,210,12,sprint);assert.equal(api.read().find(Boolean).buttons[10].value,1);});
+
+test('V269 drag-to-look setting is accessible in the active profile',()=>{assert.match(source,/check\('Drag combat controls to look','cpDragLook',panel\)/);assert.match(source,/controls.cpDragLook.parentElement.hidden=profile!=='cyberpunk'/);});
+
+test('V270 movement dead zone has a visible bounded slider',()=>{assert.match(source,/slider\('Movement dead zone','deadzone',\.01,\.3,\.01,panel\)/);assert.match(source,/controls.deadzone.parentElement.hidden=profile==='cyberdrive'/);});
+
+test('V271 movement curve offers linear precision and fast response',()=>{assert.match(source,/select\('Movement response','moveCurve',\[\['linear','Linear'\],\['precision','Precision'\],\['fast','Fast'\]\],panel\)/);assert.match(source,/controls.moveCurve.parentElement.hidden=profile==='cyberdrive'/);});
+
+test('V272 steering dead zone is adjustable independently from walking',()=>{assert.match(source,/slider\('Steering dead zone','cpSteerDead',\.01,\.10,\.005,panel\)/);assert.match(source,/controls.cpSteerDead.parentElement.hidden=profile!=='cyberdrive'/);});
+
+test('V273 steering filtering remains opt-in and accessible',()=>{assert.match(source,/check\('Filter steering jitter','cpWheelFilter',panel\)/);assert.match(source,/controls.cpWheelFilter.parentElement.hidden=profile!=='cyberdrive'/);});
+
+test('V274 steering initial response has its own bounded adjustment',()=>{assert.match(source,/slider\('Steering initial response','cpWheelResponse',0,\.18,\.01,panel\)/);assert.match(source,/controls.cpWheelResponse.parentElement.hidden=profile!=='cyberdrive'/);});
+
+test('V275 WoW auto-run visibility preference is accessible',()=>{assert.match(source,/controls.autoRunButton.parentElement.hidden=!isWoW\(\)/);assert.match(source,/'cpWheelResponse','autoRunButton'\]\)profileTuning.append/);});
