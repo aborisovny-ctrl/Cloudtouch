@@ -615,7 +615,7 @@ test('RTC observation is recording-scoped, discovers send-only channels and rese
 });
 test('RTC probe reports unavailable hooks and keeps normal recording functional',()=>{
  const {api,advance}=boot('wow');api.activate();api.startRecording();advance(30);api.btn(2,1);advance(120);api.btn(2,0);api.stopRecording();
- const report=api.report;assert.equal(report.scriptVersion,'1.1.96');assert.ok(Object.values(report.mouseTransport.hooks).every(x=>!x));assert.equal(report.mouseTransport.channels.length,0);
+ const report=api.report;assert.equal(report.scriptVersion,'1.1.106');assert.ok(Object.values(report.mouseTransport.hooks).every(x=>!x));assert.equal(report.mouseTransport.channels.length,0);
  assert.deepEqual(plain(report.touchRouting.filter(x=>x.type==='controller-button').map(x=>[x.button,x.pressed])),[[2,true],[2,false]]);
 });
 test('RTC observer bounds channel inventory and time windows without modifying send behavior',()=>{
@@ -753,7 +753,7 @@ test('WoW UI/PLAY button is removed; gameplay is the default without changing ho
  assert.ok(source.includes('Hide Toolbar'));
 });
 
-test('Preview version and recovery settings remain visible even for fixed profiles',()=>{assert.ok(source.includes("Touch controls · v1.1.96"));assert.ok(source.includes('panel.append(recoveryPanel)'));assert.ok(!source.includes('advanced.append(recoveryPanel)'));});
+test('Preview version and recovery settings remain visible even for fixed profiles',()=>{assert.ok(source.includes("Touch controls · v1.1.106"));assert.ok(source.includes('panel.append(recoveryPanel)'));assert.ok(!source.includes('advanced.append(recoveryPanel)'));});
 
 test('Only WoW Forever and Cyberpunk modes are selectable; retired selection safely falls back',()=>{for(const p of ['starfield','witcher','standard','wowretail']){const {api,storage}=boot(p);assert.equal(api.profile,'wow');assert.equal(storage.get('cloud-touch-profile-v110'),'wow');assert.deepEqual(Object.keys(api.configs),names);}assert.ok(source.includes("[['wow','WoW Forever'],['cyberpunk','Cyberpunk 2077 — On foot'],['cyberdrive','Cyberpunk 2077 — Driving']]"));});
 
@@ -839,3 +839,23 @@ test('V194 older embedded companion layout cannot overwrite a newer applied layo
 test('V195 inherited layout controls cannot be applied',()=>{const {api}=boot();const target={positions:{}};const controls=Object.create({jump:{position:[90,60]}});assert.equal(api.applyCompanionLayout(target,'wow',{revision:'100',controls}),false);});
 
 test('V196 malformed radial coordinates return a neutral vector',()=>{const {api}=boot('cyberpunk');assert.deepEqual(plain(api.radialVector(NaN,20,65)),[0,0]);assert.deepEqual(plain(api.radialVector(20,Infinity,65)),[0,0]);});
+
+test('V197 missing native release cannot leave a deferred inventory down buffered for five seconds',()=>{const {api,advance}=boot();let now=0;const sent=[],dc={};const bridge=api.createWowHoldBridge(()=>now,()=>true,()=>{},undefined,undefined);const feed=b=>bridge.observe(dc,api.identifyInputFrame(b),b,p=>sent.push(p));bridge.begin(1,80,50,{left:0,top:0,width:100,height:100});now=30;feed(testInputFrame('absolute'));feed(testInputFrame('down'));now=700;advance(700);bridge.end(1,80,50);now=1001;advance(301);assert.equal(sent.length,1);assert.equal(api.identifyInputFrame(sent[0]).button,1);});
+
+test('V198 duplicate end cannot reschedule a completed inventory gesture',()=>{const {api}=boot();let now=0,count=0;const b=api.createWowHoldBridge(()=>now,()=>true,()=>{},()=>++count,()=>{});b.begin(1,80,50,{left:0,top:0,width:100,height:100});now=700;b.end(1,80,50);const n=count;now=800;b.end(1,80,50);assert.equal(count,n);});
+
+test('V199 malformed WoW positions do not survive profile loading',()=>{for(const p of names){const {api}=boot(p,{positions:null});assert.deepEqual(plain(api.settings.positions),{});}});
+
+test('V200 bad saved anchors are dropped while valid anchors survive',()=>{for(const p of names){const {api}=boot(p,{positions:{jump:['bad',70],move:[null,75],valid:[25,65]},cpStudio148:true});assert.equal(api.settings.positions.jump,undefined);assert.equal(api.settings.positions.move,undefined);assert.deepEqual(plain(api.settings.positions.valid),[25,65]);}});
+
+test('V201 corrupted global size falls back and extreme sizes are bounded',()=>{for(const p of names){assert.equal(boot(p,{size:'bad',cpStudio148:true}).api.settings.size,1);assert.equal(boot(p,{size:20,cpStudio148:true}).api.settings.size,1.4);assert.equal(boot(p,{size:.1,cpStudio148:true}).api.settings.size,.65);}});
+
+test('V202 malformed or extreme opacity cannot make gameplay controls invisible',()=>{for(const p of names){assert.equal(boot(p,{opacity:'bad',cpStudio148:true}).api.settings.opacity,.55);assert.equal(boot(p,{opacity:0,cpStudio148:true}).api.settings.opacity,.2);assert.equal(boot(p,{opacity:9,cpStudio148:true}).api.settings.opacity,1);}});
+
+test('V203 changing a returned snapshot button cannot modify the internal controller state',()=>{const {api}=boot();api.activate();api.setMode('snapshot');api.btn(5,1);const p=api.read().find(Boolean);p.buttons[5].value=0;p.buttons[5].pressed=false;assert.equal(api.read().find(Boolean).buttons[5].value,1);assert.ok(api.read().find(Boolean).buttons[5].pressed);});
+
+test('V204 nonfinite Cyberpunk swipe coordinates produce zero output',()=>{const {api}=boot('cyberpunk');for(const [x,y,dt] of [[NaN,1,16],[1,Infinity,16],[1,1,NaN]])assert.deepEqual(plain(api.cyberVector(x,y,dt)),[0,0]);});
+
+test('V205 invalid pedal coordinates return neutral gas and brake',()=>{const {api}=boot('cyberdrive');const v=api.combinedPressure(NaN,210,32);assert.equal(v.gas,0);assert.equal(v.brake,0);assert.equal(v.raw,0);});
+
+test('V206 disabling double-tap prevents collecting a stale first tap',()=>{const {api,touch,advance}=boot('cyberpunk',{cpDoubleTapFire:false});api.activate();touch('touchstart',370,140,1);advance(30);touch('touchend',370,140,1);api.settings.cpDoubleTapFire=true;advance(70);touch('touchstart',370,140,2);assert.ok(!api.read().find(Boolean).buttons[7].pressed);});
