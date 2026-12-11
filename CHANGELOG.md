@@ -1,5 +1,9 @@
 # Changelog
 
+## Gameplay preview 1.1.74 — WoW Forever inventory hold
+- Accept matched native left-click sequences that begin early or occur after a qualified stationary touch release, while restoring the original left down for short taps and drags. Ignore unrelated gamepad reports during a matched hold. No Cyberpunk layout or binding changes.
+- Preserve the existing 650 ms minimum, 12 px travel limit, trusted single-touch requirement, verified native mouse templates and 100 ms right-click pulse. Remote item activation requires iPhone/GFN validation. Version 1.1.73 remains a separate unmerged review candidate.
+
 ## Companion 0.2.5
 - Keep the user-confirmed Files installation workflow and its download fallback; remove the redundant Shortcuts, raw Safari installer, legacy installer and archive links from the UI and remove obsolete installer code. Show one published gameplay version. Move the local profile selector into collapsible notes and keep diagnostics/backup available without clutter. No gameplay changes.
 
