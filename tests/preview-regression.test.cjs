@@ -615,7 +615,7 @@ test('RTC observation is recording-scoped, discovers send-only channels and rese
 });
 test('RTC probe reports unavailable hooks and keeps normal recording functional',()=>{
  const {api,advance}=boot('wow');api.activate();api.startRecording();advance(30);api.btn(2,1);advance(120);api.btn(2,0);api.stopRecording();
- const report=api.report;assert.equal(report.scriptVersion,'1.1.136');assert.ok(Object.values(report.mouseTransport.hooks).every(x=>!x));assert.equal(report.mouseTransport.channels.length,0);
+ const report=api.report;assert.equal(report.scriptVersion,'1.1.146');assert.ok(Object.values(report.mouseTransport.hooks).every(x=>!x));assert.equal(report.mouseTransport.channels.length,0);
  assert.deepEqual(plain(report.touchRouting.filter(x=>x.type==='controller-button').map(x=>[x.button,x.pressed])),[[2,true],[2,false]]);
 });
 test('RTC observer bounds channel inventory and time windows without modifying send behavior',()=>{
@@ -753,7 +753,7 @@ test('WoW UI/PLAY button is removed; gameplay is the default without changing ho
  assert.ok(source.includes('Hide Toolbar'));
 });
 
-test('Preview version and recovery settings remain visible even for fixed profiles',()=>{assert.ok(source.includes("Touch controls · v1.1.136"));assert.ok(source.includes('panel.append(recoveryPanel)'));assert.ok(!source.includes('advanced.append(recoveryPanel)'));});
+test('Preview version and recovery settings remain visible even for fixed profiles',()=>{assert.ok(source.includes("Touch controls · v1.1.146"));assert.ok(source.includes('panel.append(recoveryPanel)'));assert.ok(!source.includes('advanced.append(recoveryPanel)'));});
 
 test('Only WoW Forever and Cyberpunk modes are selectable; retired selection safely falls back',()=>{for(const p of ['starfield','witcher','standard','wowretail']){const {api,storage}=boot(p);assert.equal(api.profile,'wow');assert.equal(storage.get('cloud-touch-profile-v110'),'wow');assert.deepEqual(Object.keys(api.configs),names);}assert.ok(source.includes("[['wow','WoW Forever'],['cyberpunk','Cyberpunk 2077 — On foot'],['cyberdrive','Cyberpunk 2077 — Driving']]"));});
 
@@ -812,7 +812,7 @@ test('V181 disabling double-tap fire preserves camera swipes and manual RT',()=>
 
 test('V182 Forever shortcut palette emits documented backpack, quest, chat, buffs and bar-set chords',()=>{const {api,pointer}=boot();api.activate();api.setMenu('inventory');api.setExtras(true);for(const [id,b] of [['mn_bag',1],['mn_quest',12],['mn_chat',13],['mn_buffs',3],['mn_prevset',14],['mn_nextset',15]]){assert.ok(api.activeConfig().some(c=>c[0]===id));const e=api.fakeButton(id),pad=()=>api.read().find(Boolean);pointer('pointerdown',380,200,3,e);assert.ok(pad().buttons[4].pressed&&pad().buttons[5].pressed&&pad().buttons[b].pressed);pointer('pointerup',380,200,3,e);assert.ok(!pad().buttons[4].pressed&&!pad().buttons[5].pressed&&!pad().buttons[b].pressed);}});
 
-test('V183 Forever chord and shortcut buttons expose descriptive text in addition to icons',()=>{assert.ok(source.includes("id==='mn_shoulders'?'LB+RB':id==='mn_triggers'?'LT+RT':label"));assert.ok(source.includes(".ctrl.shortcut-label"));});
+test('V183 Forever chord and shortcut buttons expose descriptive text in addition to icons',()=>{assert.ok(source.includes("id==='mn_shoulders'?'LB+RB':id==='mn_triggers'?'LT+RT':id==='wow_modboth'?'LT+RT':label"));assert.ok(source.includes(".ctrl.shortcut-label"));});
 
 test('V184 hidden overlay does not accept controller input and Cyberpunk exposes native touch access',()=>{const {api}=boot('cyberpunk');api.activate();api.setVisible(false);assert.equal(api.canControl(),false);assert.ok(source.includes('eye.hidden=false;vehicleButton.hidden=menuMode;'));});
 
@@ -919,3 +919,23 @@ test('V234 individual position editor validates and preserves unrelated settings
 test('V235 layout preview never enables gameplay pointer input while settings are open',()=>{assert.ok(source.includes(':host(.settings-open.layout-preview) .hud{visibility:visible;pointer-events:none}'));assert.ok(source.includes("root.classList.toggle('layout-preview',scaleDetails.open)"));});
 
 test('V236 collision detector reports intersecting controls but ignores edge contact and hidden targets',()=>{const {api}=boot();assert.equal(typeof api.controlOverlaps,'function');const rows=[{id:'a',x:20,y:20,w:30,h:30},{id:'b',x:35,y:20,w:20,h:20},{id:'c',x:60,y:20,w:20,h:20},{id:'d',x:20,y:20,w:30,h:30,hidden:true}];assert.deepEqual(plain(api.controlOverlaps(rows)),[['a','b']]);});
+
+test('V237 native targeting controls are optional and emit independent LB/RB',()=>{const {api,pointer}=boot('wow',{wowTargetControls:true});api.activate();for(const [id,b] of [['wow_friend',4],['wow_enemy',5]]){assert.ok(api.activeConfig().some(c=>c[0]===id));const e=api.fakeButton(id);pointer('pointerdown',380,200,b,e);assert.ok(api.read().find(Boolean).buttons[b].pressed);pointer('pointerup',380,200,b,e);assert.ok(!api.read().find(Boolean).buttons[b].pressed);}assert.ok(!boot().api.activeConfig().some(c=>c[0]==='wow_friend'));});
+
+test('V238 Forever optional ability modifiers emit LT RT and both on the minimal overlay',()=>{const {api,pointer}=boot('wow',{wowAbilityModifiers:true});api.activate();for(const [id,buttons] of [['wow_modlt',[6]],['wow_modrt',[7]],['wow_modboth',[6,7]]]){assert.ok(api.activeConfig().some(c=>c[0]===id));const e=api.fakeButton(id);pointer('pointerdown',380,200,1,e);assert.ok(buttons.every(b=>api.read().find(Boolean).buttons[b].pressed));pointer('pointerup',380,200,1,e);assert.ok(buttons.every(b=>!api.read().find(Boolean).buttons[b].pressed));}assert.ok(!boot().api.activeConfig().some(c=>c[0]==='wow_modlt'));});
+
+test('V239 optional Forever modifier toggle supports one-thumb ability selection and cancels on reset',()=>{const {api,pointer}=boot('wow',{wowAbilityModifiers:true,wowModifierToggle:true});api.activate();const e=api.fakeButton('wow_modlt'),both=api.fakeButton('wow_modboth'),pad=()=>api.read().find(Boolean);pointer('pointerdown',380,200,1,e);pointer('pointerup',380,200,1,e);assert.ok(pad().buttons[6].pressed);pointer('pointerdown',380,200,2,both);pointer('pointerup',380,200,2,both);assert.ok(pad().buttons[6].pressed&&pad().buttons[7].pressed);pointer('pointerdown',380,200,3,both);pointer('pointerup',380,200,3,both);assert.ok(pad().buttons[6].pressed&&!pad().buttons[7].pressed);api.reset();assert.ok(pad().buttons.every(b=>!b.pressed));});
+
+test('V240 latched Forever modifier cannot accidentally arm inventory right-click',()=>{const {api,pointer}=boot('wow',{wowAbilityModifiers:true,wowModifierToggle:true});api.activate();const e=api.fakeButton('wow_modlt');pointer('pointerdown',380,200,1,e);pointer('pointerup',380,200,1,e);assert.equal(api.wowHoldEligible(),false);pointer('pointerdown',380,200,2,e);pointer('pointerup',380,200,2,e);assert.equal(api.wowHoldEligible(),true);});
+
+test('V241 canceling a sticky modifier does not release another modifier owner',()=>{const {api,pointer}=boot('wow',{wowModifierToggle:true});api.activate();api.setMenu('inventory');const a=api.fakeButton('mn_lt'),b=api.fakeButton('mn_triggers');pointer('pointerdown',380,200,1,a);pointer('pointerup',380,200,1,a);pointer('pointerdown',380,200,2,b);pointer('pointercancel',380,200,2,b);const pad=api.read().find(Boolean);assert.ok(pad.buttons[6].pressed&&!pad.buttons[7].pressed);assert.ok(source.includes("id==='wow_modboth'?'LT+RT':"));});
+
+test('V242 scanner hold option presses LB only while finger is down',()=>{const {api,pointer}=boot('cyberpunk',{cpScanToggle:false});api.activate();const e=api.fakeButton('cp_scan'),pad=()=>api.read().find(Boolean);pointer('pointerdown',380,200,1,e);assert.ok(pad().buttons[4].pressed);pointer('pointerup',380,200,1,e);assert.ok(!pad().buttons[4].pressed);assert.ok(source.includes("check('Tap to toggle scanner','cpScanToggle',panel)"));});
+
+test('V243 held scanner suppresses double tap firing and preserves scanner input',()=>{const {api,touch,pointer,advance}=boot('cyberpunk',{cpScanToggle:false});api.activate();const e=api.fakeButton('cp_scan'),pad=()=>api.read().find(Boolean);pointer('pointerdown',380,200,9,e);touch('touchstart',370,140,1);advance(30);touch('touchend',370,140,1);advance(80);touch('touchstart',370,140,2);assert.ok(pad().buttons[4].pressed&&!pad().buttons[7].pressed);touch('touchend',370,140,2);pointer('pointerup',380,200,9,e);assert.ok(!pad().buttons[4].pressed);});
+
+test('V244 a smaller floating movement zone leaves more area for camera control',()=>{const {api,touch,advance}=boot('cyberpunk',{cpMoveZone:.30});api.activate();api.fakeStick();touch('touchstart',180,160,1);advance(40);touch('touchmove',210,160,1);const p=api.read().find(Boolean);assert.equal(p.axes[0],0);assert.notEqual(p.axes[2],0);});
+
+test('V245 tighter double-tap distance prevents firing after a tap far from the first',()=>{const {api,touch,advance}=boot('cyberpunk',{cpTapDistance:40});api.activate();touch('touchstart',370,140,1);advance(30);touch('touchend',370,140,1);advance(80);touch('touchstart',430,140,2);assert.ok(!api.read().find(Boolean).buttons[7].pressed);});
+
+test('V246 driving pedal calibration controls are accessible only in driving profile',()=>{assert.ok(source.includes("slider('Throttle response','cpPedalCurve',.7,2,.05)"));assert.ok(source.includes("slider('Brake travel','cpBrakeTravel',.5,1,.05)"));assert.ok(source.includes("controls.cpPedalCurve.parentElement.hidden=profile!=='cyberdrive'"));});
