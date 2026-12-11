@@ -615,7 +615,7 @@ test('RTC observation is recording-scoped, discovers send-only channels and rese
 });
 test('RTC probe reports unavailable hooks and keeps normal recording functional',()=>{
  const {api,advance}=boot('wow');api.activate();api.startRecording();advance(30);api.btn(2,1);advance(120);api.btn(2,0);api.stopRecording();
- const report=api.report;assert.equal(report.scriptVersion,'1.1.86');assert.ok(Object.values(report.mouseTransport.hooks).every(x=>!x));assert.equal(report.mouseTransport.channels.length,0);
+ const report=api.report;assert.equal(report.scriptVersion,'1.1.96');assert.ok(Object.values(report.mouseTransport.hooks).every(x=>!x));assert.equal(report.mouseTransport.channels.length,0);
  assert.deepEqual(plain(report.touchRouting.filter(x=>x.type==='controller-button').map(x=>[x.button,x.pressed])),[[2,true],[2,false]]);
 });
 test('RTC observer bounds channel inventory and time windows without modifying send behavior',()=>{
@@ -753,7 +753,7 @@ test('WoW UI/PLAY button is removed; gameplay is the default without changing ho
  assert.ok(source.includes('Hide Toolbar'));
 });
 
-test('Preview version and recovery settings remain visible even for fixed profiles',()=>{assert.ok(source.includes("Touch controls · v1.1.86"));assert.ok(source.includes('panel.append(recoveryPanel)'));assert.ok(!source.includes('advanced.append(recoveryPanel)'));});
+test('Preview version and recovery settings remain visible even for fixed profiles',()=>{assert.ok(source.includes("Touch controls · v1.1.96"));assert.ok(source.includes('panel.append(recoveryPanel)'));assert.ok(!source.includes('advanced.append(recoveryPanel)'));});
 
 test('Only WoW Forever and Cyberpunk modes are selectable; retired selection safely falls back',()=>{for(const p of ['starfield','witcher','standard','wowretail']){const {api,storage}=boot(p);assert.equal(api.profile,'wow');assert.equal(storage.get('cloud-touch-profile-v110'),'wow');assert.deepEqual(Object.keys(api.configs),names);}assert.ok(source.includes("[['wow','WoW Forever'],['cyberpunk','Cyberpunk 2077 — On foot'],['cyberdrive','Cyberpunk 2077 — Driving']]"));});
 
@@ -819,3 +819,23 @@ test('V184 hidden overlay does not accept controller input and Cyberpunk exposes
 test('V185 invalid and out-of-range button values cannot leak into Gamepad API',()=>{const {api}=boot();api.activate();api.btn(6,NaN);assert.equal(api.read().find(Boolean).buttons[6].value,0);api.btn(6,5);assert.equal(api.read().find(Boolean).buttons[6].value,1);api.btn(6,-1);assert.equal(api.read().find(Boolean).buttons[6].value,0);api.btn(99,1);assert.equal(api.read().find(Boolean).buttons.length,17);});
 
 test('V186 inventory hold threshold can be configured while default timing is retained',()=>{const {api}=boot();let now=0;const sent=[],dc={};let finish;const bridge=api.createWowHoldBridge(()=>now,()=>true,()=>{},(fn,ms)=>{if(ms===100)finish=fn;return ms;},()=>{},()=>450);const feed=b=>bridge.observe(dc,api.identifyInputFrame(b),b,p=>sent.push(p));bridge.begin(1,80,50,{left:0,top:0,width:100,height:100});now=20;feed(testInputFrame('absolute'));feed(testInputFrame('down'));now=500;bridge.end(1,80,50);assert.equal(feed(testInputFrame('up')),true);now=600;finish();assert.deepEqual(plain(sent.map(p=>api.identifyInputFrame(p).button)),[3,3]);assert.ok(source.includes("slider('Inventory hold (ms)','wowHoldMs',450,1000,50)"));});
+
+test('V187 release of explicit Fire does not cancel still-held gesture Fire',()=>{const {api,touch,pointer,advance}=boot('cyberpunk');api.activate();api.setExtras(true);const e=api.fakeButton('cp_fire'),pad=()=>api.read().find(Boolean);touch('touchstart',370,140,1);advance(30);touch('touchend',370,140,1);advance(80);touch('touchstart',370,140,2);assert.ok(pad().buttons[7].pressed);pointer('pointerdown',380,200,9,e);pointer('pointerup',380,200,9,e);assert.ok(pad().buttons[7].pressed);advance(150);touch('touchend',370,140,2);assert.ok(!pad().buttons[7].pressed);});
+
+test('V188 hidden controls report neutral immediately without depending on UI reset',()=>{const {api}=boot('cyberpunk');api.activate();api.btn(7,1);api.setAxis(.8);api.setVisible(false);const p=api.read().find(Boolean);assert.deepEqual(plain(p.axes),[0,0,0,0]);assert.ok(p.buttons.every(b=>b.value===0));});
+
+test('V189 touch ID reused outside an old button is delivered natively',()=>{const {api,touch,target}=boot();api.activate();const e=api.fakeButton('jump');touch('touchstart',380,200,7,e);api.reset();const q=touch('touchstart',250,150,7,target);assert.ok(!q.prevented);});
+
+test('V190 exposed axis values are finite and bounded in snapshot and fresh modes',()=>{for(const mode of ['snapshot','fresh']){const {api}=boot();api.activate();api.setMode(mode);api.setAxis(NaN);assert.equal(api.read().find(Boolean).axes[0],0);api.setAxis(9);assert.equal(api.read().find(Boolean).axes[0],1);api.setAxis(-9);assert.equal(api.read().find(Boolean).axes[0],-1);}});
+
+test('V191 live axes normalize corrupted values in place',()=>{const {api}=boot();api.activate();api.setMode('live');api.setAxis(Infinity);assert.equal(api.read().find(Boolean).axes[0],0);api.setAxis(-5);assert.equal(api.read().find(Boolean).axes[0],-1);});
+
+test('V192 null coalesced samples do not crash pointer handling',()=>{const {api}=boot();const e={pointerId:1,timeStamp:20,getCoalescedEvents:()=>[null,{pointerId:1,timeStamp:19}]};assert.equal(api.latestPointerSample(e).sample,e);});
+
+test('V193 stale joystick pointer ownership is cleared at new pointerdown',()=>{assert.ok(source.includes("if(type==='pointerdown')ownedStickPointers.delete(ev.pointerId);"));});
+
+test('V194 older embedded companion layout cannot overwrite a newer applied layout',()=>{const {api}=boot();const target={positions:{jump:[88,65]},companionLayoutRevision:'200'};assert.equal(api.applyCompanionLayout(target,'wow',{revision:'100',controls:{jump:{position:[90,60]}}}),false);assert.deepEqual(plain(target.positions.jump),[88,65]);});
+
+test('V195 inherited layout controls cannot be applied',()=>{const {api}=boot();const target={positions:{}};const controls=Object.create({jump:{position:[90,60]}});assert.equal(api.applyCompanionLayout(target,'wow',{revision:'100',controls}),false);});
+
+test('V196 malformed radial coordinates return a neutral vector',()=>{const {api}=boot('cyberpunk');assert.deepEqual(plain(api.radialVector(NaN,20,65)),[0,0]);assert.deepEqual(plain(api.radialVector(20,Infinity,65)),[0,0]);});
