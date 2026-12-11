@@ -615,7 +615,7 @@ test('RTC observation is recording-scoped, discovers send-only channels and rese
 });
 test('RTC probe reports unavailable hooks and keeps normal recording functional',()=>{
  const {api,advance}=boot('wow');api.activate();api.startRecording();advance(30);api.btn(2,1);advance(120);api.btn(2,0);api.stopRecording();
- const report=api.report;assert.equal(report.scriptVersion,'1.1.116');assert.ok(Object.values(report.mouseTransport.hooks).every(x=>!x));assert.equal(report.mouseTransport.channels.length,0);
+ const report=api.report;assert.equal(report.scriptVersion,'1.1.123');assert.ok(Object.values(report.mouseTransport.hooks).every(x=>!x));assert.equal(report.mouseTransport.channels.length,0);
  assert.deepEqual(plain(report.touchRouting.filter(x=>x.type==='controller-button').map(x=>[x.button,x.pressed])),[[2,true],[2,false]]);
 });
 test('RTC observer bounds channel inventory and time windows without modifying send behavior',()=>{
@@ -753,7 +753,7 @@ test('WoW UI/PLAY button is removed; gameplay is the default without changing ho
  assert.ok(source.includes('Hide Toolbar'));
 });
 
-test('Preview version and recovery settings remain visible even for fixed profiles',()=>{assert.ok(source.includes("Touch controls · v1.1.116"));assert.ok(source.includes('panel.append(recoveryPanel)'));assert.ok(!source.includes('advanced.append(recoveryPanel)'));});
+test('Preview version and recovery settings remain visible even for fixed profiles',()=>{assert.ok(source.includes("Touch controls · v1.1.123"));assert.ok(source.includes('panel.append(recoveryPanel)'));assert.ok(!source.includes('advanced.append(recoveryPanel)'));});
 
 test('Only WoW Forever and Cyberpunk modes are selectable; retired selection safely falls back',()=>{for(const p of ['starfield','witcher','standard','wowretail']){const {api,storage}=boot(p);assert.equal(api.profile,'wow');assert.equal(storage.get('cloud-touch-profile-v110'),'wow');assert.deepEqual(Object.keys(api.configs),names);}assert.ok(source.includes("[['wow','WoW Forever'],['cyberpunk','Cyberpunk 2077 — On foot'],['cyberdrive','Cyberpunk 2077 — Driving']]"));});
 
@@ -840,7 +840,7 @@ test('V195 inherited layout controls cannot be applied',()=>{const {api}=boot();
 
 test('V196 malformed radial coordinates return a neutral vector',()=>{const {api}=boot('cyberpunk');assert.deepEqual(plain(api.radialVector(NaN,20,65)),[0,0]);assert.deepEqual(plain(api.radialVector(20,Infinity,65)),[0,0]);});
 
-test('V197 missing native release cannot leave a deferred inventory down buffered for five seconds',()=>{const {api,advance}=boot();let now=0;const sent=[],dc={};const bridge=api.createWowHoldBridge(()=>now,()=>true,()=>{},undefined,undefined);const feed=b=>bridge.observe(dc,api.identifyInputFrame(b),b,p=>sent.push(p));bridge.begin(1,80,50,{left:0,top:0,width:100,height:100});now=30;feed(testInputFrame('absolute'));feed(testInputFrame('down'));now=700;advance(700);bridge.end(1,80,50);now=1001;advance(301);assert.equal(sent.length,1);assert.equal(api.identifyInputFrame(sent[0]).button,1);});
+test('V197 missing native release cannot leave a deferred inventory down buffered for five seconds',()=>{const {api,advance}=boot();let now=0;const sent=[],dc={};const bridge=api.createWowHoldBridge(()=>now,()=>true,()=>{},undefined,undefined);const feed=b=>bridge.observe(dc,api.identifyInputFrame(b),b,p=>sent.push(p));bridge.begin(1,80,50,{left:0,top:0,width:100,height:100});now=30;feed(testInputFrame('absolute'));feed(testInputFrame('down'));now=700;advance(700);bridge.end(1,80,50);now=1001;advance(301);assert.equal(sent.length,0);});
 
 test('V198 duplicate end cannot reschedule a completed inventory gesture',()=>{const {api}=boot();let now=0,count=0;const b=api.createWowHoldBridge(()=>now,()=>true,()=>{},()=>++count,()=>{});b.begin(1,80,50,{left:0,top:0,width:100,height:100});now=700;b.end(1,80,50);const n=count;now=800;b.end(1,80,50);assert.equal(count,n);});
 
@@ -879,3 +879,17 @@ test('V214 optional permanent Fire control does not require other extras',()=>{c
 test('V215 opt-in short tap duration preserves a quick jump for a controller poll',()=>{const {api,pointer,advance}=boot('wow',{minimumTapMs:80});api.activate();const e=api.fakeButton('jump'),pad=()=>api.read().find(Boolean);pointer('pointerdown',380,200,1,e);advance(10);pointer('pointerup',380,200,1,e);assert.ok(pad().buttons[0].pressed);advance(70);assert.ok(!pad().buttons[0].pressed);});
 
 test('V216 a second digital press does not inherit a previous delayed release',()=>{const {api,pointer,advance}=boot('wow',{minimumTapMs:80});api.activate();const e=api.fakeButton('jump'),pad=()=>api.read().find(Boolean);pointer('pointerdown',380,200,1,e);advance(5);pointer('pointerup',380,200,1,e);advance(20);pointer('pointerdown',380,200,2,e);advance(100);assert.ok(pad().buttons[0].pressed);pointer('pointercancel',380,200,2,e);assert.ok(!pad().buttons[0].pressed);assert.ok(source.includes("minimumTapMs:wowNum('minimumTapMs',0,0,120)"));});
+
+test('V217 timed-out inventory gesture cannot create an orphan remote mouse down',()=>{const {api,advance}=boot();let now=0;const sent=[],dc={};const bridge=api.createWowHoldBridge(()=>now,()=>true,()=>{});const feed=b=>bridge.observe(dc,api.identifyInputFrame(b),b,p=>sent.push(p));bridge.begin(1,80,50,{left:0,top:0,width:100,height:100});now=30;feed(testInputFrame('absolute'));feed(testInputFrame('down'));now=700;advance(700);bridge.end(1,80,50);now=1001;advance(301);assert.equal(sent.length,0);});
+
+test('V218 duplicate end with stray coordinates does not cancel a qualified release',()=>{const {api}=boot();let now=0;const sent=[],dc={};let finish;const b=api.createWowHoldBridge(()=>now,()=>true,()=>{},(fn,ms)=>{if(ms===100)finish=fn;return ms;},()=>{});const feed=p=>b.observe(dc,api.identifyInputFrame(p),p,q=>sent.push(q));b.begin(1,80,50,{left:0,top:0,width:100,height:100});now=30;feed(testInputFrame('absolute'));feed(testInputFrame('down'));now=700;b.end(1,80,50);b.end(1,20,20);assert.equal(feed(testInputFrame('up')),true);now=800;finish();assert.deepEqual(plain(sent.map(p=>api.identifyInputFrame(p).button)),[3,3]);});
+
+test('V219 disabling the WoW hold bridge leaves native touch interaction eligible',()=>{const {api}=boot('wow',{wowHoldEnabled:false});api.activate();assert.equal(api.wowHoldEligible(),false);assert.ok(api.screenActive());assert.ok(source.includes("check('Hold inventory item to right-click','wowHoldEnabled',panel)"));});
+
+test('V220 WoW camera mode setting is available and native mode leaves surface swipes untouched',()=>{const {api,touch,advance}=boot('wow',{cameraMode:'native'});api.activate();touch('touchstart',220,140,1);advance(30);const q=touch('touchmove',280,140,1);assert.ok(!q.prevented&&!q.stopped);assert.equal(api.cameraClaimed,false);assert.ok(source.includes('controls.cameraMode.parentElement.hidden=!isWoW()'));});
+
+test('V221 remapping Interact is accessible and respects user-defined native button',()=>{const {api,pointer}=boot('wow',{wowInteractBinding:'5'});api.activate();const e=api.fakeButton('interact'),pad=()=>api.read().find(Boolean);pointer('pointerdown',380,200,1,e);assert.ok(pad().buttons[5].pressed&&!pad().buttons[2].pressed);pointer('pointerup',380,200,1,e);assert.ok(!pad().buttons[5].pressed);assert.ok(source.includes('panel.append(controls.wowInteractBinding.parentElement)'));});
+
+test('V222 existing auto-run steering can be configured without hidden settings',()=>{assert.ok(source.includes('panel.append(controls.wowSteerRun.parentElement)'));assert.ok(source.includes('controls.wowSteerRun.parentElement.hidden=!isWoW()'));});
+
+test('V223 configurable stationary hold tolerance rejects drift beyond chosen threshold',()=>{const {api}=boot();let now=0;const b=api.createWowHoldBridge(()=>now,()=>true,()=>{},()=>1,()=>{},()=>650,()=>8);b.begin(1,80,50,{left:0,top:0,width:100,height:100});now=350;assert.ok(b.protectCamera(87,50));b.move(1,89,50);assert.equal(b.protectCamera(87,50),false);});
