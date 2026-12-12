@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         Cloud Touch — WoW / FPS / Action RPG
 // @namespace    local.wow.touch
-// @version      1.1.187
+// @version      1.1.189
 // @description  Manual touch controller for WoW Forever and Cyberpunk 2077 on GeForce NOW.
 // @match        https://play.geforcenow.com/*
 // @match        https://*.geforcenow.com/*
@@ -108,7 +108,7 @@
     function releaseRight(reason){
       const p=pending;if(!p)return;pending=null;unschedule(p.timer);
       let up=false;const elapsed=Math.max(0,clock()-p.at);
-      try{stampRightPacket(p.up,Math.max(.001,elapsed));p.send(p.up);up=true;}
+      try{stampRightPacket(p.up,Math.max(.001,elapsed)+p.lag);p.send(p.up);up=true;}
       catch(_){try{p.send(p.up);up=true;}catch(_){}}
       log('direct-right-click',p.x,p.y,{downAccepted:true,upAccepted:up,replacedNativeLeft:true,pulseMs:Math.round(elapsed),releaseReason:reason,freshTimestamps:true});
     }
@@ -117,7 +117,7 @@
       if(h.timer!==null)unschedule(h.timer);
       if(h.down){
         let restored=false;
-        if(restore)try{h.send(h.down);restored=true;}catch(_){}
+        if(restore)try{h.send(h.down);restored=true;if(h.earlyUp)h.send(h.earlyUp);}catch(_){}
         log(restore?'native-left-restored':'native-left-discarded',h.x,h.y,{reason,restored});
       }
     }
@@ -136,6 +136,7 @@
       if(!normal||!eligible()){cancel();return;}
       if(age<Math.max(450,Math.min(1000,Number(holdMs())||MIN_HOLD))||age>MAX_HOLD){clearGesture('ordinary-release',true);return;}
       g.released=clock();const h=g;unschedule(h.timer);h.timer=schedule(()=>{if(g===h)clearGesture('release-window-timeout',false);},RELEASE_WINDOW+1);log('direct-hold-ready',g.x,g.y,{durationMs:Math.round(age)});
+      if(h.earlyUp){const up=h.earlyUp,lag=Math.max(0,clock()-h.earlyUpAt);h.earlyUp=null;if(!finishRight(h,up,h.send,lag)){try{h.send(up);}catch(_){}}}
     }
     // Returns true only when the caller must suppress the native send.
     function observe(dc,frame,data,send){
@@ -166,15 +167,21 @@
       }
       if(frame.kind!=='mouse-up')return false;
       const h=g;
-      if(!h.down||!h.position||h.dc!==dc||h.released===null||pending){clearGesture('unqualified-release',true);return false;}
+      if(!h.down||!h.position||h.dc!==dc||pending){clearGesture('unqualified-release',true);return false;}
+      // A native click pair may finish before touchend. Preserve the pair until
+      // actual release determines whether this was a tap or a stationary hold.
+      if(h.released===null){if(!h.earlyUp){const bytes=ArrayBuffer.isView(data)?new Uint8Array(data.buffer,data.byteOffset,data.byteLength):new Uint8Array(data);h.earlyUp=bytes.slice();h.earlyUpAt=now;}return true;}
+      return finishRight(h,data,send,0);
+    }
+    function finishRight(h,data,send,lag){
       const pair=makeRightClickPair(data);if(!pair){clearGesture('invalid-template',true);return false;}
       const at=clock();
       // Prepare both frames before changing native input state. If down fails,
       // restore the original native down and allow the original up.
-      try{send(stampRightPacket(pair[0],0));}
+      try{send(stampRightPacket(pair[0],lag));}
       catch(_){clearGesture('right-down-failed',true);return false;}
       g=null;unschedule(h.timer);
-      pending={up:pair[1],send,at,x:h.x,y:h.y,timer:null};
+      pending={up:pair[1],send,at,lag,x:h.x,y:h.y,timer:null};
       log('direct-right-down',h.x,h.y,{downAccepted:true,targetPulseMs:CLICK_MS,replacedNativeLeft:true});
       pending.timer=schedule(()=>releaseRight('timer'),CLICK_MS);
       return true;
@@ -505,7 +512,7 @@
     }
     return {profile:last?.profile||null,windowMs:ms,samples:rows.length,pollsPerSecond:ms?Math.round(polls*1000/ms):null,axisMeanMs:axisMean,steeringPollMeanMs:steerMean,steeringEventAgeMeanMs:total('steerEventAgeCount')?round(total('steerEventAgeSum')/total('steerEventAgeCount')):null,steeringHandlerMeanMs:steerEvents?round(total('steerHandlerSum')/steerEvents):null,steeringOverwritten:total('steerOverwritten'),steeringTimestampAnomalies:Object.fromEntries(['missing','future','over1000','regressed','duplicate','epochConverted'].map(k=>[k,rows.reduce((n,s)=>n+(s.steerTimestampAnomalies?.[k]||0),0)])),releasedPresses:press,missedPresses:missed,videoFps:fps,videoDropPct:dropPct,cameraSaturationPct:saturation,findings};
   }
-  function buildReport(r,complete,reason){return {format:'cloud-touch-diagnostics-v2',scriptVersion:'1.1.187',complete,reason,durationMs:Math.round(performance.now()-r.start),samplePeriodMs:DIAG_INTERVAL,histogramUpperBoundsMs:limits,initial:r.initial,final:recordConfig(),configChanges:r.configChanges,markers:r.markers,sessionEvents:r.sessionEvents||[],touchRouting:r.touchRouting||[],touchRoutingOmitted:r.touchRoutingOmitted||0,mouseTransport:rtcProbe.snapshot(),samples:r.samples,recentAnalysis:analyzeRecent(r.samples),unfinishedButtonPresses:r.press.map(p=>!!p),limitations:'Controller API polls and video statistics are local observations, not proof of remote input or end-to-end latency. Steering event timestamp age is a browser-clock estimate, not verified hardware or touch-delivery latency; invalid, future, >=1000ms and non-monotonic timestamps are counted separately. Touch events use the latest matching changedTouches entry; pointer coalescing is used only when a newer sample is exposed. Loop delay includes background throttling. Camera reversals can be intentional. Touch routing includes rounded stream-relative positions, local event types and routing decisions, not screenshots or remote input confirmation.'};}
+  function buildReport(r,complete,reason){return {format:'cloud-touch-diagnostics-v2',scriptVersion:'1.1.189',complete,reason,durationMs:Math.round(performance.now()-r.start),samplePeriodMs:DIAG_INTERVAL,histogramUpperBoundsMs:limits,initial:r.initial,final:recordConfig(),configChanges:r.configChanges,markers:r.markers,sessionEvents:r.sessionEvents||[],touchRouting:r.touchRouting||[],touchRoutingOmitted:r.touchRoutingOmitted||0,mouseTransport:rtcProbe.snapshot(),samples:r.samples,recentAnalysis:analyzeRecent(r.samples),unfinishedButtonPresses:r.press.map(p=>!!p),limitations:'Controller API polls and video statistics are local observations, not proof of remote input or end-to-end latency. Steering event timestamp age is a browser-clock estimate, not verified hardware or touch-delivery latency; invalid, future, >=1000ms and non-monotonic timestamps are counted separately. Touch events use the latest matching changedTouches entry; pointer coalescing is used only when a newer sample is exposed. Loop delay includes background throttling. Camera reversals can be intentional. Touch routing includes rounded stream-relative positions, local event types and routing decisions, not screenshots or remote input confirmation.'};}
   function persistReport(value){try{localStorage.setItem(DIAG_KEY,JSON.stringify(value));checkpointState='Saved on device';}catch(_){checkpointState='Local save unavailable; export before closing';}}
   function checkpoint(){if(recording){persistReport(buildReport(recording,false,'checkpoint'));recording.lastCheckpoint=performance.now();}}
   function sampleRecording(final=false){if(!recording)return;const r=recording,now=performance.now(),b=r.bucket,dt=now-r.lastSample;if(dt<5)return;const current=recordConfig(),signature=JSON.stringify(current);if(signature!==r.configSignature){if(r.configChanges.length<200)r.configChanges.push({tMs:Math.round(now-r.start),settings:current});r.configSignature=signature;}b.loopDelayMs=Math.max(0,dt-DIAG_INTERVAL);const view=window.visualViewport;let stream=null;try{const rect=streamBounds();if(rect)stream=[round(rect.width),round(rect.height)];}catch(_){}r.samples.push({tMs:Math.round(now-r.start),intervalMs:Math.round(dt),profile,contextMode,menuNavMode,enabled,lab,visible,dragMode:false,chatMode,wheelMode,menuMode,autoRunning,sessionBlocked,recoveryState,editing:edit,pageHidden:document.hidden,settingsOpen:!!panel&&!panel.hidden,axisMode:settings.axisMode,cameraMode:settings.cameraMode,swipeGain:settings.swipeGain,viewport:[innerWidth,innerHeight],visualViewport:view?[round(view.width),round(view.height),round(view.scale)]:null,streamSize:stream,streamRect:(()=>{const q=streamBounds();return q?[round(q.left),round(q.top),round(q.width),round(q.height)]:null;})(),orientation:innerWidth>innerHeight?'landscape':'portrait',...b,pollGapMax:round(b.pollGapMax),axisReadMean:b.axisReadSamples?round(b.axisReadSum/b.axisReadSamples):null,axisReadMax:round(b.axisReadMax),axisReadSum:undefined,axisPeak:b.axisPeak.map(round),axisAbsSum:b.axisAbsSum.map(round),buttonHoldTotalMs:b.buttonHoldTotalMs.map(round),buttonFirstReadTotalMs:b.buttonFirstReadTotalMs.map(round),buttonFirstReadMaxMs:b.buttonFirstReadMaxMs.map(round),axes:axes.map(round),video:videoStats(r)});r.lastSample=now;r.bucket=newBucket();if(!final&&(now-r.start>=DIAG_MAX||r.samples.length>=600)){stopRecording('time-limit',false);return;}if(now-r.lastCheckpoint>=10000)checkpoint();recordRefresh();}
@@ -1134,7 +1141,7 @@ if(!g.claimed){if(Math.hypot(x-g.startX,y-g.startY)<swipeThreshold()||(isWoW()&&
     const modeHint=make('div','context-hint');modeHint.hidden=true;sh.append(modeHint);
 
     bar.append(power,eye,vehicleButton,markerButton,gear);for(const e of [power,gear,markerButton])e.classList.add("recovery-access");const recoveryPill=make("div","recoveryPill");recoveryPill.hidden=true;sh.append(bar,recoveryPill);
-    panel=make('div','panel');panel.hidden=true;const head=make('div','line');head.append(make('h2','','Touch controls · v1.1.187'),iconButton('close','Close settings',()=>{panel.hidden=true;sync();}));panel.append(head);status=make('div','status');panel.append(status);
+    panel=make('div','panel');panel.hidden=true;const head=make('div','line');head.append(make('h2','','Touch controls · v1.1.189'),iconButton('close','Close settings',()=>{panel.hidden=true;sync();}));panel.append(head);status=make('div','status');panel.append(status);
     const profileLabel=make('label','','Game / control profile');const profileSelect=make('select');profileSelect.setAttribute('aria-label','Game / control profile');for(const [value,label] of [['wow','WoW Forever'],['cyberpunk','Cyberpunk 2077 — On foot'],['cyberdrive','Cyberpunk 2077 — Driving']]){const o=make('option','',label);o.value=value;profileSelect.append(o);}profileSelect.value=profile;profileLabel.append(profileSelect);panel.append(profileLabel);
     function switchProfile(p){if(!profiles.includes(p)||profile===p)return;reset('profile-switch');save();profile=p;wowUiMode=false;menuMode=false;contextMode='gameplay';menuNavMode='dialogue';profileSelect.value=p;settings=loadProfile(profile);config=activeConfig();extras=false;edit=false;hud.classList.remove('editing');for(const [k,e] of Object.entries(controls)){if(e.type==='checkbox')e.checked=!!settings[k];else e.value=settings[k];}save();layout();sync();}profileSelect.addEventListener('change',()=>switchProfile(profileSelect.value));switchAfterExit=()=>{if(profile==='cyberdrive')switchProfile('cyberpunk');};
     const controls={};const sliderReadouts=new Map();
