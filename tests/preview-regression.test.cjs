@@ -49,7 +49,7 @@ test('live analysis identifies local input and video symptoms without changing s
 test('live analysis ignores background, reset, settings and mixed profile windows',()=>{const {api}=boot();for(const overrides of [{pageHidden:true},{sessionBlocked:true},{settingsOpen:true},{resetEvents:1},{intervalMs:8000}])assert.equal(api.analyzeRecent([activeSample(),activeSample(overrides)]).samples,0);assert.equal(api.analyzeRecent([activeSample(),activeSample({profile:'cyberpunk'})]).samples,1);});
 test('live analysis does not flag sparse or unavailable evidence',()=>{const {api}=boot();const a=api.analyzeRecent([activeSample({video:null,axisReadSamples:0,polls:0,buttonReleases:[],missedPresses:[],cameraChanges:0}),activeSample({video:null,axisReadSamples:0,polls:0,buttonReleases:[],missedPresses:[],cameraChanges:0})]);assert.equal(a.videoFps,null);assert.equal(a.axisMeanMs,null);assert.equal(a.findings.length,0);});
 
-test('WoW swipe during hold never emits right mouse',()=>{const {api,advance,touch,mouseEvents}=boot();api.activate();touch('touchstart');advance(300);touch('touchmove',150);assert.equal(api.cameraClaimed,true);advance(300);touch('touchend',150);assert.equal(api.cameraClaimed,false);assert.equal(mouseEvents.length,0);});
+test('WoW swipe during hold never emits right mouse',()=>{const {api,advance,touch,mouseEvents}=boot('wow',{cameraMode:'screen',wowNativeLeftDrag190:true});api.activate();touch('touchstart');advance(300);touch('touchmove',150);assert.equal(api.cameraClaimed,true);advance(300);touch('touchend',150);assert.equal(api.cameraClaimed,false);assert.equal(mouseEvents.length,0);});
 
 test('Cyberpunk precision defaults migrate while explicit custom values and positions survive',()=>{const {api}=boot('cyberpunk',{cpAimScale:.7,cpStop:45,cpDoubleTap:260});assert.equal(api.settings.cpAimScale,.45);assert.equal(api.settings.cpStop,30);assert.equal(api.settings.cpDoubleTap,320);const custom=boot('cyberpunk',{cpAimScale:.55,cpStop:35,cpDoubleTap:300}).api.settings;assert.equal(custom.cpAimScale,.55);assert.equal(custom.cpStop,35);assert.equal(custom.cpDoubleTap,300);const drive=boot('cyberdrive',{cpSteerTravel:.65,cpSteering:1.65}).api.settings;assert.equal(drive.cpSteerTravel,1.60);assert.equal(drive.cpSteering,2.40);assert.equal(drive.positions.move,undefined);});
 test('Combat camera fine corrections while ADS and hipfire preserve fast turns and direction',()=>{const {api}=boot('cyberpunk');api.activate();api.settings.swipeGain=4;const mag=(dx,dy=0)=>Math.hypot(...api.cyberVector(dx,dy,16));const hip=mag(1.6);api.btn(6,1);assert.ok(mag(1.6)<hip*.6);assert.ok(mag(1.6)>.05);assert.equal(api.claimThreshold(3,16),2);assert.ok(mag(40)>.9);assert.ok(api.cyberVector(-1.6,0,16)[0]<0);api.btn(6,0);api.btn(7,1);assert.ok(mag(1.6)<hip);api.reset();assert.equal(api.read().find(Boolean).buttons[7].pressed,false);});
@@ -540,7 +540,7 @@ test('Cyberpunk tuning UI is removed, diagnostic export and edit mode remain ava
 });
 
 test('WoW UI mode passes drags and holds without camera or synthetic right click',()=>{
- const {api,touch,advance,mouseEvents}=boot('wow');api.activate();assert.ok(api.setWowUiMode(true));assert.equal(api.wowNativeUi(),true);assert.equal(api.canControl(),false);assert.equal(api.screenActive(),false);
+ const {api,touch,advance,mouseEvents}=boot('wow',{cameraMode:'screen',wowNativeLeftDrag190:true});api.activate();assert.ok(api.setWowUiMode(true));assert.equal(api.wowNativeUi(),true);assert.equal(api.canControl(),false);assert.equal(api.screenActive(),false);
  const pad=()=>api.read().find(Boolean);
  assert.ok(!touch('touchstart',200,100,1).prevented);advance(70);const move=touch('touchmove',260,140,1);assert.ok(!move.prevented&&!move.stopped);advance(100);assert.ok(!touch('touchend',260,140,1).prevented);assert.deepEqual(plain(pad().axes),[0,0,0,0]);assert.equal(api.cameraClaimed,false);
  touch('touchstart',210,110,2);advance(650);assert.ok(!touch('touchend',210,110,2).prevented);advance(100);assert.equal(mouseEvents.length,0);
@@ -556,14 +556,14 @@ test('WoW UI mode reports native routing without claiming a camera drag',()=>{
 });
 test('WoW streamlined settings preserve recorded calibration and positions',()=>{
  const pos={move:[7.772435897435896,76.46586345381525],jump:[82.37179487179486,77.67068273092369],interact:[83.85416666666666,54.29718875502009],autorun:[21.474358974358974,90.2008032128514]};
- const saved={positions:pos,swipeGain:4,size:1.25,opacity:.35,wowMoveSize:1.25,wowJumpSize:1,verticalRatio:.65,wowSwipeThreshold:4,swipeStop:35,swipeJitter:.5,wowSteerRun:true,keepScreenAwake:true,axisMode:'snapshot',cameraMode:'screen',fastTouch114:true,noZones125:true,wowLegacySwipe124:true};
+ const saved={positions:pos,swipeGain:4,size:1.25,opacity:.35,wowMoveSize:1.25,wowJumpSize:1,verticalRatio:.65,wowSwipeThreshold:4,swipeStop:35,swipeJitter:.5,wowSteerRun:true,keepScreenAwake:true,axisMode:'snapshot',cameraMode:'screen',wowNativeLeftDrag190:true,fastTouch114:true,noZones125:true,wowLegacySwipe124:true};
  const {api}=boot('wow',saved);assert.ok(api.fixedProfile());for(const k of Object.keys(saved))assert.deepEqual(plain(api.settings[k]),saved[k],k);
  for(const p of ['cyberpunk','cyberdrive'])assert.ok(boot(p).api.fixedProfile());assert.equal(boot('wow').api.fixedProfile(),true);
  assert.ok(source.includes('wowSettings.hidden=true'));assert.ok(source.includes('mobileLayout.hidden=true'));assert.ok(source.includes('panel.append(recorder)'));assert.ok(source.includes("if(wowNativeUi())setWowUiMode(false);reset();edit=!edit"));
 });
 
 test('WoW legacy swipe passes native pointer and touch release; suppresses only stray left click',()=>{
- const {api,touch,pointer,advance,target,mouseEvents}=boot('wow');api.activate();
+ const {api,touch,pointer,advance,target,mouseEvents}=boot('wow',{cameraMode:'screen',wowNativeLeftDrag190:true});api.activate();
  assert.ok(!pointer('pointerdown',100,100,1,target).prevented);touch('touchstart',100,100);
  advance(30);assert.ok(pointer('pointermove',150,100,1,target).prevented);assert.ok(touch('touchmove',150,100).prevented);assert.equal(api.cameraClaimed,true);
  assert.ok(!pointer('pointerup',150,100,1,target).prevented);assert.ok(!touch('touchend',150,100).prevented);assert.equal(api.cameraClaimed,false);
@@ -571,7 +571,7 @@ test('WoW legacy swipe passes native pointer and touch release; suppresses only 
  for(const type of ['mousedown','mouseup','contextmenu','click']){const e=mouse(type,2);assert.ok(!e.defaultPrevented&&!e.stopped,type);}
  assert.ok(mouse('click',0).defaultPrevented);
 });
-test('WoW records native holds instead of synthesizing right-click or controller pulses',()=>{const {api,touch,advance}=boot('wow');api.activate();api.startRecording();touch('touchstart',200,100);advance(900);touch('touchend',200,100);advance(100);api.stopRecording();assert.ok(api.report.touchRouting.some(e=>e.type==='native-hold-pass'));assert.ok(!api.report.touchRouting.some(e=>e.type==='item-right-down'));assert.doesNotMatch(source,/function beginItemRight\(|function queueItemUse\(|function pulseItemUse\(/);});
+test('WoW records native holds instead of synthesizing right-click or controller pulses',()=>{const {api,touch,advance}=boot('wow',{cameraMode:'screen',wowNativeLeftDrag190:true});api.activate();api.startRecording();touch('touchstart',200,100);advance(900);touch('touchend',200,100);advance(100);api.stopRecording();assert.ok(api.report.touchRouting.some(e=>e.type==='native-hold-pass'));assert.ok(!api.report.touchRouting.some(e=>e.type==='item-right-down'));assert.doesNotMatch(source,/function beginItemRight\(|function queueItemUse\(|function pulseItemUse\(/);});
 
 function rtcFixture(){
  let now=1000;
@@ -615,7 +615,7 @@ test('RTC observation is recording-scoped, discovers send-only channels and rese
 });
 test('RTC probe reports unavailable hooks and keeps normal recording functional',()=>{
  const {api,advance}=boot('wow');api.activate();api.startRecording();advance(30);api.btn(2,1);advance(120);api.btn(2,0);api.stopRecording();
- const report=api.report;assert.equal(report.scriptVersion,'1.1.189');assert.ok(Object.values(report.mouseTransport.hooks).every(x=>!x));assert.equal(report.mouseTransport.channels.length,0);
+ const report=api.report;assert.equal(report.scriptVersion,'1.1.190');assert.ok(Object.values(report.mouseTransport.hooks).every(x=>!x));assert.equal(report.mouseTransport.channels.length,0);
  assert.deepEqual(plain(report.touchRouting.filter(x=>x.type==='controller-button').map(x=>[x.button,x.pressed])),[[2,true],[2,false]]);
 });
 test('RTC observer bounds channel inventory and time windows without modifying send behavior',()=>{
@@ -752,7 +752,7 @@ test('WoW starts in gameplay with a shared native-touch switch',()=>{
  assert.ok(source.includes('Hide Toolbar'));
 });
 
-test('Preview version and recovery settings remain visible even for fixed profiles',()=>{assert.ok(source.includes("Touch controls · v1.1.189"));assert.ok(source.includes('panel.append(recoveryPanel)'));assert.ok(!source.includes('advanced.append(recoveryPanel)'));});
+test('Preview version and recovery settings remain visible even for fixed profiles',()=>{assert.ok(source.includes("Touch controls · v1.1.190"));assert.ok(source.includes('panel.append(recoveryPanel)'));assert.ok(!source.includes('advanced.append(recoveryPanel)'));});
 
 test('Only WoW Forever and Cyberpunk modes are selectable; retired selection safely falls back',()=>{for(const p of ['starfield','witcher','standard','wowretail']){const {api,storage}=boot(p);assert.equal(api.profile,'wow');assert.equal(storage.get('cloud-touch-profile-v110'),'wow');assert.deepEqual(Object.keys(api.configs),names);}assert.ok(source.includes("[['wow','WoW Forever'],['cyberpunk','Cyberpunk 2077 — On foot'],['cyberdrive','Cyberpunk 2077 — Driving']]"));});
 
@@ -878,7 +878,7 @@ test('V217 timed-out inventory gesture cannot create an orphan remote mouse down
 
 test('V218 duplicate end with stray coordinates does not cancel a qualified release',()=>{const {api}=boot();let now=0;const sent=[],dc={};let finish;const b=api.createWowHoldBridge(()=>now,()=>true,()=>{},(fn,ms)=>{if(ms===100)finish=fn;return ms;},()=>{});const feed=p=>b.observe(dc,api.identifyInputFrame(p),p,q=>sent.push(q));b.begin(1,80,50,{left:0,top:0,width:100,height:100});now=30;feed(testInputFrame('absolute'));feed(testInputFrame('down'));now=700;b.end(1,80,50);b.end(1,20,20);assert.equal(feed(testInputFrame('up')),true);now=800;finish();assert.deepEqual(plain(sent.map(p=>api.identifyInputFrame(p).button)),[3,3]);});
 
-test('V219 disabling the WoW hold bridge leaves native touch interaction eligible',()=>{const {api}=boot('wow',{wowHoldEnabled:false});api.activate();assert.equal(api.wowHoldEligible(),false);assert.ok(api.screenActive());assert.ok(source.includes("check('Hold inventory item to right-click','wowHoldEnabled',panel)"));});
+test('V219 disabling the WoW hold bridge leaves native touch interaction eligible',()=>{const {api}=boot('wow',{wowHoldEnabled:false});api.activate();assert.equal(api.wowHoldEligible(),false);assert.equal(api.screenActive(),false);assert.ok(api.canControl());assert.ok(source.includes("check('Hold inventory item to right-click','wowHoldEnabled',panel)"));});
 
 test('V220 WoW camera mode setting is available and native mode leaves surface swipes untouched',()=>{const {api,touch,advance}=boot('wow',{cameraMode:'native'});api.activate();touch('touchstart',220,140,1);advance(30);const q=touch('touchmove',280,140,1);assert.ok(!q.prevented&&!q.stopped);assert.equal(api.cameraClaimed,false);assert.ok(source.includes('controls.cameraMode.parentElement.hidden=!isWoW()'));});
 
@@ -1011,8 +1011,8 @@ test('V187C essential driving profile retains steering pedals handbrake exit and
 test('V187D essential Cyberpunk retains combat and menus, excludes generic D-pad extras',()=>{const {api}=boot('cyberpunk');const ids=api.activeConfig().map(c=>c[0]);assert.ok(['cp_aim','cp_jump','cp_use','cp_dash','cp_crouch','cp_sprint','cp_scan','cp_gadget','cp_weapon','cp_heal','cp_menu','cp_view'].every(x=>ids.includes(x)));assert.ok(!ids.some(x=>['cp_up','cp_down','cp_left','cp_right'].includes(x)));});
 test('V187E native mouse mode passes tap and drag events and leaves gamepad neutral in all profiles',()=>{for(const p of names){const {api,touch,pointer,target,advance}=boot(p);api.activate();api.btn(7,1);api.setAxis(.5);api.setVisible(false);assert.ok(api.nativeSurfaceMode());for(const [type,x,y] of [['pointerdown',260,120],['pointermove',295,128],['pointerup',295,128]]){const e=pointer(type,x,y,1,target);assert.ok(!e.prevented&&!e.stopped);}for(const [type,x,y] of [['touchstart',260,120],['touchmove',295,128],['touchend',295,128]]){const e=touch(type,x,y,1);assert.ok(!e.prevented&&!e.stopped);advance(20);}assert.deepEqual(plain(api.read().find(Boolean).axes),[0,0,0,0]);assert.ok(api.read().find(Boolean).buttons.every(b=>!b.pressed));assert.equal(api.wowHoldEligible(),p==='wow');}});
 test('V187F ordinary WoW tap drift within eight pixels is not converted to camera',()=>{const {api,touch,advance}=boot('wow');api.activate();touch('touchstart',250,140,1);advance(40);const e=touch('touchmove',256,143,1);assert.ok(!e.prevented&&!e.stopped);assert.equal(api.cameraClaimed,false);assert.deepEqual(plain(api.read().find(Boolean).axes),[0,0,0,0]);assert.ok(!touch('touchend',256,143,1).prevented);});
-test('V187G deliberate WoW swipe still turns camera and stops on release',()=>{const {api,touch,advance}=boot('wow');api.activate();touch('touchstart',250,140,1);advance(40);touch('touchmove',267,142,1);assert.ok(api.cameraClaimed);assert.notEqual(api.read().find(Boolean).axes[2],0);touch('touchend',267,142,1);assert.equal(api.read().find(Boolean).axes[2],0);});
-test('V187H mouse-tap tolerance remains independently configurable',()=>{const {api,touch,advance}=boot('wow',{wowMouseSlop:14});api.activate();touch('touchstart',250,140,1);advance(40);touch('touchmove',261,140,1);assert.equal(api.cameraClaimed,false);touch('touchmove',266,140,1);assert.ok(api.cameraClaimed);});
+test('V187G deliberate WoW swipe still turns camera and stops on release',()=>{const {api,touch,advance}=boot('wow',{cameraMode:'screen',wowNativeLeftDrag190:true});api.activate();touch('touchstart',250,140,1);advance(40);touch('touchmove',267,142,1);assert.ok(api.cameraClaimed);assert.notEqual(api.read().find(Boolean).axes[2],0);touch('touchend',267,142,1);assert.equal(api.read().find(Boolean).axes[2],0);});
+test('V187H mouse-tap tolerance remains independently configurable',()=>{const {api,touch,advance}=boot('wow',{wowMouseSlop:14,cameraMode:'screen',wowNativeLeftDrag190:true});api.activate();touch('touchstart',250,140,1);advance(40);touch('touchmove',261,140,1);assert.equal(api.cameraClaimed,false);touch('touchmove',266,140,1);assert.ok(api.cameraClaimed);});
 test('V187I weapon wheel is directly accessible without a context toolbar',()=>{const {api,pointer,advance}=boot('cyberpunk');api.activate();const e=api.fakeButton('cp_weapon'),pad=()=>api.read().find(Boolean);pointer('pointerdown',380,210,1,e);advance(220);pointer('pointermove',445,210,1,e);assert.equal(pad().axes[2],1);pointer('pointerup',445,210,1,e);assert.equal(pad().axes[2],0);assert.ok(!pad().buttons[3].pressed);});
 test('V187J mouse transport rejects a near but mismatched native absolute position',()=>{const {api}=boot();let now=0;const b=api.createWowHoldBridge(()=>now,()=>true,()=>{},()=>1,()=>{}),dc={};b.begin(1,62,50,{left:0,top:0,width:100,height:100});now=25;b.observe(dc,api.identifyInputFrame(testInputFrame('absolute')),testInputFrame('absolute'),()=>{});assert.equal(b.observe(dc,api.identifyInputFrame(testInputFrame('down')),testInputFrame('down'),()=>{}),false);});
 test('V187K native mouse hold remains available when overlay hidden, but not during layout editing',()=>{const {api}=boot();api.activate();api.setVisible(false);assert.ok(api.wowHoldEligible());api.setEditing(true);assert.equal(api.wowHoldEligible(),false);});
@@ -1047,4 +1047,31 @@ test('V189 verified early click restores both left events if the finger drags',(
 });
 test('V189 no verified native mouse packet means no invented right click',()=>{
  const {api,touch,advance,mouseEvents}=boot();api.activate();touch('touchstart',400,150,1,null,true);advance(800);touch('touchend',400,150,1,null,true);advance(400);assert.equal(mouseEvents.length,0);
+});
+
+test('V190 Forever defaults to native left-drag while retaining gameplay overlay and right hold',()=>{
+ const {api,touch,pointer,target,advance}=boot();api.activate();assert.equal(api.settings.cameraMode,'native');assert.ok(api.wowHoldEligible());assert.ok(api.canControl());assert.equal(api.screenActive(),false);assert.equal(api.nativeSurfaceMode(),false);
+ for(const [type,x,y] of [['pointerdown',250,130],['pointermove',295,150],['pointerup',295,150]]){const e=pointer(type,x,y,1,target);assert.ok(!e.prevented&&!e.stopped);}
+ for(const [type,x,y] of [['touchstart',250,130],['touchmove',295,150],['touchend',295,150]]){const e=touch(type,x,y,1,null,true);assert.ok(!e.prevented&&!e.stopped);advance(40);}
+ assert.equal(api.cameraClaimed,false);assert.deepEqual(plain(api.read().find(Boolean).axes),[0,0,0,0]);const e=api.fakeButton('jump');pointer('pointerdown',380,200,9,e);assert.ok(api.read().find(Boolean).buttons[0].pressed);pointer('pointerup',380,200,9,e);assert.ok(!api.read().find(Boolean).buttons[0].pressed);
+});
+test('V190 one-time migration preserves layout calibration and explicit camera choices',()=>{
+ const old=boot('wow',{cameraMode:'screen',swipeGain:3,positions:{jump:[80,70]}}).api.settings;assert.equal(old.cameraMode,'native');assert.equal(old.swipeGain,3);assert.deepEqual(plain(old.positions.jump),[80,70]);assert.equal(boot('wow',{cameraMode:'screen',wowNativeLeftDrag190:true}).api.settings.cameraMode,'screen');for(const mode of ['swipe','joystick','native'])assert.equal(boot('wow',{cameraMode:mode}).api.settings.cameraMode,mode);assert.equal(boot('cyberpunk').api.settings.cameraMode,'screen');
+});
+test('V190 trusted drag restores buffered native left down before movement and native up on release',()=>{
+ const {api,touch,advance}=boot();api.activate();const dc={},sent=[];const feed=p=>{if(!api.wowHoldBridge.observe(dc,api.identifyInputFrame(p),p,q=>sent.push(q)))sent.push(p);};
+ touch('touchstart',400,150,1,null,true);advance(20);feed(testInputFrame('absolute'));feed(testInputFrame('down'));assert.equal(sent.length,1);advance(50);assert.ok(!touch('touchmove',425,150,1,null,true).prevented);assert.equal(api.identifyInputFrame(sent[1]).button,1);feed(testInputFrame('absolute'));advance(200);touch('touchend',425,150,1,null,true);feed(testInputFrame('up'));assert.deepEqual(plain(sent.map(p=>api.identifyInputFrame(p).kind)),['mouse-absolute','mouse-down','mouse-absolute','mouse-up']);assert.equal(api.identifyInputFrame(sent[3]).button,1);
+});
+test('V190 early complete native pair keeps left down held during drag until finger release',()=>{
+ const {api,touch,advance}=boot();api.activate();const dc={},sent=[];const feed=p=>{if(!api.wowHoldBridge.observe(dc,api.identifyInputFrame(p),p,q=>sent.push(q)))sent.push(p);};
+ touch('touchstart',400,150,1,null,true);advance(20);feed(testInputFrame('absolute'));feed(testInputFrame('down'));feed(testInputFrame('up'));advance(750);assert.ok(!touch('touchmove',425,150,1,null,true).prevented);assert.equal(sent.length,2);assert.equal(api.identifyInputFrame(sent[1]).button,1);feed(testInputFrame('absolute'));advance(200);assert.equal(sent.length,3);touch('touchend',425,150,1,null,true);assert.deepEqual(plain(sent.map(p=>api.identifyInputFrame(p).kind)),['mouse-absolute','mouse-down','mouse-absolute','mouse-up']);assert.equal(api.identifyInputFrame(sent[3]).button,1);advance(31000);assert.equal(sent.length,4);
+});
+test('V190 cancel or reset releases a restored left drag exactly once',()=>{
+ for(const why of ['touchcancel','reset']){const {api,touch,advance}=boot();api.activate();const dc={},sent=[];const feed=p=>{if(!api.wowHoldBridge.observe(dc,api.identifyInputFrame(p),p,q=>sent.push(q)))sent.push(p);};touch('touchstart',400,150,1,null,true);advance(20);feed(testInputFrame('absolute'));feed(testInputFrame('down'));feed(testInputFrame('up'));advance(80);touch('touchmove',430,150,1,null,true);assert.equal(sent.length,2);if(why==='reset')api.reset();else touch('touchcancel',430,150,1,null,true);assert.deepEqual(plain(sent.slice(1).map(p=>api.identifyInputFrame(p).button)),[1,1]);advance(31000);assert.equal(sent.length,3);}
+});
+
+test('V190 optional screen-swipe camera also releases a restored left drag on touchend',()=>{
+ const {api,touch,advance}=boot('wow',{cameraMode:'screen',wowNativeLeftDrag190:true});api.activate();const dc={},sent=[];const feed=p=>{if(!api.wowHoldBridge.observe(dc,api.identifyInputFrame(p),p,q=>sent.push(q)))sent.push(p);};
+ touch('touchstart',400,150,1,null,true);advance(20);feed(testInputFrame('absolute'));feed(testInputFrame('down'));feed(testInputFrame('up'));advance(80);touch('touchmove',425,150,1,null,true);assert.ok(api.cameraClaimed);assert.equal(sent.length,2);
+ touch('touchend',425,150,1,null,true);assert.equal(api.cameraClaimed,false);assert.deepEqual(plain(sent.slice(1).map(p=>api.identifyInputFrame(p).button)),[1,1]);advance(31000);assert.equal(sent.length,3);
 });
