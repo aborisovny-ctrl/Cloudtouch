@@ -1,5 +1,10 @@
 # Changelog
 
+## Gameplay preview 1.1.190 — native left drag and stationary right-click
+- One-time WoW Forever migration from screen swipe to existing native GeForce NOW camera mode, retaining saved control positions and calibration; other explicitly selected camera modes remain unchanged. Screen swipe is still selectable. Gameplay buttons remain enabled.
+- Preserve native left-down through a drag when an early complete mouse pair was buffered; release left-up on finger lift, cancellation, reset or safety timeout. Stationary hold-to-right-click and short left-click remain unchanged.
+- Six new simulated checks, including default native touch routing, migration, mouse down/move/up ordering, and cancellation in native and optional screen-swipe modes. All 236 simulated checks passed. No companion or Cyberpunk changes. Actual native camera, inventory and interface drag behavior depends on GeForce NOW and game input support and needs device validation.
+
 ## Gameplay preview 1.1.189 — stationary hold right-click only
 - Preserve an early verified native left-click pair until touch release; a qualified stationary hold emits one right-click pair, while short taps restore the original left pair and cancellation discards it. Refresh the generated timestamps to account for the buffered interval.
 - Five focused checks added, including the actual registered touch listeners with simulated trusted events. All 230 simulated regression checks passed. No camera, layout, companion or legacy changes. The separate unfinished 1.1.188 branch was not merged. Actual iPhone/GeForce NOW recognition still needs device validation.
