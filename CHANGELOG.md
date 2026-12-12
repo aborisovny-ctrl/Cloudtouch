@@ -1,5 +1,9 @@
 # Changelog
 
+## Gameplay preview 1.1.189 — stationary hold right-click only
+- Preserve an early verified native left-click pair until touch release; a qualified stationary hold emits one right-click pair, while short taps restore the original left pair and cancellation discards it. Refresh the generated timestamps to account for the buffered interval.
+- Five focused checks added, including the actual registered touch listeners with simulated trusted events. All 230 simulated regression checks passed. No camera, layout, companion or legacy changes. The separate unfinished 1.1.188 branch was not merged. Actual iPhone/GeForce NOW recognition still needs device validation.
+
 ## Gameplay preview 1.1.187 — essential controls and precise native mouse touch
 - Remove the full Xbox-style controller panel, shortcut palettes, optional targeting/modifier controls, generic D-pad extras and their toolbar entry points. Keep functional gameplay controls, existing layout preferences and controller transport.
 - Shared eye toggle exposes native mouse/touch interaction for all profiles; gamepad output stays neutral while the overlay is hidden. Forever inventory hold remains available in native mode.
