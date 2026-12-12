@@ -1069,3 +1069,9 @@ test('V190 early complete native pair keeps left down held during drag until fin
 test('V190 cancel or reset releases a restored left drag exactly once',()=>{
  for(const why of ['touchcancel','reset']){const {api,touch,advance}=boot();api.activate();const dc={},sent=[];const feed=p=>{if(!api.wowHoldBridge.observe(dc,api.identifyInputFrame(p),p,q=>sent.push(q)))sent.push(p);};touch('touchstart',400,150,1,null,true);advance(20);feed(testInputFrame('absolute'));feed(testInputFrame('down'));feed(testInputFrame('up'));advance(80);touch('touchmove',430,150,1,null,true);assert.equal(sent.length,2);if(why==='reset')api.reset();else touch('touchcancel',430,150,1,null,true);assert.deepEqual(plain(sent.slice(1).map(p=>api.identifyInputFrame(p).button)),[1,1]);advance(31000);assert.equal(sent.length,3);}
 });
+
+test('V190 optional screen-swipe camera also releases a restored left drag on touchend',()=>{
+ const {api,touch,advance}=boot('wow',{cameraMode:'screen',wowNativeLeftDrag190:true});api.activate();const dc={},sent=[];const feed=p=>{if(!api.wowHoldBridge.observe(dc,api.identifyInputFrame(p),p,q=>sent.push(q)))sent.push(p);};
+ touch('touchstart',400,150,1,null,true);advance(20);feed(testInputFrame('absolute'));feed(testInputFrame('down'));feed(testInputFrame('up'));advance(80);touch('touchmove',425,150,1,null,true);assert.ok(api.cameraClaimed);assert.equal(sent.length,2);
+ touch('touchend',425,150,1,null,true);assert.equal(api.cameraClaimed,false);assert.deepEqual(plain(sent.slice(1).map(p=>api.identifyInputFrame(p).button)),[1,1]);advance(31000);assert.equal(sent.length,3);
+});
