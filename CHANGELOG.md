@@ -5,7 +5,7 @@
 - Shared eye toggle exposes native mouse/touch interaction for all profiles; gamepad output stays neutral while the overlay is hidden. Forever inventory hold remains available in native mode.
 - Improve Forever tap-versus-camera separation using an adjustable 4–16 px tap tolerance (default 8 px); match verified inventory mouse positions against the initial and current fingertip, and discard unmatched buffered mouse-down on timeout.
 - Direct Cyberpunk weapon-wheel hold and drag replaces the separate context toolbar. Fire is shown only by explicit preference or when double-tap firing is disabled. Remove Xbox prompt labels from visible controls.
-- 15 obsolete controller UI tests retired, 13 focused checks added, related assertions updated. 224/224 simulated regression checks passed. Actual iPhone Safari touch accuracy and GeForce NOW remote input still require device validation. Companion layout catalog and legacy script unchanged.
+- 15 obsolete controller UI tests retired, 14 focused checks added, related assertions updated. 225/225 simulated regression checks passed. Actual iPhone Safari touch accuracy and GeForce NOW remote input still require device validation. Companion layout catalog and legacy script unchanged.
 
 ## Gameplay preview 1.1.87–1.1.186 — 100 sequential versioned cycles
 - 1.1.87–1.1.96: Independent manual/gesture fire ownership; neutral hidden output; reused touch/pointer cleanup; finite axes; saved-layout revision and ownership validation.
