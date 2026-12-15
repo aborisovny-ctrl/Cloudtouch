@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         Cloud Touch — WoW / FPS / Action RPG
 // @namespace    local.wow.touch
-// @version      1.1.193
+// @version      1.1.194
 // @description  Manual touch controller for WoW Forever, WoW Retail and Cyberpunk 2077 on GeForce NOW.
 // @match        https://play.geforcenow.com/*
 // @match        https://*.geforcenow.com/*
@@ -471,7 +471,7 @@
   let stamp = performance.now(), enabled = false, polls = 0, installed = false, edit = false, visible = false;
   let slot = 0, root, hud, status, panel, diagnostics, modeButton;
   let fadeDeadline=0;let autoRunning=false, autoNode, layoutStatus, lab=false, labReadout, labButton, fadeTimer, previousPollAt=null, pollInterval=null, labPeaks=[0,0,0,0], labButtons=new Set();
-  const wheelMode=false;let chatMode=false;
+  const wheelMode=false,chatMode=false;
   const wowNativeUi=()=>isWoW()&&wowUiMode;
   const canControl=()=>!document.hidden&&!nativeSurfaceMode()&&(lab||(enabled&&visible&&(!panel||panel.hidden)));
   const fixedProfile=()=>isWoW()||isCyber();
@@ -523,7 +523,7 @@
     }
     return {profile:last?.profile||null,windowMs:ms,samples:rows.length,pollsPerSecond:ms?Math.round(polls*1000/ms):null,axisMeanMs:axisMean,steeringPollMeanMs:steerMean,steeringEventAgeMeanMs:total('steerEventAgeCount')?round(total('steerEventAgeSum')/total('steerEventAgeCount')):null,steeringHandlerMeanMs:steerEvents?round(total('steerHandlerSum')/steerEvents):null,steeringOverwritten:total('steerOverwritten'),steeringTimestampAnomalies:Object.fromEntries(['missing','future','over1000','regressed','duplicate','epochConverted'].map(k=>[k,rows.reduce((n,s)=>n+(s.steerTimestampAnomalies?.[k]||0),0)])),releasedPresses:press,missedPresses:missed,videoFps:fps,videoDropPct:dropPct,cameraSaturationPct:saturation,findings};
   }
-  function buildReport(r,complete,reason){return {format:'cloud-touch-diagnostics-v2',scriptVersion:'1.1.193',complete,reason,durationMs:Math.round(performance.now()-r.start),samplePeriodMs:DIAG_INTERVAL,histogramUpperBoundsMs:limits,initial:r.initial,final:recordConfig(),configChanges:r.configChanges,markers:r.markers,sessionEvents:r.sessionEvents||[],touchRouting:r.touchRouting||[],touchRoutingOmitted:r.touchRoutingOmitted||0,mouseTransport:rtcProbe.snapshot(),samples:r.samples,recentAnalysis:analyzeRecent(r.samples),unfinishedButtonPresses:r.press.map(p=>!!p),limitations:'Controller API polls and video statistics are local observations, not proof of remote input or end-to-end latency. Steering event timestamp age is a browser-clock estimate, not verified hardware or touch-delivery latency; invalid, future, >=1000ms and non-monotonic timestamps are counted separately. Touch events use the latest matching changedTouches entry; pointer coalescing is used only when a newer sample is exposed. Loop delay includes background throttling. Camera reversals can be intentional. Touch routing includes rounded stream-relative positions, local event types and routing decisions, not screenshots or remote input confirmation.'};}
+  function buildReport(r,complete,reason){return {format:'cloud-touch-diagnostics-v2',scriptVersion:'1.1.194',complete,reason,durationMs:Math.round(performance.now()-r.start),samplePeriodMs:DIAG_INTERVAL,histogramUpperBoundsMs:limits,initial:r.initial,final:recordConfig(),configChanges:r.configChanges,markers:r.markers,sessionEvents:r.sessionEvents||[],touchRouting:r.touchRouting||[],touchRoutingOmitted:r.touchRoutingOmitted||0,mouseTransport:rtcProbe.snapshot(),samples:r.samples,recentAnalysis:analyzeRecent(r.samples),unfinishedButtonPresses:r.press.map(p=>!!p),limitations:'Controller API polls and video statistics are local observations, not proof of remote input or end-to-end latency. Steering event timestamp age is a browser-clock estimate, not verified hardware or touch-delivery latency; invalid, future, >=1000ms and non-monotonic timestamps are counted separately. Touch events use the latest matching changedTouches entry; pointer coalescing is used only when a newer sample is exposed. Loop delay includes background throttling. Camera reversals can be intentional. Touch routing includes rounded stream-relative positions, local event types and routing decisions, not screenshots or remote input confirmation.'};}
   function persistReport(value){try{localStorage.setItem(DIAG_KEY,JSON.stringify(value));checkpointState='Saved on device';}catch(_){checkpointState='Local save unavailable; export before closing';}}
   function checkpoint(){if(recording){persistReport(buildReport(recording,false,'checkpoint'));recording.lastCheckpoint=performance.now();}}
   function sampleRecording(final=false){if(!recording)return;const r=recording,now=performance.now(),b=r.bucket,dt=now-r.lastSample;if(dt<5)return;const current=recordConfig(),signature=JSON.stringify(current);if(signature!==r.configSignature){if(r.configChanges.length<200)r.configChanges.push({tMs:Math.round(now-r.start),settings:current});r.configSignature=signature;}b.loopDelayMs=Math.max(0,dt-DIAG_INTERVAL);const view=window.visualViewport;let stream=null;try{const rect=streamBounds();if(rect)stream=[round(rect.width),round(rect.height)];}catch(_){}r.samples.push({tMs:Math.round(now-r.start),intervalMs:Math.round(dt),profile,contextMode,menuNavMode,enabled,lab,visible,dragMode:false,chatMode,wheelMode,menuMode,autoRunning,sessionBlocked:false,editing:edit,pageHidden:document.hidden,settingsOpen:!!panel&&!panel.hidden,axisMode:settings.axisMode,cameraMode:settings.cameraMode,swipeGain:settings.swipeGain,viewport:[innerWidth,innerHeight],visualViewport:view?[round(view.width),round(view.height),round(view.scale)]:null,streamSize:stream,streamRect:(()=>{const q=streamBounds();return q?[round(q.left),round(q.top),round(q.width),round(q.height)]:null;})(),orientation:innerWidth>innerHeight?'landscape':'portrait',...b,pollGapMax:round(b.pollGapMax),axisReadMean:b.axisReadSamples?round(b.axisReadSum/b.axisReadSamples):null,axisReadMax:round(b.axisReadMax),axisReadSum:undefined,axisPeak:b.axisPeak.map(round),axisAbsSum:b.axisAbsSum.map(round),buttonHoldTotalMs:b.buttonHoldTotalMs.map(round),buttonFirstReadTotalMs:b.buttonFirstReadTotalMs.map(round),buttonFirstReadMaxMs:b.buttonFirstReadMaxMs.map(round),axes:axes.map(round),video:videoStats(r)});r.lastSample=now;r.bucket=newBucket();if(!final&&(now-r.start>=DIAG_MAX||r.samples.length>=600)){stopRecording('time-limit',false);return;}if(now-r.lastCheckpoint>=10000)checkpoint();recordRefresh();}
@@ -1072,8 +1072,88 @@ if(!g.claimed){if(Math.hypot(x-g.startX,y-g.startY)<swipeThreshold()||(isWoW()&&
     for(const type of ['touchstart','touchmove','touchend','touchcancel']) e.addEventListener(type,ev=>ev.stopPropagation(),{passive:true});
   }
 
-  function validChatLine(text){return typeof text==='string'&&text.trim().length>0&&text.length<=255&&!/[\r\n]/.test(text);}
-  function isChatFieldLabel(text){return /\b(chat|message|keyboard|paste|text entry|text input)\b/i.test(text)&&!/\b(password|passcode|username|user name|email|login|log in|sign in|account|search|verification|security|payment)\b/i.test(text);}
+  const retailSetupSteps = [
+  {
+    "title": "Before setup",
+    "detail": "Leave combat. Back up Blizzard Edit Mode and ConsolePort profiles. Do not reset existing profiles or keybinds.",
+    "command": ""
+  },
+  {
+    "title": "Enable native gamepad",
+    "detail": "Paste in Retail chat. In Options enable Interact Key. Keep Cloud Touch camera mode Native.",
+    "command": "/console GamePadEnable 1"
+  },
+  {
+    "title": "ConsolePort settings",
+    "detail": "Open settings; if command is unrecognized, use addon compartment/minimap or Esc > Options > AddOns. Back up the existing profile.",
+    "command": "/cp config"
+  },
+  {
+    "title": "ConsolePort controls",
+    "detail": "Bind A to Jump and X to Interact With Target (or your selected Cloud Touch button). Keep left-stick movement. Disable separate ConsolePort action bars and cursor emulation if they conflict with native touch or Bartender. Keep core controller support. Move or hide central menu strip if available.",
+    "command": ""
+  },
+  {
+    "title": "Bartender profile",
+    "detail": "In Profiles create Cloud Touch Retail and copy your existing profile into it. Select this exact name. Lua edits below silently skip if in combat or wrong profile. If Lua is blocked, use the manual settings in each step.",
+    "command": "/bt"
+  },
+  {
+    "title": "Bartender main bar shape",
+    "detail": "Bar 1: two rows, spacing 5. Preserve button count, paging and spells.",
+    "command": "/run local d=Bartender4 and Bartender4.db;if InCombatLockdown() or not d or d:GetCurrentProfile()~=\"Cloud Touch Retail\" then return end;local b=d:GetNamespace(\"ActionBars\").profile.actionbars[1];b.rows=2;b.padding=5"
+  },
+  {
+    "title": "Bartender main bar size",
+    "detail": "Scale 1.2; show empty button grid. Adjust manually if too large.",
+    "command": "/run local d=Bartender4 and Bartender4.db;if InCombatLockdown() or not d or d:GetCurrentProfile()~=\"Cloud Touch Retail\" then return end;local b=d:GetNamespace(\"ActionBars\").profile.actionbars[1];b.position.scale=1.2;b.showgrid=true"
+  },
+  {
+    "title": "Bartender position",
+    "detail": "Lower-right starting position. Unlock and drag to avoid Cloud Touch Jump/Interact; offsets depend on UI scale.",
+    "command": "/run local d=Bartender4 and Bartender4.db;if InCombatLockdown() or not d or d:GetCurrentProfile()~=\"Cloud Touch Retail\" then return end;local b=d:GetNamespace(\"ActionBars\").profile.actionbars[1].position;b.point=\"BOTTOMRIGHT\";b.x=-240;b.y=110"
+  },
+  {
+    "title": "Bartender apply",
+    "detail": "Apply profile changes outside combat. If blocked, use profile UI or reload after saving.",
+    "command": "/run local d=Bartender4 and Bartender4.db;if InCombatLockdown() or not d or d:GetCurrentProfile()~=\"Cloud Touch Retail\" then return end;Bartender4:UpdateModuleConfigs()"
+  },
+  {
+    "title": "Bartender other bars",
+    "detail": "Use a separate enabled bar for secondary spells and another for utility/mounts. Two rows, scale 1.0–1.2; position above or left of main bar. Do not alter paging or hide stance/pet/vehicle buttons. Move Micro Menu away from center, keep bags accessible, then lock bars.",
+    "command": "/bt"
+  },
+  {
+    "title": "Leatrix Plus",
+    "detail": "Automation: enable automatic repairs and junk selling (review exclusions). Optionally enable quest acceptance/turn-in; review rewards. Enable larger quest text, enhanced minimap and combined addon buttons if available. Avoid conflicting bag/bar options.",
+    "command": "/ltp"
+  },
+  {
+    "title": "Bagnon settings",
+    "detail": "Frame Settings > Inventory: 8–10 columns, item scale about 125%, quality borders, search and automatic vendor opening if available. Position center-right without covering movement.",
+    "command": "/bgn options"
+  },
+  {
+    "title": "Bagnon inventory test",
+    "detail": "Open bags; test tap, left-drag and stationary hold/release. Verify bank and vendor behavior.",
+    "command": "/bgn bags"
+  },
+  {
+    "title": "Blizzard damage meter",
+    "detail": "Enable native meter. If command fails: Esc > Options > Gameplay Enhancements > Damage Meter.",
+    "command": "/console damageMeterEnabled 1"
+  },
+  {
+    "title": "Blizzard Edit Mode",
+    "detail": "Esc > Edit Mode. Duplicate your layout. Player/target frames upper-left, minimap upper-right, quest tracker right, compact meter below minimap, chat bottom-left. Keep center clear. Use built-in quest tracking and map waypoints; no TomTom or Details.",
+    "command": ""
+  },
+  {
+    "title": "Finalize",
+    "detail": "Save and lock bars. Reload only if needed; test movement, Jump, Interact, abilities and inventory. Restore previous Bartender profile and Blizzard layout if unsuitable.",
+    "command": "/reload"
+  }
+];
   function mount(){
     if(root||!document.body)return;
     root=make('div');root.id='wow-touch-host';root.style.cssText='position:fixed;inset:0;z-index:2147483647;pointer-events:none;';
@@ -1138,48 +1218,32 @@ if(!g.claimed){if(Math.hypot(x-g.startX,y-g.startY)<swipeThreshold()||(isWoW()&&
     const modeHint=make('div','context-hint');modeHint.hidden=true;sh.append(modeHint);
 
     bar.append(power,eye,vehicleButton,markerButton,gear);sh.append(bar);
-    panel=make('div','panel');panel.hidden=true;const head=make('div','line');head.append(make('h2','','Touch controls · v1.1.193'),iconButton('close','Close settings',()=>{panel.hidden=true;sync();}));panel.append(head);status=make('div','status');panel.append(status);
-    // Explicit, manual chat entry: never auto-submit or send guessed remote key packets.
-    const chatDetails=make('details');chatDetails.append(make('summary','','Chat / addon commands (experimental)'));
-    const chatText=make('textarea');chatText.value='/bt';chatText.maxLength=20000;chatText.setAttribute('aria-label','WoW chat command or addon import text');chatText.setAttribute('autocomplete','off');chatText.setAttribute('autocorrect','off');chatText.spellcheck=false;chatText.style.cssText='width:100%;min-height:65px;font-size:16px;user-select:text;-webkit-user-select:text;touch-action:auto;'; 
+    panel=make('div','panel');panel.hidden=true;const head=make('div','line');head.append(make('h2','','Touch controls · v1.1.194'),iconButton('close','Close settings',()=>{panel.hidden=true;sync();}));panel.append(head);status=make('div','status');panel.append(status);
+    // Copy-only setup library. Never simulate typing or submit a command.
+    const chatDetails=make('details');chatDetails.append(make('summary','','Chat / addon commands'));
+    const chatText=make('textarea');chatText.maxLength=20000;chatText.setAttribute('aria-label','Chat command or addon import text');chatText.setAttribute('autocomplete','off');chatText.setAttribute('autocorrect','off');chatText.spellcheck=false;chatText.style.cssText='width:100%;min-height:65px;font-size:16px;user-select:text;-webkit-user-select:text;touch-action:auto;';
     for(const type of ['keydown','keyup','keypress','input','beforeinput','paste'])chatText.addEventListener(type,e=>e.stopPropagation());
-    const chatStatus=make('div','hint','Open WoW chat first. Never use on login or account screens. Try typing is limited to one line of 255 characters; Copy also supports longer import text. You submit manually.');
-    chatStatus.setAttribute('role','status');let chatPending=null,chatTimer=null;
-    function stopChat(message){chatMode=false;chatPending=null;clearTimeout(chatTimer);chatTimer=null;if(message)chatStatus.textContent=message;}
-    function finishChat(message){stopChat(message);sync();}
-    function eligibleChatField(el){
-      if(!(el instanceof HTMLElement)||el===root||root.contains(el)||el.getRootNode()===sh)return false;
-      if(!(el instanceof HTMLTextAreaElement||el instanceof HTMLInputElement||el.isContentEditable)||el.disabled||el.readOnly||el.closest('[hidden],[inert],[aria-hidden="true"],form'))return false;
-      if(el instanceof HTMLInputElement&&el.type!=='text')return false;
-      const label=['aria-label','title','placeholder','name','id','autocomplete'].map(k=>el.getAttribute(k)||'').join(' ');
-      if(!isChatFieldLabel(label))return false;
-      const r=el.getBoundingClientRect(),style=getComputedStyle(el);
-      return r.width>=5&&r.height>=5&&style.display!=='none'&&style.visibility!=='hidden'&&Number(style.opacity)!==0&&el.getRootNode().activeElement===el;
+    const chatStatus=make('div','hint','Copy a command, close settings, open WoW chat and use GeForce NOW Paste. Submit manually.');chatStatus.setAttribute('role','status');
+    async function copySetupText(value,field){
+      if(!value.trim()){chatStatus.textContent='No command for this step; follow the instructions.';return;}
+      try{await navigator.clipboard.writeText(value);chatStatus.textContent='Copied. Close settings and use GeForce NOW Paste in the game. Verify before pressing Enter.';}
+      catch(_){field.focus();field.select();chatStatus.textContent='Use Copy in the iOS selection menu, then GeForce NOW Paste.';}
     }
-    document.addEventListener('click',ev=>{
-      if(!chatPending||!chatMode||!ev.isTrusted||document.hidden||!isWoW()||!panel.hidden)return;
-      if(ev.composedPath().includes(root))return;
-      const el=ev.composedPath().find(eligibleChatField);
-      if(!el)return;
-      const text=chatPending,old=el.isContentEditable?el.textContent:el.value;
-      if(old){finishChat('Field is not empty. Nothing changed; use Copy instead.');return;}
-      stopChat();let inserted=false;
-      try{inserted=document.execCommand('insertText',false,text);}catch(_){}
-      const next=el.isContentEditable?el.textContent:el.value;
-      finishChat(inserted||next===text?'Local insertion attempted. Verify the remote WoW chat before pressing Enter.':'Insertion unavailable. Use Copy and GeForce NOW Paste.');
-    },true);
-    document.addEventListener('visibilitychange',()=>{if(document.hidden&&chatMode)finishChat('Typing canceled because the page was hidden.');});
-    window.addEventListener('pagehide',()=>stopChat());
-    const tryChat=action('Try typing',()=>{
-      stopChat();if(!validChatLine(chatText.value)){chatStatus.textContent='Enter a single line of 1–255 characters, or use Copy.';return;}
-      reset('chat-entry');edit=false;hud.classList.remove('editing');visible=false;hud.hidden=true;panel.hidden=true;chatPending=chatText.value;chatMode=true;
-      chatStatus.textContent='Tap the native GeForce NOW keyboard text field. Nothing is submitted automatically.';
-      chatTimer=setTimeout(()=>finishChat('No verified text field found. Use Copy and GeForce NOW Paste.'),15000);sync();
-    });
-    const copyChat=action('Copy',async()=>{stopChat();if(!chatText.value.trim()){chatStatus.textContent='Enter text first.';return;}try{await navigator.clipboard.writeText(chatText.value);chatStatus.textContent='Copied. Open WoW chat or the import field and use GeForce NOW Paste.';}catch(_){chatText.focus();chatText.select();chatStatus.textContent='Use Copy in the iOS selection menu, then GeForce NOW Paste.';}});
-    chatDetails.append(chatText,tryChat,copyChat,chatStatus);panel.append(chatDetails);
+    const retailSetup=make('div'),stepSelect=make('select');stepSelect.setAttribute('aria-label','Retail interface setup step');
+    for(const [i,step] of retailSetupSteps.entries()){const o=make('option','',String(i+1)+'. '+step.title);o.value=String(i);stepSelect.append(o);}
+    const stepCount=make('div','hint'),stepDetail=make('div','hint'),stepCommand=make('textarea');stepCommand.readOnly=true;stepCommand.setAttribute('aria-label','Selected setup command');stepCommand.style.cssText='width:100%;min-height:64px;font-size:16px;user-select:text;-webkit-user-select:text;touch-action:auto;';
+    for(const type of ['keydown','keyup','keypress','input','beforeinput','paste'])stepCommand.addEventListener(type,e=>e.stopPropagation());
+    let setupIndex=0;
+    const copyStep=action('Copy command',()=>copySetupText(retailSetupSteps[setupIndex].command,stepCommand));
+    const previousStep=action('Previous',()=>{if(setupIndex>0){setupIndex--;renderSetupStep();}});
+    const nextStep=action('Next',()=>{if(setupIndex<retailSetupSteps.length-1){setupIndex++;renderSetupStep();}});
+    function renderSetupStep(){const step=retailSetupSteps[setupIndex];stepSelect.value=String(setupIndex);stepCount.textContent='Step '+(setupIndex+1)+' of '+retailSetupSteps.length;stepDetail.textContent=step.detail;stepCommand.value=step.command;stepCommand.hidden=!step.command;copyStep.disabled=!step.command;previousStep.disabled=setupIndex===0;nextStep.disabled=setupIndex===retailSetupSteps.length-1;chatStatus.textContent=step.command?'Copy, paste in WoW, verify, then advance.':'Manual setup step; advance after finishing.';}
+    stepSelect.addEventListener('change',()=>{const n=Number(stepSelect.value);if(Number.isInteger(n)&&n>=0&&n<retailSetupSteps.length){setupIndex=n;renderSetupStep();}});
+    retailSetup.append(make('h3','','Retail interface setup'),stepSelect,stepCount,stepDetail,stepCommand,copyStep,previousStep,nextStep);renderSetupStep();
+    const copyChat=action('Copy custom text',()=>copySetupText(chatText.value,chatText));
+    chatDetails.append(retailSetup,make('h3','','Custom command / import'),chatText,copyChat,chatStatus);panel.append(chatDetails);
     const profileLabel=make('label','','Game / control profile');const profileSelect=make('select');profileSelect.setAttribute('aria-label','Game / control profile');for(const [value,label] of [['wow','WoW Forever'],['wowretail','WoW Retail'],['cyberpunk','Cyberpunk 2077 — On foot'],['cyberdrive','Cyberpunk 2077 — Driving']]){const o=make('option','',label);o.value=value;profileSelect.append(o);}profileSelect.value=profile;profileLabel.append(profileSelect);panel.append(profileLabel);
-    function switchProfile(p){if(!profiles.includes(p)||profile===p)return;stopChat();reset('profile-switch');save();profile=p;wowUiMode=false;menuMode=false;contextMode='gameplay';menuNavMode='dialogue';profileSelect.value=p;settings=loadProfile(profile);config=activeConfig();extras=false;edit=false;hud.classList.remove('editing');for(const [k,e] of Object.entries(controls)){if(e.type==='checkbox')e.checked=!!settings[k];else e.value=settings[k];}save();layout();sync();}profileSelect.addEventListener('change',()=>switchProfile(profileSelect.value));switchAfterExit=()=>{if(profile==='cyberdrive')switchProfile('cyberpunk');};
+    function switchProfile(p){if(!profiles.includes(p)||profile===p)return;reset('profile-switch');save();profile=p;wowUiMode=false;menuMode=false;contextMode='gameplay';menuNavMode='dialogue';profileSelect.value=p;settings=loadProfile(profile);config=activeConfig();extras=false;edit=false;hud.classList.remove('editing');for(const [k,e] of Object.entries(controls)){if(e.type==='checkbox')e.checked=!!settings[k];else e.value=settings[k];}save();layout();sync();}profileSelect.addEventListener('change',()=>switchProfile(profileSelect.value));switchAfterExit=()=>{if(profile==='cyberdrive')switchProfile('cyberpunk');};
     const controls={};const sliderReadouts=new Map();
     function slider(label,k,min,max,step,host=panel){const l=make('label','',label);const i=make('input');i.type='range';i.min=min;i.max=max;i.step=step;i.value=settings[k];i.setAttribute('aria-label',label);const readout=make('span','','');const refresh=()=>{readout.textContent=i.value;i.setAttribute('aria-valuetext',i.value);};sliderReadouts.set(k,refresh);refresh();i.addEventListener('input',()=>{refresh();settings[k]=Number(i.value);if(k==='swipeGain')settings.sensitivity=settings.swipeGain;if(['size','opacity','wowMoveSize','wowJumpSize','cpDriveStickSize','cpWheelOpacity','cpWheelVisualScale','cpCombinedHeight','cpCombinedWidth'].includes(k))layout();});i.addEventListener('change',save);l.append(readout,i);host.append(l);controls[k]=i;}
     slider('Camera sensitivity','swipeGain',.4,4,.1);slider('Control size','size',.65,1.4,.05);slider('Control opacity','opacity',.2,1,.05);slider('Minimum digital tap (ms)','minimumTapMs',0,120,10);slider('Movement stick travel','moveTravel',.22,.55,.01);slider('Inventory hold (ms)','wowHoldMs',450,1000,50);slider('Inventory hold movement (px)','wowHoldTravel',8,20,1);slider('Mouse tap tolerance (px)','wowMouseSlop',4,16,1);slider('Aim sensitivity multiplier','cpAimScale',.2,1,.05);slider('Double-tap window (ms)','cpDoubleTap',180,400,10);slider('Double-tap distance (px)','cpTapDistance',40,120,5);slider('Weapon wheel travel (px)','cpRadialTravel',40,100,5);slider('Floating movement zone','cpMoveZone',.30,.60,.01);slider('Steering travel','cpSteerTravel',.35,1.8,.05);slider('Steering response','cpSteering',1,2.5,.05);slider('Throttle response','cpPedalCurve',.7,2,.05);slider('Brake travel','cpBrakeTravel',.5,1,.05);slider('Brake response','cpBrakeCurve',.5,2,.05);
@@ -1216,7 +1280,7 @@ if(!g.claimed){if(Math.hypot(x-g.startX,y-g.startY)<swipeThreshold()||(isWoW()&&
     recorder.append(recStatus,liveDetails,markerLabel,startRec,stopRec,copyRec,saveRec,clearRec,recText);panel.append(recorder);recordRefresh();
     diagnostics=make('div','hint');diagnostics.style.whiteSpace='pre-line';recorder.append(diagnostics);sh.append(panel);document.body.append(root);window.addEventListener('resize',()=>{reset('resize');layout();});visible=true;hud.hidden=false;layout();
     const done=iconButton('check','Finish editing',()=>{reset();edit=false;hud.classList.remove('editing');layout();sync();});done.hidden=true;bar.append(done);
-    function sync(){if(chatMode&&(!panel.hidden||!isWoW()))stopChat('Typing canceled.');chatDetails.hidden=!isWoW();for(const refresh of sliderReadouts.values())refresh();refreshScaleEditor();root.classList.toggle('wow-native-ui',wowNativeUi());wowUiHint.hidden=!isWoW();retailHint.hidden=profile!=='wowretail';witcherHint.hidden=profile!=='witcher';root.classList.toggle('cp-fade-extras',isCyber()&&settings.cpFadeExtras);modeHint.hidden=visible||!panel.hidden;modeHint.textContent=chatMode?'Chat entry armed · tap native keyboard field (15s)':'Native touch · tap eye to resume';root.classList.toggle('settings-open',!panel.hidden);root.classList.toggle('cyber-simple',isCyber());root.classList.toggle('cyber-labels',false);root.classList.toggle('witcher-simple',profile==='witcher');for(const k of ['swipeGain','size','opacity'])controls[k].parentElement.hidden=false;controls.cameraMode.parentElement.hidden=!isWoW();controls.wowHoldMs.parentElement.hidden=!isWoW()||settings.wowHoldEnabled===false;controls.wowHoldEnabled.parentElement.hidden=!isWoW();controls.wowHoldTravel.parentElement.hidden=!isWoW()||settings.wowHoldEnabled===false;controls.wowMouseSlop.parentElement.hidden=!isWoW();controls.wowInteractBinding.parentElement.hidden=!isWoW();controls.wowSteerRun.parentElement.hidden=!isWoW();controls.fadeControls.parentElement.hidden=!isWoW();controls.cpFadeExtras.parentElement.hidden=!isCyber();controls.cpAimToggle.parentElement.hidden=profile!=='cyberpunk';controls.cpScanToggle.parentElement.hidden=profile!=='cyberpunk';controls.cpDoubleTapFire.parentElement.hidden=profile!=='cyberpunk';controls.cpFireAlways.parentElement.hidden=profile!=='cyberpunk';controls.cpAimScale.parentElement.hidden=profile!=='cyberpunk';controls.cpDoubleTap.parentElement.hidden=profile!=='cyberpunk';controls.cpTapDistance.parentElement.hidden=profile!=='cyberpunk';controls.cpRadialTravel.parentElement.hidden=profile!=='cyberpunk';controls.cpMoveZone.parentElement.hidden=!isCyber();controls.moveTravel.parentElement.hidden=profile==='cyberdrive';controls.cpSteerTravel.parentElement.hidden=profile!=='cyberdrive';controls.cpSteering.parentElement.hidden=profile!=='cyberdrive';controls.cpPedalCurve.parentElement.hidden=profile!=='cyberdrive';controls.cpBrakeTravel.parentElement.hidden=profile!=='cyberdrive';controls.cpBrakeCurve.parentElement.hidden=profile!=='cyberdrive';controls.cpSprintBoundary.parentElement.hidden=profile!=='cyberpunk';controls.cpDragLook.parentElement.hidden=profile!=='cyberpunk';controls.deadzone.parentElement.hidden=profile==='cyberdrive';controls.moveCurve.parentElement.hidden=profile==='cyberdrive';controls.cpSteerDead.parentElement.hidden=profile!=='cyberdrive';controls.cpWheelFilter.parentElement.hidden=profile!=='cyberdrive';controls.cpWheelResponse.parentElement.hidden=profile!=='cyberdrive';controls.wowInteract.parentElement.hidden=!isWoW();controls.leftHanded.parentElement.hidden=!isWoW();controls.cpHudQuiet.parentElement.hidden=!isCyber();controls.cpExitSwitch.parentElement.hidden=profile!=='cyberdrive';controls.cpWheelVisualScale.parentElement.hidden=profile!=='cyberdrive';controls.axisMode.parentElement.hidden=false;advanced.hidden=fixedProfile();resetButton.hidden=false;editLabel.textContent=fixedProfile()?'Move controls':'Move / reset layout';mobileLayout.hidden=true;controls.autoRunButton.parentElement.hidden=!isWoW();wowSettings.hidden=true;if(!fadingEnabled()||edit||!visible){hud.classList.remove('idle');clearTimeout(fadeTimer);fadeTimer=null;}vehicleButton.hidden=menuMode||!['cyberpunk','cyberdrive'].includes(profile);vehicleButton.classList.toggle('on',profile==='cyberdrive');vehicleButton.setAttribute('aria-pressed',String(profile==='cyberdrive'));setIcon(vehicleButton,'car',profile==='cyberdrive'?'Switch Cyberpunk on-foot layout':'Switch Cyberpunk driving layout');power.classList.toggle('on',enabled);setIcon(power,'power',enabled?'Disconnect controller':'Connect controller');setIcon(eye,visible?'eye':'hidden',visible?'Native mouse / touch mode':'Resume gameplay controls');eye.setAttribute('aria-pressed',String(!visible));gear.classList.toggle('on',!panel.hidden);done.hidden=!edit;power.hidden=(isCyber()&&enabled)||chatMode;eye.hidden=chatMode;gear.hidden=false;vehicleButton.hidden=!isCyber()||!visible;root.classList.toggle('wow-simple',isWoW());update();if(!panel.hidden)status.textContent+=(settings.cameraMode==='screen'?'\nStream surface: '+(streamBounds()?'detected':'not detected'):'');}
+    function sync(){chatDetails.hidden=!isWoW();retailSetup.hidden=profile!=='wowretail';for(const refresh of sliderReadouts.values())refresh();refreshScaleEditor();root.classList.toggle('wow-native-ui',wowNativeUi());wowUiHint.hidden=!isWoW();retailHint.hidden=profile!=='wowretail';witcherHint.hidden=profile!=='witcher';root.classList.toggle('cp-fade-extras',isCyber()&&settings.cpFadeExtras);modeHint.hidden=visible||!panel.hidden;modeHint.textContent='Native touch · tap eye to resume';root.classList.toggle('settings-open',!panel.hidden);root.classList.toggle('cyber-simple',isCyber());root.classList.toggle('cyber-labels',false);root.classList.toggle('witcher-simple',profile==='witcher');for(const k of ['swipeGain','size','opacity'])controls[k].parentElement.hidden=false;controls.cameraMode.parentElement.hidden=!isWoW();controls.wowHoldMs.parentElement.hidden=!isWoW()||settings.wowHoldEnabled===false;controls.wowHoldEnabled.parentElement.hidden=!isWoW();controls.wowHoldTravel.parentElement.hidden=!isWoW()||settings.wowHoldEnabled===false;controls.wowMouseSlop.parentElement.hidden=!isWoW();controls.wowInteractBinding.parentElement.hidden=!isWoW();controls.wowSteerRun.parentElement.hidden=!isWoW();controls.fadeControls.parentElement.hidden=!isWoW();controls.cpFadeExtras.parentElement.hidden=!isCyber();controls.cpAimToggle.parentElement.hidden=profile!=='cyberpunk';controls.cpScanToggle.parentElement.hidden=profile!=='cyberpunk';controls.cpDoubleTapFire.parentElement.hidden=profile!=='cyberpunk';controls.cpFireAlways.parentElement.hidden=profile!=='cyberpunk';controls.cpAimScale.parentElement.hidden=profile!=='cyberpunk';controls.cpDoubleTap.parentElement.hidden=profile!=='cyberpunk';controls.cpTapDistance.parentElement.hidden=profile!=='cyberpunk';controls.cpRadialTravel.parentElement.hidden=profile!=='cyberpunk';controls.cpMoveZone.parentElement.hidden=!isCyber();controls.moveTravel.parentElement.hidden=profile==='cyberdrive';controls.cpSteerTravel.parentElement.hidden=profile!=='cyberdrive';controls.cpSteering.parentElement.hidden=profile!=='cyberdrive';controls.cpPedalCurve.parentElement.hidden=profile!=='cyberdrive';controls.cpBrakeTravel.parentElement.hidden=profile!=='cyberdrive';controls.cpBrakeCurve.parentElement.hidden=profile!=='cyberdrive';controls.cpSprintBoundary.parentElement.hidden=profile!=='cyberpunk';controls.cpDragLook.parentElement.hidden=profile!=='cyberpunk';controls.deadzone.parentElement.hidden=profile==='cyberdrive';controls.moveCurve.parentElement.hidden=profile==='cyberdrive';controls.cpSteerDead.parentElement.hidden=profile!=='cyberdrive';controls.cpWheelFilter.parentElement.hidden=profile!=='cyberdrive';controls.cpWheelResponse.parentElement.hidden=profile!=='cyberdrive';controls.wowInteract.parentElement.hidden=!isWoW();controls.leftHanded.parentElement.hidden=!isWoW();controls.cpHudQuiet.parentElement.hidden=!isCyber();controls.cpExitSwitch.parentElement.hidden=profile!=='cyberdrive';controls.cpWheelVisualScale.parentElement.hidden=profile!=='cyberdrive';controls.axisMode.parentElement.hidden=false;advanced.hidden=fixedProfile();resetButton.hidden=false;editLabel.textContent=fixedProfile()?'Move controls':'Move / reset layout';mobileLayout.hidden=true;controls.autoRunButton.parentElement.hidden=!isWoW();wowSettings.hidden=true;if(!fadingEnabled()||edit||!visible){hud.classList.remove('idle');clearTimeout(fadeTimer);fadeTimer=null;}vehicleButton.hidden=menuMode||!['cyberpunk','cyberdrive'].includes(profile);vehicleButton.classList.toggle('on',profile==='cyberdrive');vehicleButton.setAttribute('aria-pressed',String(profile==='cyberdrive'));setIcon(vehicleButton,'car',profile==='cyberdrive'?'Switch Cyberpunk on-foot layout':'Switch Cyberpunk driving layout');power.classList.toggle('on',enabled);setIcon(power,'power',enabled?'Disconnect controller':'Connect controller');setIcon(eye,visible?'eye':'hidden',visible?'Native mouse / touch mode':'Resume gameplay controls');eye.setAttribute('aria-pressed',String(!visible));gear.classList.toggle('on',!panel.hidden);done.hidden=!edit;power.hidden=(isCyber()&&enabled)||chatMode;eye.hidden=chatMode;gear.hidden=false;vehicleButton.hidden=!isCyber()||!visible;root.classList.toggle('wow-simple',isWoW());update();if(!panel.hidden)status.textContent+=(settings.cameraMode==='screen'?'\nStream surface: '+(streamBounds()?'detected':'not detected'):'');}
     sync();refreshFade();setInterval(()=>{if(!document.hidden&&(!panel.hidden||lab)){update();if(!panel.hidden&&settings.cameraMode==='screen')status.textContent+='\nStream surface: '+(hitStream()?'detected':'not detected');}},750);
     // Keep normal lifecycle input safety; never inspect or resume GFN prompts.
     window.addEventListener('pageshow',ev=>{if(ev.persisted)reset('bfcache-restore');layout();refreshFade();});

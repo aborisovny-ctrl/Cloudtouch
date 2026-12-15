@@ -1,5 +1,9 @@
 # Changelog
 
+## Gameplay preview 1.1.194 — Retail interface setup library
+- Replace unsuccessful auto-typing with a copy-only, step-by-step Retail guide for Bartender4, ConsolePort, Leatrix Plus, Bagnon and Blizzard Edit Mode/damage meter. Guard Lua edits to the copied profile and out-of-combat use; one command per step, at most 255 characters. Manual steps for version-dependent settings. Keep custom import copying for both WoW profiles. No automated execution.
+- Add structural regression coverage. Actual addon changes and clipboard delivery require in-game verification.
+
 ## Gameplay preview 1.1.193 — manual chat entry
 - Integrate the experimental chat-entry helper into WoW Forever and Retail settings. User-triggered insertion requires an explicitly tapped, focused, visible, labeled native text field; excludes account/authentication fields and never submits Enter. Times out after 15 seconds or cancels on leaving the page/settings/profile changes.
 - Clipboard fallback supports long addon import text; experimental insertion is limited to single-line 255-character commands. No new toolbar buttons, raw keyboard packet generation, or typed-text storage/diagnostics. Gameplay controls remain neutral in native mode. Source regression checks added; CI and live remote input verification pending.
