@@ -22,7 +22,7 @@ function boot(selected='wow',saved={},script=source) {
   const context={window,document,Navigator,ArrayBuffer,navigator:window.navigator,localStorage:{getItem:k=>storage.get(k)??null,setItem:(k,v)=>storage.set(k,v)},performance:{now:()=>now},innerWidth:500,innerHeight:300,setInterval(){return ++next;},clearInterval(){},setTimeout(fn,ms){timers.set(++next,{fn,at:now+ms});return next;},clearTimeout:id=>timers.delete(id),Element:class {}};
   const anchor='  if(document.body)mount();';
   assert.ok(source.includes(anchor),'test hook location changed');
-  const hook="globalThis.api={wowHoldBridge,nativeSurfaceMode,displayPosition:typeof displayPosition==='function'?displayPosition:null,controlOverlaps:typeof controlOverlaps==='function'?controlOverlaps:null,setIndividualPosition:typeof setIndividualPosition==='function'?setIndividualPosition:null,cameraAxis,resetIndividualLayout:typeof resetIndividualLayout==='function'?resetIndividualLayout:null,setIndividualScale:typeof setIndividualScale==='function'?setIndividualScale:null,applyCompanionLayout,controlScale,isWoW,isWowProfile,retailDefaults,wowHoldEligible,witcherVector,wtStopDelay,swipeThreshold,createRecoveryBurst,resumeAttemptReady,stampRightPacket,makeRightClickPair,createWowHoldBridge,identifyInputFrame,installRtcProbe,rtcProbe,setWowUiMode,wowNativeUi,screenActive,canControl,fixedProfile,analyzeRecent,profiles,configs,profileStore,loadProfile,read,btn,reset,driveSteering,driveControlSize,fitCyberPair,cyberVector,claimThreshold,combinedPedalBox,setExtras(on){extras=on;},combinedPressure,pedalOrigin,eventClock,latestChangedTouch,latestPointerSample,noteSteerTiming,newBucket,radialVector,applyGameSteering,restoreGameSteering,markProblem,activeConfig,cyberStopDelay,setContext(mode){reset();contextMode=mode;config=activeConfig();},setMenu(mode){reset();menuMode=!!mode;menuNavMode=mode||'dialogue';config=activeConfig();},fakeButton(id){if(!hud)hud={append(){}};else if(!hud.append)hud.append=()=>{};makeControl(activeConfig().find(c=>c[0]===id)||configs[profile].find(c=>c[0]===id));return nodes.get(id);},startRecording,stopRecording,get report(){return report;},get profile(){return profile;},get settings(){return settings;},get cameraClaimed(){return !!screenGesture?.claimed;},activate(){enabled=true;visible=true;panel={hidden:true};root={classList:{add(){},remove(){}}};hitBounds={left:0,top:0,right:500,bottom:300,width:500,height:300};hitAt=Infinity;},suspend(){sessionBlocked=true;},resume(){sessionBlocked=false;},setMode(mode){settings.axisMode=mode;},setAxis(x){axes[0]=x;},setVisible(on){visible=on;},setEditing(on){edit=on;}, fakeStick(){hud={getBoundingClientRect:()=>({left:0,top:0,right:500,bottom:300,width:500,height:300})};const e={style:{left:'55px',top:'237px'},getBoundingClientRect:()=>({left:13,top:195,right:97,bottom:279,width:84,height:84}),addEventListener(){},contains:x=>x===e};const knob={style:{}};e.knob=knob;nodes.set('move',e);bindStick(e,'move',knob);return e;}};\n";
+  const hook="globalThis.api={wowHoldBridge,nativeSurfaceMode,displayPosition:typeof displayPosition==='function'?displayPosition:null,controlOverlaps:typeof controlOverlaps==='function'?controlOverlaps:null,setIndividualPosition:typeof setIndividualPosition==='function'?setIndividualPosition:null,cameraAxis,resetIndividualLayout:typeof resetIndividualLayout==='function'?resetIndividualLayout:null,setIndividualScale:typeof setIndividualScale==='function'?setIndividualScale:null,applyCompanionLayout,controlScale,isWoW,isWowProfile,retailDefaults,wowHoldEligible,witcherVector,wtStopDelay,swipeThreshold,stampRightPacket,makeRightClickPair,createWowHoldBridge,identifyInputFrame,installRtcProbe,rtcProbe,setWowUiMode,wowNativeUi,screenActive,canControl,fixedProfile,analyzeRecent,profiles,configs,profileStore,loadProfile,read,btn,reset,driveSteering,driveControlSize,fitCyberPair,cyberVector,claimThreshold,combinedPedalBox,setExtras(on){extras=on;},combinedPressure,pedalOrigin,eventClock,latestChangedTouch,latestPointerSample,noteSteerTiming,newBucket,radialVector,applyGameSteering,restoreGameSteering,markProblem,activeConfig,cyberStopDelay,setContext(mode){reset();contextMode=mode;config=activeConfig();},setMenu(mode){reset();menuMode=!!mode;menuNavMode=mode||'dialogue';config=activeConfig();},fakeButton(id){if(!hud)hud={append(){}};else if(!hud.append)hud.append=()=>{};makeControl(activeConfig().find(c=>c[0]===id)||configs[profile].find(c=>c[0]===id));return nodes.get(id);},startRecording,stopRecording,get report(){return report;},get profile(){return profile;},get settings(){return settings;},get cameraClaimed(){return !!screenGesture?.claimed;},activate(){enabled=true;visible=true;panel={hidden:true};root={classList:{add(){},remove(){}}};hitBounds={left:0,top:0,right:500,bottom:300,width:500,height:300};hitAt=Infinity;},suspend(){sessionBlocked=true;},resume(){sessionBlocked=false;},setMode(mode){settings.axisMode=mode;},setAxis(x){axes[0]=x;},setVisible(on){visible=on;},setEditing(on){edit=on;}, fakeStick(){hud={getBoundingClientRect:()=>({left:0,top:0,right:500,bottom:300,width:500,height:300})};const e={style:{left:'55px',top:'237px'},getBoundingClientRect:()=>({left:13,top:195,right:97,bottom:279,width:84,height:84}),addEventListener(){},contains:x=>x===e};const knob={style:{}};e.knob=knob;nodes.set('move',e);bindStick(e,'move',knob);return e;}};\n";
   vm.runInNewContext(script.replace(anchor,hook+anchor),context);
   function advance(ms){now+=ms;for(const [id,t] of [...timers])if(t.at<=now){timers.delete(id);t.fn();}}
   function touch(type,x=100,y=100,id=1,target=null,trusted=false){const t={identifier:id,clientX:x,clientY:y,target};const e={type,isTrusted:trusted,timeStamp:now,changedTouches:[t],touches:type==='touchend'||type==='touchcancel'?[]:[t],cancelable:true,composedPath:()=>target?[target]:[],stopPropagation(){},preventDefault(){this.prevented=true;},stopImmediatePropagation(){this.stopped=true;}};for(const fn of listeners.get(type)||[]){fn(e);if(e.stopped)break;}return e;}
@@ -556,7 +556,7 @@ test('WoW UI mode reports native routing without claiming a camera drag',()=>{
 });
 test('WoW streamlined settings preserve recorded calibration and positions',()=>{
  const pos={move:[7.772435897435896,76.46586345381525],jump:[82.37179487179486,77.67068273092369],interact:[83.85416666666666,54.29718875502009],autorun:[21.474358974358974,90.2008032128514]};
- const saved={positions:pos,swipeGain:4,size:1.25,opacity:.35,wowMoveSize:1.25,wowJumpSize:1,verticalRatio:.65,wowSwipeThreshold:4,swipeStop:35,swipeJitter:.5,wowSteerRun:true,keepScreenAwake:true,axisMode:'snapshot',cameraMode:'screen',wowNativeLeftDrag190:true,fastTouch114:true,noZones125:true,wowLegacySwipe124:true};
+ const saved={positions:pos,swipeGain:4,size:1.25,opacity:.35,wowMoveSize:1.25,wowJumpSize:1,verticalRatio:.65,wowSwipeThreshold:4,swipeStop:35,swipeJitter:.5,wowSteerRun:true,axisMode:'snapshot',cameraMode:'screen',wowNativeLeftDrag190:true,fastTouch114:true,noZones125:true,wowLegacySwipe124:true};
  const {api}=boot('wow',saved);assert.ok(api.fixedProfile());for(const k of Object.keys(saved))assert.deepEqual(plain(api.settings[k]),saved[k],k);
  for(const p of ['cyberpunk','cyberdrive'])assert.ok(boot(p).api.fixedProfile());assert.equal(boot('wow').api.fixedProfile(),true);
  assert.ok(source.includes('wowSettings.hidden=true'));assert.ok(source.includes('mobileLayout.hidden=true'));assert.ok(source.includes('panel.append(recorder)'));assert.ok(source.includes("if(wowNativeUi())setWowUiMode(false);reset();edit=!edit"));
@@ -615,7 +615,7 @@ test('RTC observation is recording-scoped, discovers send-only channels and rese
 });
 test('RTC probe reports unavailable hooks and keeps normal recording functional',()=>{
  const {api,advance}=boot('wow');api.activate();api.startRecording();advance(30);api.btn(2,1);advance(120);api.btn(2,0);api.stopRecording();
- const report=api.report;assert.equal(report.scriptVersion,'1.1.191');assert.ok(Object.values(report.mouseTransport.hooks).every(x=>!x));assert.equal(report.mouseTransport.channels.length,0);
+ const report=api.report;assert.equal(report.scriptVersion,'1.1.192');assert.ok(Object.values(report.mouseTransport.hooks).every(x=>!x));assert.equal(report.mouseTransport.channels.length,0);
  assert.deepEqual(plain(report.touchRouting.filter(x=>x.type==='controller-button').map(x=>[x.button,x.pressed])),[[2,true],[2,false]]);
 });
 test('RTC observer bounds channel inventory and time windows without modifying send behavior',()=>{
@@ -730,29 +730,13 @@ test('Quick tap passes native down/up without buffering',()=>{
  assert.equal(sent.length,3);assert.deepEqual(plain(sent.slice(1).map(x=>api.identifyInputFrame(x.data).button)),[1,1]);
 });
 
-test('Foreground recovery burst is bounded, deduplicated and cancels on background',()=>{
- const {api,advance}=boot();let visible=true,checks=0;
- const b=api.createRecoveryBurst(()=>checks++,()=>visible);
- b.start();b.start();advance(100);assert.equal(checks,1);b.start();
- for(const ms of [150,250,500,600,800,1100])advance(ms);
- assert.equal(checks,7);advance(5000);assert.equal(checks,7);
- b.start();visible=false;advance(100);assert.equal(checks,7);
- b.start();advance(1000);assert.equal(checks,7);
- visible=true;b.start();advance(100);assert.equal(checks,8);b.stop();advance(10000);assert.equal(checks,8);
-});
-test('Resume attempt is foreground only, once per observed prompt with stability and cooldown',()=>{
- const {api}=boot();const base={hidden:false,enabled:true,attempted:false,chat:false,lab:false,now:1200,promptAt:1000,lastAttemptAt:-Infinity};
- assert.equal(api.resumeAttemptReady(base),true);
- for(const patch of [{hidden:true},{enabled:false},{attempted:true},{chat:true},{lab:true},{promptAt:null},{now:1199},{lastAttemptAt:0}])assert.equal(api.resumeAttemptReady({...base,...patch}),false);
-});
 test('WoW starts in gameplay with a shared native-touch switch',()=>{
  const {api}=boot();api.activate();assert.equal(api.wowNativeUi(),false);
  assert.ok(!source.includes('const wowUiButton='));assert.ok(!source.includes('Tap UI for interface'));
  assert.ok(source.includes('Native mouse / touch mode'));
- assert.ok(source.includes('Hide Toolbar'));
 });
 
-test('Preview version and recovery settings remain visible even for fixed profiles',()=>{assert.ok(source.includes("Touch controls · v1.1.191"));assert.ok(source.includes('panel.append(recoveryPanel)'));assert.ok(!source.includes('advanced.append(recoveryPanel)'));});
+test('Preview version visible and screen recovery removed',()=>{assert.ok(source.includes("Touch controls · v1.1.192"));for(const key of ['recoveryPanel','recoveryPill','createRecoveryBurst','resumeAttemptReady','findResume','navigator.wakeLock','prompt.click()','recoveryCheckSafe','session-blocked'])assert.ok(!source.includes(key),key);for(const profile of names){const {api}=boot(profile,{autoResume:true,keepScreenAwake:true});assert.ok(!('autoResume' in api.settings));assert.ok(!('keepScreenAwake' in api.settings));}});
 
 test('WoW Forever, Retail and Cyberpunk modes are selectable; retired selection safely falls back',()=>{for(const p of ['starfield','witcher','standard']){const {api,storage}=boot(p);assert.equal(api.profile,'wow');assert.equal(storage.get('cloud-touch-profile-v110'),'wow');assert.deepEqual(Object.keys(api.configs),names);}assert.ok(source.includes("[['wow','WoW Forever'],['wowretail','WoW Retail'],['cyberpunk','Cyberpunk 2077 — On foot'],['cyberdrive','Cyberpunk 2077 — Driving']]"));});
 
@@ -899,7 +883,7 @@ test('V227 malformed coalesced pointer coordinates cannot replace valid steering
 
 
 
-test('V231 native touch has a short status hint and settings hide it',()=>{assert.ok(source.includes('modeHint.hidden=visible||sessionBlocked||!panel.hidden;'));});
+test('V231 native touch has a short status hint and settings hide it',()=>{assert.ok(source.includes('modeHint.hidden=visible||!panel.hidden;'));});
 
 test('V232 malformed camera axis does not contaminate internal diagnostics',()=>{const {api}=boot('cyberpunk');api.activate();api.cameraAxis(NaN,Infinity);assert.deepEqual(plain(api.read().find(Boolean).axes),[0,0,0,0]);api.cameraAxis(8,-5);assert.deepEqual(plain(api.read().find(Boolean).axes),[0,0,1,-1]);assert.ok(source.includes('x=Number.isFinite(x)?clamp(x,-1,1):0;y=Number.isFinite(y)?clamp(y,-1,1):0;[x,y]=wowCamera'));});
 

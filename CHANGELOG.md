@@ -1,5 +1,9 @@
 # Changelog
 
+## Gameplay preview 1.1.192 — remove screen recovery
+- Remove the session recovery panel, automatic Back to Game clicks, prompt and stream recovery polling, recovery overlay, and screen wake-lock functionality for every active profile. Remove retired preferences on profile load.
+- Preserve manual GeForce NOW resume, lifecycle input reset, diagnostic reporting and normal layout resizing. No control mappings or companion changes. Updated source regression checks; full CI and device validation pending.
+
 ## Gameplay preview 1.1.191 — WoW Retail restored
 - Restore Retail as an independent selectable profile in gameplay and companion layout/notes. Reuse the current WoW essential controls, native left drag and stationary right-click, with separate storage and initial Forever calibration. Keep Cyberpunk and stable script unchanged.
 - Update existing profile assertions and add independent settings/layout regression checks. Full Node CI and actual iPhone/GeForce NOW gameplay require verification.
