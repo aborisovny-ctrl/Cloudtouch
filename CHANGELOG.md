@@ -1,5 +1,10 @@
 # Changelog
 
+## Gameplay preview 1.1.195 — collapsible top toolbar
+- Start all profiles with the top toolbar collapsed to a subtle chevron tab. Tap to show or hide the existing controls; hidden buttons have no touch hitboxes. The tab has a 44×40 CSS pixel target and a small translucent visual indicator.
+- Collapse after connecting/disconnecting, changing native touch mode, opening/closing settings via the gear, or finishing layout editing. Finish editing remains accessible even with the toolbar collapsed. Hide the native-mode text hint while collapsed. No gameplay bindings, camera settings, or saved layout changes.
+- Add toolbar state and visibility regression checks; real iPhone appearance and touch delivery require device verification.
+
 ## Gameplay preview 1.1.194 — Retail interface setup library
 - Replace unsuccessful auto-typing with a copy-only, step-by-step Retail guide for Bartender4, ConsolePort, Leatrix Plus, Bagnon and Blizzard Edit Mode/damage meter. Guard Lua edits to the copied profile and out-of-combat use; one command per step, at most 255 characters. Manual steps for version-dependent settings. Keep custom import copying for both WoW profiles. No automated execution.
 - Add structural regression coverage. Actual addon changes and clipboard delivery require in-game verification.
