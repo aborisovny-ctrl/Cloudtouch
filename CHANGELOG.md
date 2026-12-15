@@ -1,5 +1,9 @@
 # Changelog
 
+## Gameplay preview 1.1.191 — WoW Retail restored
+- Restore Retail as an independent selectable profile in gameplay and companion layout/notes. Reuse the current WoW essential controls, native left drag and stationary right-click, with separate storage and initial Forever calibration. Keep Cyberpunk and stable script unchanged.
+- Update existing profile assertions and add independent settings/layout regression checks. Full Node CI and actual iPhone/GeForce NOW gameplay require verification.
+
 ## Gameplay preview 1.1.190 — native left drag and stationary right-click
 - One-time WoW Forever migration from screen swipe to existing native GeForce NOW camera mode, retaining saved control positions and calibration; other explicitly selected camera modes remain unchanged. Screen swipe is still selectable. Gameplay buttons remain enabled.
 - Preserve native left-down through a drag when an early complete mouse pair was buffered; release left-up on finger lift, cancellation, reset or safety timeout. Stationary hold-to-right-click and short left-click remain unchanged.
