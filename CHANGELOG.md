@@ -1,5 +1,9 @@
 # Changelog
 
+## Gameplay preview 1.1.193 — manual chat entry
+- Integrate the experimental chat-entry helper into WoW Forever and Retail settings. User-triggered insertion requires an explicitly tapped, focused, visible, labeled native text field; excludes account/authentication fields and never submits Enter. Times out after 15 seconds or cancels on leaving the page/settings/profile changes.
+- Clipboard fallback supports long addon import text; experimental insertion is limited to single-line 255-character commands. No new toolbar buttons, raw keyboard packet generation, or typed-text storage/diagnostics. Gameplay controls remain neutral in native mode. Source regression checks added; CI and live remote input verification pending.
+
 ## Gameplay preview 1.1.192 — remove screen recovery
 - Remove the session recovery panel, automatic Back to Game clicks, prompt and stream recovery polling, recovery overlay, and screen wake-lock functionality for every active profile. Remove retired preferences on profile load.
 - Preserve manual GeForce NOW resume, lifecycle input reset, diagnostic reporting and normal layout resizing. No control mappings or companion changes. Updated source regression checks; full CI and device validation pending.
