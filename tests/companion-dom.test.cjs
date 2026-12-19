@@ -20,7 +20,7 @@ test('mobile companion routes navigation, updates a preset, exports layout and r
     scrollIntoView(){}
   }
   const elements=Object.fromEntries([...html.matchAll(/\bid="([^"]+)"/g)].map(([,id])=>[id,new El(id)]));
-  elements.layoutAspect.value=String(7/3);
+  elements.layoutAspect.value=String(2.15);
   const anchors=['play','controls','setup'].map(id=>{const e=new El();e.setAttribute('href','#'+id);return e;});
   const windowEl=new El(),storage=new Map();
   const src=fs.readFileSync(path.join(__dirname,'../preview/Cloud-Touch.user.js'),'utf8');
@@ -34,20 +34,20 @@ test('mobile companion routes navigation, updates a preset, exports layout and r
   setGlobal('localStorage',{getItem:k=>storage.get(k)||null,setItem:(k,v)=>storage.set(k,v)});
   setGlobal('confirm',()=>true);
   setGlobal('requestAnimationFrame',fn=>{fn();return 1;});
-  setGlobal('fetch',async url=>url.includes('release.json')?{ok:true,json:async()=>({scriptVersion:'1.1.28',previewVersion:'1.1.195',appVersion:'0.3.0',channel:'stable',commit:'a'.repeat(40)})}:{ok:true,text:async()=>src});
+  setGlobal('fetch',async url=>url.includes('release.json')?{ok:true,json:async()=>({scriptVersion:'1.1.28',previewVersion:'1.1.196',appVersion:'0.3.1',channel:'stable',commit:'a'.repeat(40)})}:{ok:true,text:async()=>src});
   const originalURL=globalThis.URL;
   class MockURL extends originalURL{static createObjectURL(blob){downloaded=blob;return 'blob:test';}static revokeObjectURL(){}}
   setGlobal('URL',MockURL);
   setGlobal('setTimeout',()=>1);
   try{
     const core=pathToFileURL(path.resolve(__dirname,'../companion/core.mjs')).href;
-    const source=fs.readFileSync(path.join(__dirname,'../companion/app.mjs'),'utf8').replace("'./core.mjs'",JSON.stringify(core)).replace("import {build} from './build-info.mjs';","const build={appVersion:'0.3.0'};");
+    const source=fs.readFileSync(path.join(__dirname,'../companion/app.mjs'),'utf8').replace("'./core.mjs'",JSON.stringify(core)).replace("import {build} from './build-info.mjs';","const build={appVersion:'0.3.1'};");
     await import('data:text/javascript;base64,'+Buffer.from(source).toString('base64'));
     await Promise.resolve();await Promise.resolve();
     assert.equal(elements.play.hidden,false);assert.equal(elements.controls.hidden,true);
     location.hash='#controls';await windowEl.fire('hashchange');
     assert.equal(elements.controls.hidden,false);assert.equal(elements.play.hidden,true);
-    assert.equal(elements.layoutProfile.value,'wowretail');
+    assert.equal(elements.layoutProfile.value,'wow');
     await elements.applyWowPreset.click();
     const move=elements.layoutBoard.children.find(e=>e.dataset.control==='move');
     const look=elements.layoutBoard.children.find(e=>e.dataset.control==='look');
@@ -56,7 +56,7 @@ test('mobile companion routes navigation, updates a preset, exports layout and r
     elements.layoutControl.value='jump';await elements.layoutControl.fire('change');elements.layoutX.value='90';
     await elements.layoutX.fire('input');
     const stored=JSON.parse(storage.get('cloud-touch-companion-v1'));
-    assert.deepEqual(stored.layouts.wowretail.controls.jump.position,[90,77]);
+    assert.deepEqual(stored.layouts.wow.controls.jump.position,[90,77]);
     await elements.layoutPrepare.click();
     assert.equal(location.hash,'installer');assert.equal(elements.setup.hidden,false);
     // The prepare action clicks asynchronously; wait for its fetch/text continuations.
@@ -64,9 +64,9 @@ test('mobile companion routes navigation, updates a preset, exports layout and r
     assert.equal(elements.downloadScript.disabled,false);
     await elements.downloadScript.click();
     const file=await downloaded.text();
-    assert.match(file,/const companionLayout = \{"wowretail":/);
+    assert.match(file,/const companionLayout = \{"wow":/);
     assert.match(file,/"jump":\{"position":\[90,77\]/);
-    assert.match(file,/@version\s+1\.1\.195/);
+    assert.match(file,/@version\s+1\.1\.196/);
     assert.equal(elements.recordedVersion.textContent,'Not recorded');
   }finally{
     for(const [k,d] of originals){if(d)Object.defineProperty(globalThis,k,d);else delete globalThis[k];}
