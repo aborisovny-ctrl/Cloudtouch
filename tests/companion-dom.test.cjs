@@ -21,7 +21,7 @@ test('mobile companion routes navigation, updates a preset, exports layout and r
   }
   const elements=Object.fromEntries([...html.matchAll(/\bid="([^"]+)"/g)].map(([,id])=>[id,new El(id)]));
   elements.layoutAspect.value=String(2.15);
-  const anchors=['play','controls','setup'].map(id=>{const e=new El();e.setAttribute('href','#'+id);return e;});
+  const anchors=['play','controls','setup','eui'].map(id=>{const e=new El();e.setAttribute('href','#'+id);return e;});
   const windowEl=new El(),storage=new Map();
   const src=fs.readFileSync(path.join(__dirname,'../preview/Cloud-Touch.user.js'),'utf8');
   let downloaded=null;
@@ -34,17 +34,21 @@ test('mobile companion routes navigation, updates a preset, exports layout and r
   setGlobal('localStorage',{getItem:k=>storage.get(k)||null,setItem:(k,v)=>storage.set(k,v)});
   setGlobal('confirm',()=>true);
   setGlobal('requestAnimationFrame',fn=>{fn();return 1;});
-  setGlobal('fetch',async url=>url.includes('release.json')?{ok:true,json:async()=>({scriptVersion:'1.1.28',previewVersion:'1.1.197',appVersion:'0.3.2',channel:'stable',commit:'a'.repeat(40)})}:{ok:true,text:async()=>src});
+  setGlobal('fetch',async url=>url.includes('release.json')?{ok:true,json:async()=>({scriptVersion:'1.1.28',previewVersion:'1.1.198',appVersion:'0.4.0',channel:'stable',commit:'a'.repeat(40)})}:{ok:true,text:async()=>src});
   const originalURL=globalThis.URL;
   class MockURL extends originalURL{static createObjectURL(blob){downloaded=blob;return 'blob:test';}static revokeObjectURL(){}}
   setGlobal('URL',MockURL);
   setGlobal('setTimeout',()=>1);
   try{
     const core=pathToFileURL(path.resolve(__dirname,'../companion/core.mjs')).href;
-    const source=fs.readFileSync(path.join(__dirname,'../companion/app.mjs'),'utf8').replace("'./core.mjs'",JSON.stringify(core)).replace("import {build} from './build-info.mjs';","const build={appVersion:'0.3.2'};");
+    const source=fs.readFileSync(path.join(__dirname,'../companion/app.mjs'),'utf8').replace("'./core.mjs'",JSON.stringify(core)).replace("import {build} from './build-info.mjs';","const build={appVersion:'0.4.0'};");
     await import('data:text/javascript;base64,'+Buffer.from(source).toString('base64'));
     await Promise.resolve();await Promise.resolve();
     assert.equal(elements.play.hidden,false);assert.equal(elements.controls.hidden,true);
+    location.hash='#eui';await windowEl.fire('hashchange');assert.equal(elements.eui.hidden,false);
+    let copied='';navigator.clipboard={writeText:async v=>{copied=v;}};
+    await elements.testCopy.click();assert.match(copied,/^!EUI_/);const testProfile=copied;
+    await elements.hideCopy.click();assert.match(copied,/^!EUI_/);assert.notEqual(copied,testProfile);
     location.hash='#controls';await windowEl.fire('hashchange');
     assert.equal(elements.controls.hidden,false);assert.equal(elements.play.hidden,true);
     assert.equal(elements.layoutProfile.value,'wow');
@@ -66,7 +70,7 @@ test('mobile companion routes navigation, updates a preset, exports layout and r
     const file=await downloaded.text();
     assert.match(file,/const companionLayout = \{"wow":/);
     assert.match(file,/"jump":\{"position":\[90,77\]/);
-    assert.match(file,/@version\s+1\.1\.197/);
+    assert.match(file,/@version\s+1\.1\.198/);
     assert.equal(elements.recordedVersion.textContent,'Not recorded');
   }finally{
     for(const [k,d] of originals){if(d)Object.defineProperty(globalThis,k,d);else delete globalThis[k];}
