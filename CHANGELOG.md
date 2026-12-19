@@ -1,5 +1,10 @@
 # Changelog
 
+## Companion 0.3.0 — iPhone play hub
+- Separate Play, Controls and Setup into focused mobile views. Provide a direct Safari launch, a normal App Store Userscripts setup guide, and clearly distinguish recorded from verified script versions.
+- Add a WoW right-thumb overlay preset for Retail and Forever, landscape aspect previews and approximate overlap feedback. Keep individual layout changes and archived notes compatible with existing backups.
+- Preserve both gameplay scripts byte for byte. The companion prepares a layout-configured copy on request; live WoW input and Safari extension behavior still require device verification.
+
 ## Gameplay preview 1.1.195 — collapsible top toolbar
 - Start all profiles with the top toolbar collapsed to a subtle chevron tab. Tap to show or hide the existing controls; hidden buttons have no touch hitboxes. The tab has a 44×40 CSS pixel target and a small translucent visual indicator.
 - Collapse after connecting/disconnecting, changing native touch mode, opening/closing settings via the gear, or finishing layout editing. Finish editing remains accessible even with the toolbar collapsed. Hide the native-mode text hint while collapsed. No gameplay bindings, camera settings, or saved layout changes.
