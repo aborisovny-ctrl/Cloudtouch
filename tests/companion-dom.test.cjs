@@ -1,0 +1,74 @@
+const test=require('node:test');
+const assert=require('node:assert/strict');
+const fs=require('node:fs');
+const path=require('node:path');
+const {pathToFileURL}=require('node:url');
+
+test('mobile companion routes navigation, updates a preset, exports layout and retains state in a simulated DOM',async()=>{
+  const html=fs.readFileSync(path.join(__dirname,'../companion/index.html'),'utf8');
+  class El{
+    constructor(id=''){this.id=id;this.children=[];this.dataset={};this.style={};this.value='';this.checked=false;this.hidden=false;this.listeners={};this.attrs={};this.disabled=false;this.classList={add(){},toggle(){}};}
+    addEventListener(k,fn){(this.listeners[k]??=[]).push(fn);}
+    async fire(k,props={}){for(const fn of this.listeners[k]||[])await fn({target:this,...props});}
+    click(){return this.fire('click');}
+    setAttribute(k,v){this.attrs[k]=v;}
+    getAttribute(k){return this.attrs[k];}
+    removeAttribute(k){delete this.attrs[k];}
+    append(...els){this.children.push(...els);}
+    replaceChildren(...els){this.children=els;}
+    remove(){}
+    scrollIntoView(){}
+  }
+  const elements=Object.fromEntries([...html.matchAll(/\bid="([^"]+)"/g)].map(([,id])=>[id,new El(id)]));
+  elements.layoutAspect.value=String(7/3);
+  const anchors=['play','controls','setup'].map(id=>{const e=new El();e.setAttribute('href','#'+id);return e;});
+  const windowEl=new El(),storage=new Map();
+  const src=fs.readFileSync(path.join(__dirname,'../preview/Cloud-Touch.user.js'),'utf8');
+  let downloaded=null;
+  const originals=new Map();
+  function setGlobal(k,v){originals.set(k,Object.getOwnPropertyDescriptor(globalThis,k));Object.defineProperty(globalThis,k,{value:v,writable:true,configurable:true});}
+  setGlobal('document',{getElementById:id=>elements[id],createElement:()=>new El(),querySelectorAll:()=>anchors,body:new El(),addEventListener(){},visibilityState:'visible'});
+  setGlobal('window',Object.assign(windowEl,{scrollTo(){},matchMedia:()=>({matches:false})}));
+  setGlobal('navigator',{userAgent:'iPhone',platform:'iPhone',maxTouchPoints:5,standalone:false});
+  setGlobal('location',{hash:''});
+  setGlobal('localStorage',{getItem:k=>storage.get(k)||null,setItem:(k,v)=>storage.set(k,v)});
+  setGlobal('confirm',()=>true);
+  setGlobal('requestAnimationFrame',fn=>{fn();return 1;});
+  setGlobal('fetch',async url=>url.includes('release.json')?{ok:true,json:async()=>({scriptVersion:'1.1.28',previewVersion:'1.1.195',appVersion:'0.3.0',channel:'stable',commit:'a'.repeat(40)})}:{ok:true,text:async()=>src});
+  const originalURL=globalThis.URL;
+  class MockURL extends originalURL{static createObjectURL(blob){downloaded=blob;return 'blob:test';}static revokeObjectURL(){}}
+  setGlobal('URL',MockURL);
+  setGlobal('setTimeout',()=>1);
+  try{
+    const core=pathToFileURL(path.resolve(__dirname,'../companion/core.mjs')).href;
+    const source=fs.readFileSync(path.join(__dirname,'../companion/app.mjs'),'utf8').replace("'./core.mjs'",JSON.stringify(core)).replace("import {build} from './build-info.mjs';","const build={appVersion:'0.3.0'};");
+    await import('data:text/javascript;base64,'+Buffer.from(source).toString('base64'));
+    await Promise.resolve();await Promise.resolve();
+    assert.equal(elements.play.hidden,false);assert.equal(elements.controls.hidden,true);
+    location.hash='#controls';await windowEl.fire('hashchange');
+    assert.equal(elements.controls.hidden,false);assert.equal(elements.play.hidden,true);
+    assert.equal(elements.layoutProfile.value,'wowretail');
+    await elements.applyWowPreset.click();
+    const move=elements.layoutBoard.children.find(e=>e.dataset.control==='move');
+    const look=elements.layoutBoard.children.find(e=>e.dataset.control==='look');
+    assert.equal(move.hidden,false);assert.equal(look.hidden,true);
+    elements.showOptional.checked=true;await elements.showOptional.fire('change');assert.equal(look.hidden,false);
+    elements.layoutControl.value='jump';await elements.layoutControl.fire('change');elements.layoutX.value='90';
+    await elements.layoutX.fire('input');
+    const stored=JSON.parse(storage.get('cloud-touch-companion-v1'));
+    assert.deepEqual(stored.layouts.wowretail.controls.jump.position,[90,77]);
+    await elements.layoutPrepare.click();
+    assert.equal(location.hash,'installer');assert.equal(elements.setup.hidden,false);
+    // The prepare action clicks asynchronously; wait for its fetch/text continuations.
+    for(let i=0;i<6;i++)await Promise.resolve();
+    assert.equal(elements.downloadScript.disabled,false);
+    await elements.downloadScript.click();
+    const file=await downloaded.text();
+    assert.match(file,/const companionLayout = \{"wowretail":/);
+    assert.match(file,/"jump":\{"position":\[90,77\]/);
+    assert.match(file,/@version\s+1\.1\.195/);
+    assert.equal(elements.recordedVersion.textContent,'Not recorded');
+  }finally{
+    for(const [k,d] of originals){if(d)Object.defineProperty(globalThis,k,d);else delete globalThis[k];}
+  }
+});
