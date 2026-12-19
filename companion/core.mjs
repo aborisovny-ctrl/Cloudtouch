@@ -1,7 +1,7 @@
 export const profiles = Object.freeze(['wow','cyberpunk','cyberdrive','wowretail']);
 const archivedProfiles=['starfield','witcher','standard'];
 const knownProfiles=[...profiles,...archivedProfiles];
-export const initial = () => ({schema:1,profile:'wow',layoutProfile:'wowretail',installed:'',notes:{},layouts:{}});
+export const initial = () => ({schema:1,profile:'wow',layoutProfile:'wow',installed:'',notes:{},layouts:{}});
 export function parseVersion(v){if(typeof v!=='string'||!/^[0-9]{1,6}\.[0-9]{1,6}\.[0-9]{1,6}$/.test(v))return null;return v.split('.').map(Number);}
 export function compareVersions(a,b){const x=parseVersion(a),y=parseVersion(b);if(!x||!y)return null;for(let i=0;i<3;i++)if(x[i]!==y[i])return Math.sign(x[i]-y[i]);return 0;}
 export function validateBackup(value){if(!value||value.schema!==1||!knownProfiles.includes(value.profile)||typeof value.installed!=='string'||(value.installed!==''&&!parseVersion(value.installed))||!value.notes||typeof value.notes!=='object'||Array.isArray(value.notes))throw new Error('Invalid companion backup');const notes={};for(const k of knownProfiles){if(Object.hasOwn(value.notes,k)){if(typeof value.notes[k]!=='string'||value.notes[k].length>12000)throw new Error('Invalid notes');notes[k]=value.notes[k];}}return {schema:1,profile:profiles.includes(value.profile)?value.profile:'wow',layoutProfile:profiles.includes(value.layoutProfile)?value.layoutProfile:(profiles.includes(value.profile)?value.profile:'wowretail'),installed:value.installed,notes,layouts:validateLayouts(value.layouts)};}
@@ -18,6 +18,7 @@ export function safariLaunchURL(standalone,ios){return standalone&&ios?'x-safari
 
 // The user's WoW action bars are in the game. The preset only places the four
 // existing overlay controls and does not alter camera mode or binding settings.
+layoutCatalog.wow.push({id:'spellwheel',label:'Spell wheel',x:81,y:68,w:50,extra:false});
 export const wowRightThumb = Object.freeze({
   move:{position:[11,78],scale:1.12},
   jump:{position:[94,77],scale:1.1},
@@ -30,6 +31,7 @@ export function applyWowPreset(layouts, profile, revision){
   const previous=current[profile];
   if(previous&&BigInt(revision)<=BigInt(previous.revision))throw Error('Old layout revision');
   const patch=Object.fromEntries(Object.entries(wowRightThumb).map(([id,v])=>[id,{position:[...v.position],scale:v.scale}]));
+  if(profile==="wow")patch.spellwheel={position:[81,68],scale:1.05};
   return validateLayouts({...current,[profile]:{revision,controls:{...previous?.controls,...patch}}});
 }
 // Approximate overlay geometry only. Values are normalized to screen height;
