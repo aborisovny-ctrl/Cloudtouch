@@ -52,12 +52,13 @@
     <h2>Control layout</h2>
     <label for="layoutProfile">Game</label>
     <select id="layoutProfile"><option value="wow">WoW Forever</option><option value="wowretail">WoW Retail</option><option value="cyberpunk">Cyberpunk — on foot</option><option value="cyberdrive">Cyberpunk — driving</option></select>
+    <p id="foreverHelp" class="muted">Use preset to enable the spell wheel. Slide from the wheel and release to cast. Return to center to cancel. From the top clockwise, bind 1–4 to LT + D-pad ↑ → ↓ ← and 5–8 to RT + ↑ → ↓ ← in WoW. The preview does not change stream resolution.</p>
     <div class="preset-box" id="wowPreset">
       <div><strong>Right-thumb layout</strong><p class="muted">Movement on the left; jump, interact and auto-run on the right.</p></div>
       <button id="applyWowPreset" type="button">Use preset</button>
     </div>
     <label for="layoutAspect">Preview screen</label>
-    <select id="layoutAspect"><option value="2.3333333333333335">1680 × 720 (7:3)</option><option value="1.7777777777777777">16:9</option><option value="2.1666666666666665">19.5:9</option></select>
+    <select id="layoutAspect"><option value="2.15">1376 × 640</option><option value="2.3333333333333335">1680 × 720 (7:3)</option><option value="1.7777777777777777">16:9</option><option value="2.1666666666666665">19.5:9</option></select>
     <p class="muted">Drag a control to position it. The preview shows overlay controls only; WoW's own frames and abilities are not shown.</p>
     <div id="layoutBoard" aria-label="Landscape control layout preview"></div>
     <label class="inline-check"><input id="showOptional" type="checkbox"> Show optional / inactive controls</label>
