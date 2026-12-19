@@ -18,3 +18,48 @@ test('Layout export replaces one marker only and does not alter the source when 
 test('Direct Safari launch is used only on standalone iOS',async()=>{const c=await core;assert.equal(c.safariLaunchURL(true,true),'x-safari-https://play.geforcenow.com/');assert.equal(c.safariLaunchURL(false,true),'https://play.geforcenow.com/');assert.equal(c.safariLaunchURL(true,false),'https://play.geforcenow.com/');});
 
 test('Retail layout and notes are independently retained in companion backups',async()=>{const c=await core;const r=c.validateBackup({...c.initial(),profile:'wowretail',notes:{wow:'Forever',wowretail:'Retail'},layouts:{wow:{revision:'1',controls:{jump:{position:[80,70]}}},wowretail:{revision:'2',controls:{jump:{position:[90,65],scale:1.2}}}}});assert.equal(r.profile,'wowretail');assert.deepEqual(r.layouts.wowretail.controls.jump,{position:[90,65],scale:1.2});assert.deepEqual(r.layouts.wow.controls.jump,{position:[80,70]});assert.notEqual(c.layoutCatalog.wowretail,c.layoutCatalog.wow);});
+
+test('right-thumb WoW preset changes only the four intended controls and only the chosen profile',async()=>{
+  const c=await core;
+  const old={wow:{revision:'100',controls:{move:{position:[7,80]},look:{scale:1.2}}},wowretail:{revision:'50',controls:{jump:{scale:.8}}}};
+  const next=c.applyWowPreset(old,'wow','101');
+  assert.deepEqual(next.wowretail,old.wowretail);
+  assert.deepEqual(next.wow.controls.look,old.wow.controls.look);
+  assert.equal(next.wow.controls.move.position[0],11);
+  for(const id of ['jump','interact','autorun'])assert.ok(next.wow.controls[id].position[0]>50);
+  assert.throws(()=>c.applyWowPreset(old,'cyberpunk','101'));
+  assert.throws(()=>c.applyWowPreset(old,'wow','100'));
+  assert.deepEqual(old.wow.controls.move.position,[7,80]);
+});
+test('layout preview is clamped, aspect-aware and excludes hidden controls from overlap',async()=>{
+  const c=await core;
+  const rows=c.layoutCatalog.wow;
+  const hidden=c.previewGeometry(rows,{jump:{position:[97,94],scale:1.6}},7/3);
+  assert.ok(hidden.find(v=>v.id==='look').hidden);
+  const jump=hidden.find(v=>v.id==='jump');
+  assert.ok(jump.x+jump.w/2<=100.0001&&jump.y+jump.h/2<=100.0001);
+  assert.ok(c.previewGeometry(rows,{},16/9)[0].w>c.previewGeometry(rows,{},7/3)[0].w);
+  const controls={jump:{position:[80,55]},look:{position:[80,55]}};
+  const without=c.previewOverlaps(c.previewGeometry(rows,controls,7/3));
+  assert.ok(!without.some(p=>p.includes('look')));
+  const withCamera=c.previewOverlaps(c.previewGeometry(rows,controls,7/3,true));
+  assert.ok(withCamera.some(p=>p.includes('look')&&p.includes('jump')));
+});
+test('layout profile persists in backward-compatible backup and rejects unsupported selection',async()=>{
+  const c=await core;
+  assert.equal(c.validateBackup({...c.initial(),layoutProfile:'wowretail'}).layoutProfile,'wowretail');
+  assert.equal(c.validateBackup({...c.initial(),layoutProfile:'invalid',profile:'wow'}).layoutProfile,'wow');
+  const legacy=c.initial();delete legacy.layoutProfile;
+  assert.equal(c.validateBackup(legacy).layoutProfile,'wow');
+});
+test('browser hub has working navigation targets, explicit extension setup and non-native launch wording',()=>{
+  const fs=require('node:fs'),path=require('node:path');
+  const html=fs.readFileSync(path.join(__dirname,'../companion/index.html'),'utf8');
+  for(const name of ['play','controls','setup']){
+    assert.match(html,new RegExp('href="#'+name+'"'));
+    assert.match(html,new RegExp('data-page="'+name+'" id="'+name+'"'));
+  }
+  assert.match(html,/apps\.apple\.com\/us\/app\/userscripts\/id1463298887/);
+  assert.match(html,/Custom gameplay controls still require the standard Safari extension/);
+  assert.match(html,/GeForce NOW without custom controls/);
+});
