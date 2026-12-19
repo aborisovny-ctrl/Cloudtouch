@@ -69,6 +69,7 @@ function syncLayout(){
   }
   const status=$('layoutOverlap');status.dataset.warning=String(overlaps.length>0);
   status.textContent=overlaps.length?'Possible overlay overlap: '+overlaps.slice(0,3).map(pair=>pair.map(id=>layoutCatalog[layoutProfile].find(r=>r.id===id)?.label||id).join(' / ')).join('; '):'No visible overlay overlaps in this approximate preview.';
+  $('foreverHelp').hidden=layoutProfile!=='wow';
   $('wowPreset').hidden=!['wow','wowretail'].includes(layoutProfile);
 }
 function renderLayout(){const rows=layoutCatalog[layoutProfile];if(!rows.some(r=>r.id===selectedControl))selectedControl=rows[0].id;$('layoutProfile').value=layoutProfile;$('layoutControl').replaceChildren();board.replaceChildren();for(const row of rows){const o=document.createElement('option');o.value=row.id;o.textContent=row.label;$('layoutControl').append(o);const el=document.createElement('button');el.type='button';el.dataset.control=row.id;el.textContent=({move:'Move',look:'Look',jump:'Jump',interact:'Use',autorun:'Run',cd_combined:'Pedal'}[row.id]||row.label.split(' / ')[0].slice(0,9));el.title=row.label;el.setAttribute('aria-label',row.label);if(row.extra)el.classList.add('extra');if(row.id==='look')el.classList.add('extra');el.addEventListener('click',()=>{selectedControl=row.id;syncLayout();});el.addEventListener('pointerdown',e=>{if(drag)return;selectedControl=row.id;const v=layoutValue(row),r=board.getBoundingClientRect();drag={id:e.pointerId,x:e.clientX,y:e.clientY,start:v,r};try{el.setPointerCapture(e.pointerId);}catch{}syncLayout();});el.addEventListener('pointermove',e=>{if(!drag||drag.id!==e.pointerId||!drag.r.width||!drag.r.height)return;if(Math.hypot(e.clientX-drag.x,e.clientY-drag.y)<3&&!drag.moved)return;drag.moved=true;const x=Math.round(Math.max(3,Math.min(97,drag.start.x+(e.clientX-drag.x)*100/drag.r.width))),y=Math.round(Math.max(6,Math.min(94,drag.start.y+(e.clientY-drag.y)*100/drag.r.height)));updateControl({position:[x,y]});syncLayout();});for(const type of ['pointerup','pointercancel','lostpointercapture'])el.addEventListener(type,e=>{if(drag?.id===e.pointerId)drag=null;});board.append(el);}syncLayout();}
@@ -78,7 +79,7 @@ $('layoutSize').addEventListener('input',()=>{updateControl({scale:Number($('lay
 $('showOptional').addEventListener('change',syncLayout);
 $('applyWowPreset').addEventListener('click',()=>{
   const previous=state.layouts?.[layoutProfile];
-  if(previous&&!confirm('Replace the movement, jump, interact and auto-run layout edits for this WoW profile?'))return;
+  if(previous&&!confirm('Replace this profile’s movement, jump, interact and auto-run positions and, for Forever, the spell wheel?'))return;
   const revision=String(Math.max(Date.now(),Number(previous?.revision||0)+1));
   state.layouts=applyWowPreset(state.layouts,layoutProfile,revision);
   save();clearPrepared();syncLayout();$('layoutStatus').textContent='Right-thumb positions saved. Prepare and replace the script to apply them in Safari.';
