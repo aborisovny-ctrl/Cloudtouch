@@ -1,5 +1,8 @@
 # Changelog
 
+## Gameplay preview 1.1.199 — Picture in Picture
+Expand the toolbar and tap PiP before switching apps. Wait for a floating game video. Safari may refuse the request and GeForce NOW can still end a background session. The button releases held inputs and leaves session handling to Safari and NVIDIA. All 249 preview tests passed locally. Live iPhone testing remains outstanding.
+
 ## Companion 0.3.0 — iPhone play hub
 - Separate Play, Controls and Setup into focused mobile views. Provide a direct Safari launch, a normal App Store Userscripts setup guide, and clearly distinguish recorded from verified script versions.
 - Add a WoW right-thumb overlay preset for Retail and Forever, landscape aspect previews and approximate overlap feedback. Keep individual layout changes and archived notes compatible with existing backups.
