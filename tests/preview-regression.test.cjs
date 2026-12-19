@@ -615,7 +615,7 @@ test('RTC observation is recording-scoped, discovers send-only channels and rese
 });
 test('RTC probe reports unavailable hooks and keeps normal recording functional',()=>{
  const {api,advance}=boot('wow');api.activate();api.startRecording();advance(30);api.btn(2,1);advance(120);api.btn(2,0);api.stopRecording();
- const report=api.report;assert.equal(report.scriptVersion,'1.1.198');assert.ok(Object.values(report.mouseTransport.hooks).every(x=>!x));assert.equal(report.mouseTransport.channels.length,0);
+ const report=api.report;assert.equal(report.scriptVersion,'1.1.199');assert.ok(Object.values(report.mouseTransport.hooks).every(x=>!x));assert.equal(report.mouseTransport.channels.length,0);
  assert.deepEqual(plain(report.touchRouting.filter(x=>x.type==='controller-button').map(x=>[x.button,x.pressed])),[[2,true],[2,false]]);
 });
 test('RTC observer bounds channel inventory and time windows without modifying send behavior',()=>{
@@ -736,7 +736,7 @@ test('WoW starts in gameplay with a shared native-touch switch',()=>{
  assert.ok(source.includes('Native mouse / touch mode'));
 });
 
-test('Preview version visible and screen recovery removed',()=>{assert.ok(source.includes("Touch controls · v1.1.198"));for(const key of ['recoveryPanel','recoveryPill','createRecoveryBurst','resumeAttemptReady','findResume','navigator.wakeLock','prompt.click()','recoveryCheckSafe','session-blocked'])assert.ok(!source.includes(key),key);for(const profile of names){const {api}=boot(profile,{autoResume:true,keepScreenAwake:true});assert.ok(!('autoResume' in api.settings));assert.ok(!('keepScreenAwake' in api.settings));}});
+test('Preview version visible and screen recovery removed',()=>{assert.ok(source.includes("Touch controls · v1.1.199"));for(const key of ['recoveryPanel','recoveryPill','createRecoveryBurst','resumeAttemptReady','findResume','navigator.wakeLock','prompt.click()','recoveryCheckSafe','session-blocked'])assert.ok(!source.includes(key),key);for(const profile of names){const {api}=boot(profile,{autoResume:true,keepScreenAwake:true});assert.ok(!('autoResume' in api.settings));assert.ok(!('keepScreenAwake' in api.settings));}});
 
 test('WoW Forever, Retail and Cyberpunk modes are selectable; retired selection safely falls back',()=>{for(const p of ['starfield','witcher','standard']){const {api,storage}=boot(p);assert.equal(api.profile,'wow');assert.equal(storage.get('cloud-touch-profile-v110'),'wow');assert.deepEqual(Object.keys(api.configs),names);}assert.ok(source.includes("[['wow','WoW Forever'],['wowretail','WoW Retail'],['cyberpunk','Cyberpunk 2077 — On foot'],['cyberdrive','Cyberpunk 2077 — Driving']]"));});
 
@@ -1000,7 +1000,7 @@ test('V187H mouse-tap tolerance remains independently configurable',()=>{const {
 test('V187I weapon wheel is directly accessible without a context toolbar',()=>{const {api,pointer,advance}=boot('cyberpunk');api.activate();const e=api.fakeButton('cp_weapon'),pad=()=>api.read().find(Boolean);pointer('pointerdown',380,210,1,e);advance(220);pointer('pointermove',445,210,1,e);assert.equal(pad().axes[2],1);pointer('pointerup',445,210,1,e);assert.equal(pad().axes[2],0);assert.ok(!pad().buttons[3].pressed);});
 test('V187J mouse transport rejects a near but mismatched native absolute position',()=>{const {api}=boot();let now=0;const b=api.createWowHoldBridge(()=>now,()=>true,()=>{},()=>1,()=>{}),dc={};b.begin(1,62,50,{left:0,top:0,width:100,height:100});now=25;b.observe(dc,api.identifyInputFrame(testInputFrame('absolute')),testInputFrame('absolute'),()=>{});assert.equal(b.observe(dc,api.identifyInputFrame(testInputFrame('down')),testInputFrame('down'),()=>{}),false);});
 test('V187K native mouse hold remains available when overlay hidden, but not during layout editing',()=>{const {api}=boot();api.activate();api.setVisible(false);assert.ok(api.wowHoldEligible());api.setEditing(true);assert.equal(api.wowHoldEligible(),false);});
-test('V187L no Xbox prompt labels are rendered and toolbar describes native touch',()=>{assert.ok(!source.includes("const tag=make('span','promptLabel',promptLabels[code])"));assert.ok(source.includes("visible?'Native mouse / touch mode':'Resume gameplay controls'"));assert.ok(source.includes("bar.append(power,eye,vehicleButton,markerButton,gear)"));});
+test('V187L no Xbox prompt labels are rendered and toolbar describes native touch',()=>{assert.ok(!source.includes("const tag=make('span','promptLabel',promptLabels[code])"));assert.ok(source.includes("visible?'Native mouse / touch mode':'Resume gameplay controls'"));assert.ok(source.includes("bar.append(power,eye,vehicleButton,markerButton,pipButton,gear)"));});
 test('V187M native inventory hold timeout cannot emit an unmatched mouse down',()=>{const {api,advance}=boot();let now=0;const sent=[],dc={};const b=api.createWowHoldBridge(()=>now,()=>true,()=>{});const feed=p=>b.observe(dc,api.identifyInputFrame(p),p,q=>sent.push(q));b.begin(1,80,50,{left:0,top:0,width:100,height:100});now=20;feed(testInputFrame('absolute'));assert.ok(feed(testInputFrame('down')));now=5400;advance(5400);assert.equal(sent.length,0);});
 
 test('V187N every mounted tuning group refers to an instantiated setting',()=>{const groups=[...source.matchAll(/for\(const k of \[([^\]]+)\]\)(?:cameraTuning|profileTuning)\.append\(controls\[k\]\.parentElement\)/g)].flatMap(m=>[...m[1].matchAll(/'([^']+)'/g)].map(a=>a[1]));const created=new Set([...source.matchAll(/(?:check|slider|select)\('[^']*','([^']+)'/g)].map(m=>m[1]));assert.ok(groups.length>20);assert.deepEqual(groups.filter(k=>!created.has(k)),[]);});
@@ -1175,4 +1175,23 @@ test('Bar opt-in, custom labels, direction, key, saved state and layout restore'
  change(8,'10');change(9,'Z');change(10,'Kick','input');change(11,'2');change(12,'10');
  assert.equal(api.slotKey(api.spoke(2)),'Z');assert.equal(JSON.parse(storage.get(keys[0])).ctNames[10],'Kick');
  button.fire();assert.equal(api.settings.foreverWheel,false);assert.deepEqual(plain(api.settings.positions.jump),[66,60]);assert.ok(!api.activeConfig().some(x=>x[0]==='ctesc'));
+});
+
+test('PiP selects largest active video and handles Safari availability',async()=>{
+ const open=vm.runInNewContext('('+source.slice(source.indexOf('async function openGamePiP'),source.indexOf('  function mount(){'))+')');
+ const doc={querySelectorAll:()=>videos};
+ const videos=[];
+ assert.match(await open(doc),/No playing/);
+ let calls=0;
+ const video={readyState:4,videoWidth:1280,getBoundingClientRect:()=>({width:640,height:320}),requestPictureInPicture:async()=>{calls++}};
+ videos.push({...video,paused:true},{...video,getBoundingClientRect:()=>({width:10,height:10}),requestPictureInPicture:()=>{throw Error()}},video);
+ assert.equal(await open(doc),'');assert.equal(calls,1);
+ video.disablePictureInPicture=true;assert.match(await open(doc),/unavailable/);
+ video.disablePictureInPicture=false;video.requestPictureInPicture=async()=>{throw Error()};
+ assert.match(await open(doc),/failed/);
+ delete video.requestPictureInPicture;
+ video.webkitSupportsPresentationMode=()=>true;
+ video.webkitSetPresentationMode=m=>{video.webkitPresentationMode=m};
+ assert.match(await open(doc),/floating/);assert.equal(video.webkitPresentationMode,'picture-in-picture');
+ assert.match(await open(doc),/already/);
 });
