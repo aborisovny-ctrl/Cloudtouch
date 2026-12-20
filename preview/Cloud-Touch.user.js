@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         Cloud Touch — WoW / FPS / Action RPG
 // @namespace    local.wow.touch
-// @version      1.1.205
+// @version      1.1.206
 // @description  Manual touch controller for WoW Forever, WoW Retail and Cyberpunk 2077 on GeForce NOW.
 // @match        https://play.geforcenow.com/*
 // @match        https://*.geforcenow.com/*
@@ -523,7 +523,7 @@
     }
     return {profile:last?.profile||null,windowMs:ms,samples:rows.length,pollsPerSecond:ms?Math.round(polls*1000/ms):null,axisMeanMs:axisMean,steeringPollMeanMs:steerMean,steeringEventAgeMeanMs:total('steerEventAgeCount')?round(total('steerEventAgeSum')/total('steerEventAgeCount')):null,steeringHandlerMeanMs:steerEvents?round(total('steerHandlerSum')/steerEvents):null,steeringOverwritten:total('steerOverwritten'),steeringTimestampAnomalies:Object.fromEntries(['missing','future','over1000','regressed','duplicate','epochConverted'].map(k=>[k,rows.reduce((n,s)=>n+(s.steerTimestampAnomalies?.[k]||0),0)])),releasedPresses:press,missedPresses:missed,videoFps:fps,videoDropPct:dropPct,cameraSaturationPct:saturation,findings};
   }
-  function buildReport(r,complete,reason){return {format:'cloud-touch-diagnostics-v2',scriptVersion:'1.1.205',complete,reason,durationMs:Math.round(performance.now()-r.start),samplePeriodMs:DIAG_INTERVAL,histogramUpperBoundsMs:limits,initial:r.initial,final:recordConfig(),configChanges:r.configChanges,markers:r.markers,sessionEvents:r.sessionEvents||[],touchRouting:r.touchRouting||[],touchRoutingOmitted:r.touchRoutingOmitted||0,mouseTransport:rtcProbe.snapshot(),samples:r.samples,recentAnalysis:analyzeRecent(r.samples),unfinishedButtonPresses:r.press.map(p=>!!p),limitations:'Controller API polls and video statistics are local observations, not proof of remote input or end-to-end latency. Steering event timestamp age is a browser-clock estimate, not verified hardware or touch-delivery latency; invalid, future, >=1000ms and non-monotonic timestamps are counted separately. Touch events use the latest matching changedTouches entry; pointer coalescing is used only when a newer sample is exposed. Loop delay includes background throttling. Camera reversals can be intentional. Touch routing includes rounded stream-relative positions, local event types and routing decisions, not screenshots or remote input confirmation.'};}
+  function buildReport(r,complete,reason){return {format:'cloud-touch-diagnostics-v2',scriptVersion:'1.1.206',complete,reason,durationMs:Math.round(performance.now()-r.start),samplePeriodMs:DIAG_INTERVAL,histogramUpperBoundsMs:limits,initial:r.initial,final:recordConfig(),configChanges:r.configChanges,markers:r.markers,sessionEvents:r.sessionEvents||[],touchRouting:r.touchRouting||[],touchRoutingOmitted:r.touchRoutingOmitted||0,mouseTransport:rtcProbe.snapshot(),samples:r.samples,recentAnalysis:analyzeRecent(r.samples),unfinishedButtonPresses:r.press.map(p=>!!p),limitations:'Controller API polls and video statistics are local observations, not proof of remote input or end-to-end latency. Steering event timestamp age is a browser-clock estimate, not verified hardware or touch-delivery latency; invalid, future, >=1000ms and non-monotonic timestamps are counted separately. Touch events use the latest matching changedTouches entry; pointer coalescing is used only when a newer sample is exposed. Loop delay includes background throttling. Camera reversals can be intentional. Touch routing includes rounded stream-relative positions, local event types and routing decisions, not screenshots or remote input confirmation.'};}
   function persistReport(value){try{localStorage.setItem(DIAG_KEY,JSON.stringify(value));checkpointState='Saved on device';}catch(_){checkpointState='Local save unavailable; export before closing';}}
   function checkpoint(){if(recording){persistReport(buildReport(recording,false,'checkpoint'));recording.lastCheckpoint=performance.now();}}
   function sampleRecording(final=false){if(!recording)return;const r=recording,now=performance.now(),b=r.bucket,dt=now-r.lastSample;if(dt<5)return;const current=recordConfig(),signature=JSON.stringify(current);if(signature!==r.configSignature){if(r.configChanges.length<200)r.configChanges.push({tMs:Math.round(now-r.start),settings:current});r.configSignature=signature;}b.loopDelayMs=Math.max(0,dt-DIAG_INTERVAL);const view=window.visualViewport;let stream=null;try{const rect=streamBounds();if(rect)stream=[round(rect.width),round(rect.height)];}catch(_){}r.samples.push({tMs:Math.round(now-r.start),intervalMs:Math.round(dt),profile,contextMode,menuNavMode,enabled,lab,visible,dragMode:false,chatMode,wheelMode,menuMode,autoRunning,sessionBlocked:false,editing:edit,pageHidden:document.hidden,settingsOpen:!!panel&&!panel.hidden,axisMode:settings.axisMode,cameraMode:settings.cameraMode,swipeGain:settings.swipeGain,viewport:[innerWidth,innerHeight],visualViewport:view?[round(view.width),round(view.height),round(view.scale)]:null,streamSize:stream,streamRect:(()=>{const q=streamBounds();return q?[round(q.left),round(q.top),round(q.width),round(q.height)]:null;})(),orientation:innerWidth>innerHeight?'landscape':'portrait',...b,pollGapMax:round(b.pollGapMax),axisReadMean:b.axisReadSamples?round(b.axisReadSum/b.axisReadSamples):null,axisReadMax:round(b.axisReadMax),axisReadSum:undefined,axisPeak:b.axisPeak.map(round),axisAbsSum:b.axisAbsSum.map(round),buttonHoldTotalMs:b.buttonHoldTotalMs.map(round),buttonFirstReadTotalMs:b.buttonFirstReadTotalMs.map(round),buttonFirstReadMaxMs:b.buttonFirstReadMaxMs.map(round),axes:axes.map(round),video:videoStats(r)});r.lastSample=now;r.bucket=newBucket();if(!final&&(now-r.start>=DIAG_MAX||r.samples.length>=600)){stopRecording('time-limit',false);return;}if(now-r.lastCheckpoint>=10000)checkpoint();recordRefresh();}
@@ -1478,6 +1478,34 @@ if(!g.claimed){if(Math.hypot(x-g.startX,y-g.startY)<swipeThreshold()||(isWoW()&&
     button.setAttribute('aria-expanded',String(expanded));
     setIcon(button,expanded?'up':'down',expanded?'Hide Cloud Touch toolbar':'Show Cloud Touch toolbar');
   }
+  // Only resume a live MediaStream that was playing when Safari went away.
+  function liveGame(v){
+    return !!(v?.isConnected && !v.ended && v.srcObject?.active &&
+      v.srcObject.getVideoTracks?.().some(t=>t.readyState==='live'));
+  }
+  function playingGame(){
+    return Array.from(document.querySelectorAll('video')).filter(v=>liveGame(v)&&!v.paused&&
+      (v.webkitPresentationMode==='picture-in-picture'||document.pictureInPictureElement===v||
+       (v.clientWidth>=innerWidth*.45&&v.clientHeight>=innerHeight*.35)))
+      .sort((a,b)=>b.clientWidth*b.clientHeight-a.clientWidth*a.clientHeight)[0];
+  }
+  async function floatGame(v,doc){
+    const mode='picture-in-picture';
+    if(!v||v.disablePictureInPicture)return false;
+    if(doc.pictureInPictureElement===v||v.webkitPresentationMode===mode)return true;
+    try{
+      if(doc.pictureInPictureEnabled!==false&&v.requestPictureInPicture){
+        await v.requestPictureInPicture();return true;
+      }
+      if(v.webkitSupportsPresentationMode?.(mode)&&v.webkitSetPresentationMode){
+        v.webkitSetPresentationMode(mode);return true;
+      }
+    }catch(_){}
+    return false;
+  }
+  function canReplay(last){
+    return !!last&&liveGame(last.video)&&last.video.srcObject===last.stream&&last.video.paused;
+  }
   function mount(){
     if(root||!document.body)return;
     root=make('div');root.id='wow-touch-host';root.style.cssText='position:fixed;inset:0;z-index:2147483647;pointer-events:none;';
@@ -1588,8 +1616,48 @@ if(!g.claimed){if(Math.hypot(x-g.startX,y-g.startY)<swipeThreshold()||(isWoW()&&
 
     const modeHint=make('div','context-hint');modeHint.hidden=true;sh.append(modeHint);
 
-    bar.append(power,eye,vehicleButton,markerButton,gear);bar.append(toolbarToggle);sh.append(bar);
-    panel=make('div','panel');panel.hidden=true;const head=make('div','line');head.append(make('h2','','Touch controls · v1.1.205'),iconButton('close','Close settings',()=>{panel.hidden=true;sync();}));panel.append(head);status=make('div','status');panel.append(status);
+    const notice=make('button','chatnotice');
+    notice.hidden=true;notice.type='button';notice.setAttribute('aria-live','polite');sh.append(notice);
+    let lastGame=null,retryGame=null,noticeTimer;
+    function message(text,retry=null){
+      retryGame=retry;notice.textContent=text;notice.hidden=false;
+      clearTimeout(noticeTimer);noticeTimer=setTimeout(()=>{notice.hidden=true;retryGame=null;},retry?12000:5000);
+    }
+    async function replay(last,manual=false){
+      if(document.hidden||!canReplay(last))return;
+      try{await last.video.play();}
+      catch(_){
+        if(document.hidden||!canReplay(last))return;
+        if(manual)message('Playback paused. Use the GeForce NOW resume control.');
+        else message('Tap to resume video',last);
+      }
+    }
+    notice.addEventListener('click',()=>{notice.hidden=true;const last=retryGame;retryGame=null;if(last)replay(last,true);});
+    const pip=iconButton('grid','Picture in Picture before leaving Safari',async()=>{
+      const video=playingGame();
+      if(!video)return message('No live video found. Keep this tab open.');
+      reset('pip');
+      const ok=await floatGame(video,document);
+      if(!ok)message('Picture in Picture unavailable. Keep Safari in front.');
+      else{toolbarExpanded=false;syncToolbar();}
+    });
+    pip.innerHTML='<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><rect x="2" y="4" width="20" height="16" rx="3"/><path d="M6 8l4 4m-4 0h4V8"/><rect x="13" y="12" width="6" height="5" rx="1"/></svg>';
+    function leaving(){
+      const video=playingGame();
+      if(video)lastGame={video,stream:video.srcObject};
+      notice.hidden=true;retryGame=null;
+    }
+    function returning(){
+      if(document.hidden)return;
+      hitAt=-Infinity;layout();refreshFade();
+      const last=lastGame;lastGame=null;
+      if(last)replay(last);
+    }
+    document.addEventListener('visibilitychange',()=>document.hidden?leaving():returning());
+    window.addEventListener('pagehide',leaving);
+    window.addEventListener('pageshow',returning);
+    bar.append(power,eye,vehicleButton,markerButton,pip,gear);bar.append(toolbarToggle);sh.append(bar);
+    panel=make('div','panel');panel.hidden=true;const head=make('div','line');head.append(make('h2','','Touch controls · v1.1.206'),iconButton('close','Close settings',()=>{panel.hidden=true;sync();}));panel.append(head);status=make('div','status');panel.append(status);
     // Copy-only setup library. Never simulate typing or submit a command.
     const chatDetails=make('details');chatDetails.append(make('summary','','Chat / addon commands'));
     const chatText=make('textarea');chatText.maxLength=20000;chatText.setAttribute('aria-label','Chat command or addon import text');chatText.setAttribute('autocomplete','off');chatText.setAttribute('autocorrect','off');chatText.spellcheck=false;chatText.style.cssText='width:100%;min-height:65px;font-size:16px;user-select:text;-webkit-user-select:text;touch-action:auto;';
@@ -1680,7 +1748,7 @@ if(!g.claimed){if(Math.hypot(x-g.startX,y-g.startY)<swipeThreshold()||(isWoW()&&
     handoff();
     sync();refreshFade();setInterval(()=>{if(!document.hidden&&(!panel.hidden||lab)){update();if(!panel.hidden&&settings.cameraMode==='screen')status.textContent+='\nStream surface: '+(hitStream()?'detected':'not detected');}},750);
     // Keep normal lifecycle input safety; never inspect or resume GFN prompts.
-    window.addEventListener('pageshow',ev=>{if(ev.persisted)reset('bfcache-restore');layout();refreshFade();});
+    window.addEventListener('pageshow',ev=>{if(ev.persisted)reset('bfcache-restore');});
     window.addEventListener('resize',layout);
   }
   if(document.body)mount();else document.addEventListener('DOMContentLoaded',mount,{once:true});

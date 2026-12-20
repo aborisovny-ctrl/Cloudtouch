@@ -1,6 +1,7 @@
 # Changelog
 
-## Preview 1.1.205 and Companion 0.4.9 · Forever Warrior
+## Preview 1.1.206 and Companion 0.4.10 · Forever Warrior
+- Added optional Picture in Picture before switching apps and a playback retry for a paused live stream on return. Safari support and server session retention vary.
 - Compact fits every enabled slot on one screen. Keyboard and controller bindings stay in the editor. Redrawn outlines replace gameplay labels.
 - In Move controls, tap a spell to deactivate it or drag to move it. Visibility changes reflow all spell positions. Restore spells in Settings → Warrior action bars & Esc.
 - Import Minimal v4 for two native EUI cooldown rows. Check spell assignments in Cooldown Manager and set each chat tab’s font size in WoW. Visible v4 retains three action bars for checking bindings.
