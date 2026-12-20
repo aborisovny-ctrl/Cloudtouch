@@ -615,7 +615,7 @@ test('RTC observation is recording-scoped, discovers send-only channels and rese
 });
 test('RTC probe reports unavailable hooks and keeps normal recording functional',()=>{
  const {api,advance}=boot('wow');api.activate();api.startRecording();advance(30);api.btn(2,1);advance(120);api.btn(2,0);api.stopRecording();
- const report=api.report;assert.equal(report.scriptVersion,'1.1.199');assert.ok(Object.values(report.mouseTransport.hooks).every(x=>!x));assert.equal(report.mouseTransport.channels.length,0);
+ const report=api.report;assert.equal(report.scriptVersion,'1.1.200');assert.ok(Object.values(report.mouseTransport.hooks).every(x=>!x));assert.equal(report.mouseTransport.channels.length,0);
  assert.deepEqual(plain(report.touchRouting.filter(x=>x.type==='controller-button').map(x=>[x.button,x.pressed])),[[2,true],[2,false]]);
 });
 test('RTC observer bounds channel inventory and time windows without modifying send behavior',()=>{
@@ -736,7 +736,7 @@ test('WoW starts in gameplay with a shared native-touch switch',()=>{
  assert.ok(source.includes('Native mouse / touch mode'));
 });
 
-test('Preview version visible and screen recovery removed',()=>{assert.ok(source.includes("Touch controls · v1.1.199"));for(const key of ['recoveryPanel','recoveryPill','createRecoveryBurst','resumeAttemptReady','findResume','navigator.wakeLock','prompt.click()','recoveryCheckSafe','session-blocked'])assert.ok(!source.includes(key),key);for(const profile of names){const {api}=boot(profile,{autoResume:true,keepScreenAwake:true});assert.ok(!('autoResume' in api.settings));assert.ok(!('keepScreenAwake' in api.settings));}});
+test('Preview version visible and screen recovery removed',()=>{assert.ok(source.includes("Touch controls · v1.1.200"));for(const key of ['recoveryPanel','recoveryPill','createRecoveryBurst','resumeAttemptReady','findResume','navigator.wakeLock','prompt.click()','recoveryCheckSafe','session-blocked'])assert.ok(!source.includes(key),key);for(const profile of names){const {api}=boot(profile,{autoResume:true,keepScreenAwake:true});assert.ok(!('autoResume' in api.settings));assert.ok(!('keepScreenAwake' in api.settings));}});
 
 test('WoW Forever, Retail and Cyberpunk modes are selectable; retired selection safely falls back',()=>{for(const p of ['starfield','witcher','standard']){const {api,storage}=boot(p);assert.equal(api.profile,'wow');assert.equal(storage.get('cloud-touch-profile-v110'),'wow');assert.deepEqual(Object.keys(api.configs),names);}assert.ok(source.includes("[['wow','WoW Forever'],['wowretail','WoW Retail'],['cyberpunk','Cyberpunk 2077 — On foot'],['cyberdrive','Cyberpunk 2077 — Driving']]"));});
 
