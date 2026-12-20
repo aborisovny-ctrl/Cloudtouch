@@ -576,7 +576,7 @@
   function clearCpTap(){clearTimeout(cpTapTimer);cpTapTimer=null;cpTapCandidate=null;cpGestureFire=false;if(profile==='cyberpunk'){if(!nodes.get('cp_fire')?.dataset.hold)btn(7,0);root?.classList.remove('cp-firing');}}
   function beginCpFire(){clearCpTap();cpFireAt=performance.now();cpGestureFire=true;btn(7,1);root?.classList.add('cp-firing');}
   function releaseCpFire(normal){clearTimeout(cpTapTimer);cpTapTimer=null;if(!normal){clearCpTap();return;}const remain=Math.max(0,110-(performance.now()-cpFireAt));if(remain>0)cpTapTimer=setTimeout(clearCpTap,remain);else clearCpTap();}
-  function reset(reason='manual'){for(const up of [...keyOwners.values()])up();stopWheelPulse(); for(const id of latchedModifiers.keys())unlatchModifier(id);for(const timer of pendingChordReleases)clearTimeout(timer);pendingChordReleases.clear();for(const i of pendingDigitalReleases.keys())cancelDigitalRelease(i);wowHoldBridge.cancel();clearWowGuard(); clearCpTap(); clearDialoguePulse(); clearCpAim(); clearCpScan(); if(recording){const b=recording.bucket,k=typeof reason==='string'?reason:(reason?.type||'other');b.resetEvents++;b.resetReasons[k]=(b.resetReasons[k]||0)+1;recording.lastPoll=null;recording.axisPending=null;recording.steerPending=null;recording.steerDirection=0;recording.channelPending.fill(null);} clearTimeout(sprintTimer);sprintTimer=null;clearScreenGesture(); stopAuto(); for(const release of active.values()) release(); active.clear(); modifierOwners.clear(); pendingAxisAt=null;if(recording){recording.steerPending=null;recording.steerDirection=0;recording.axisPending=null;recording.channelPending.fill(null);} axes.fill(0); for(let i=0;i<17;i++)btn(i,0); change(); }
+  function reset(reason='manual'){for(const up of [...keyOwners.values()])up(); for(const id of latchedModifiers.keys())unlatchModifier(id);for(const timer of pendingChordReleases)clearTimeout(timer);pendingChordReleases.clear();for(const i of pendingDigitalReleases.keys())cancelDigitalRelease(i);wowHoldBridge.cancel();clearWowGuard(); clearCpTap(); clearDialoguePulse(); clearCpAim(); clearCpScan(); if(recording){const b=recording.bucket,k=typeof reason==='string'?reason:(reason?.type||'other');b.resetEvents++;b.resetReasons[k]=(b.resetReasons[k]||0)+1;recording.lastPoll=null;recording.axisPending=null;recording.steerPending=null;recording.steerDirection=0;recording.channelPending.fill(null);} clearTimeout(sprintTimer);sprintTimer=null;clearScreenGesture(); stopAuto(); for(const release of active.values()) release(); active.clear(); modifierOwners.clear(); pendingAxisAt=null;if(recording){recording.steerPending=null;recording.steerDirection=0;recording.axisPending=null;recording.channelPending.fill(null);} axes.fill(0); for(let i=0;i<17;i++)btn(i,0); change(); }
   function stopAuto(){if(!autoRunning)return;autoRunning=false;if(axes[0]!==0||axes[1]!==0)recordAxis(0,0,0);axes[0]=axes[1]=0;change();if(autoNode){autoNode.classList.remove('held');setIcon(autoNode,'run','Auto-run');}}
   function toggleAuto(){if(!canControl()||edit||!visible)return;if(autoRunning){stopAuto();return;} // stop any held movement, not camera or jump
     for(const [k,release] of active){if(release.isMove)release();}
@@ -617,15 +617,52 @@ if(diagnostics)diagnostics.textContent=`Stick events: ${stickEvents} | Nonzero p
   const slotIDs=Array.from({length:12},(_,i)=>'ctslot'+i);
   const keysAllowed='1234567890-=ABCDEFGHIJKLMNOPQRSTUVWXYZ';
   function slotKey(i){const k=settings.ctKeys?.[i];return typeof k==='string'&&k.length===1&&keysAllowed.includes(k)?k:keysAllowed[i];}
-  function slotName(i){const v=settings.ctNames?.[i];return typeof v==='string'?Array.from(v.trim()).slice(0,6).join(''):'';}
-  function spoke(i){const n=settings.ctSpokes?.[i];return Number.isInteger(n)&&n>=0&&n<12?n:i;}
+  // Original line art. Shapes, colors and names are local presets, not spell data.
+  const warrior=[
+    ['Heroic Strike','#cf5525','M3 21l6-6m-4-3 7 7M8 14 17 3l5-1-1 5-11 9M7 4l1 3m-5 1 3 1'],
+    ['Charge','#19779c','M3 6h8M1 11h6m-4 5h5m3-12 10 8-10 8 4-8z'],
+    ['Rend','#a51d35','M8 3 3 16l5-5 3-8m4 1L9 21l6-7 3-10m3 2-3 13 4-5'],
+    ['Thunder Clap','#3769c6','M14 2 6 13h6l-2 9 9-12h-7zM3 6l2 2m15 8 2 2M2 19l4-2'],
+    ['Battle Shout','#c08b28','M3 10h5l8-5v14l-8-5H3zM6 15l2 6m11-13q4 4 0 8'],
+    ['Hamstring','#9c4e36','M6 2l6 7-3 7 8 2v3H5l2-11-4-5m11 8 7-4m-7 5 7 1'],
+    ['Overpower','#994595','M3 21 15 9m-5-5 4-2 8 8-2 4zM4 6l2 2m-4 4h3m11 6 2 3'],
+    ['Execute','#ae2520','M5 21 18 3M8 6l8-4 6 6-2 8-6-3 1-4-4 1z'],
+    ['Shield Bash','#227c89','M12 2 3 6v6q1 6 9 10 8-4 9-10V6zM12 6v11m-5-7h10'],
+    ['Sunder Armor','#99702f','M10 3 3 6v6l3 5m8-14 7 3v6q-1 6-9 10l-3-2m5-17-5 9h6l-6 8'],
+    ['Cleave','#b34634','M4 3q18 1 17 18L12 9zM4 9q10 3 11 12L9 15z'],
+    ['Mortal Strike','#822842','M4 20 19 5m-5-2 7 7M4 4l16 16M3 10l7-7M3 15l6 6m6 0 6-6']
+  ];
+  function artIndex(i){const a=settings.ctArt?.[i];return Number.isInteger(a)&&warrior[a]?a:i;}
+  function slotName(i){const v=settings.ctNames?.[i];return typeof v==='string'&&v.trim()?Array.from(v.trim()).slice(0,16).join(''):warrior[artIndex(i)][0];}
+  function activeSlots(){
+    const raw=Array.isArray(settings.ctOrder)?settings.ctOrder:[];
+    return [...new Set([...raw,...slotIDs.map((_,i)=>i)])].filter(i=>Number.isInteger(i)&&i>=0&&i<12&&!settings.ctHidden?.[i]);
+  }
+  function drawAbility(e,i,label){
+    const [,tone,path]=warrior[artIndex(i)];
+    e.style.setProperty('--ember',tone);
+    e.innerHTML='<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linejoin="round" stroke-linecap="round" aria-hidden="true"><path d="'+path+'"/></svg>';
+    e.append(make('b','',label));
+    if(settings.ctCaption)e.append(make('small','',slotName(i).slice(0,6)));
+    e.setAttribute('aria-label',slotName(i)+' · '+label);
+  }
   function padLabel(i){return ['LT','RT','L+R'][Math.floor(i/4)]+'↑→↓←'[i%4];}
   function slotLabel(i){return settings.ctPad?padLabel(i):slotKey(i);}
   function actionBox(i,w,h){
-    const cols=[3,4,6].includes(settings.ctCols)?settings.ctCols:4;
-    const rows=Math.ceil(12/cols);
-    const d=Math.min(46*wowNum('ctSize',1,.75,1.25),w*.29/cols,h*.49/rows);
-    return {x:89-(cols-.5-i%cols)*d*100/w,y:94-(rows-.5-Math.floor(i/cols))*d*100/h,size:Math.max(1,d-4)};
+    const ids=activeSlots(),n=ids.length,j=ids.indexOf(i);
+    const maxSize=51*wowNum('ctSize',1,.75,1.25);
+    if(j<0)return {x:75,y:66,size:0};
+    if(![3,4,6].includes(settings.ctCols)){
+      const inner=n===12?3:n>=10?2:n>=7?1:0,outer=n-inner;
+      const radius=n===1?0:Math.max(.5/Math.sin(Math.PI/outer),inner===3?1.6:inner===2?1.53:inner===1?1.02:0);
+      const d=Math.min(maxSize,w*.29/(2*radius+1),h*.56/(2*radius+1));
+      const r=j<outer?radius:inner===3?.58:inner===2?.5:0;
+      const a=j<outer?2*Math.PI*j/outer:2*Math.PI*(j-outer)/inner+Math.PI/2;
+      return {x:75+100*d*r*Math.sin(a)/w,y:65-100*d*r*Math.cos(a)/h,size:d-4};
+    }
+    const cols=Math.min(settings.ctCols,n),rows=Math.ceil(n/cols);
+    const d=Math.min(maxSize,w*.29/cols,h*.54/rows);
+    return {x:89-(cols-.5-j%cols)*d*100/w,y:94-(rows-.5-Math.floor(j/cols))*d*100/h,size:d-4};
   }
   const keyOwners=new Map();
   function emitKey(target,key,type){
@@ -660,24 +697,35 @@ if(diagnostics)diagnostics.textContent=`Stick events: ${stickEvents} | Nonzero p
     if(i<0&&id!=='ctesc')return;
     const label=i<0?(settings.ctPad?'Menu':'Esc'):slotLabel(i);
     e.classList.add('ct-action');e.textContent=label;
-    if(i>=0&&slotName(i))e.append(make('small','',slotName(i)));
-    e.setAttribute('aria-label',i<0?label:'Button '+(i+1)+' '+label+' '+slotName(i));
+    if(i>=0)drawAbility(e,i,label);else e.setAttribute('aria-label',label);
+  }
+  function enableWarrior(target){
+    if(target.ctBar)return;
+        target.ctBackup=JSON.parse(JSON.stringify({positions:target.positions,controlScales:target.controlScales,leftHanded:!!target.leftHanded,wowInteract:!!target.wowInteract,autoRunButton:!!target.autoRunButton,foreverUndo:target.foreverUndo}));
+        target.ctBar=true;target.leftHanded=false;target.wowInteract=true;target.autoRunButton=true;
+        for(const [id,pos] of Object.entries({move:[11,78],jump:[94,84],interact:[94,65],autorun:[56,88],ctesc:[6,12]})){
+          target.positions[id]=pos;target.controlScales[id]=id==='move'?1.1:1;
+        }
+  }
+  const warriorPreset = null; // CLOUD_TOUCH_WARRIOR
+  function applyWarrior(target,preset){
+    if(!preset||!Number.isSafeInteger(preset.revision)||preset.revision<=(target.ctRevision||0)||![0,3,4,6].includes(preset.cols)||!Array.isArray(preset.hidden)||preset.hidden.some(i=>!Number.isInteger(i)||i<0||i>=12)||new Set(preset.hidden).size>=12)return false;
+    enableWarrior(target);target.ctRevision=preset.revision;target.ctCols=preset.cols;
+    target.ctHidden=Object.fromEntries(preset.hidden.map(i=>[i,true]));target.ctOrder=[];
+    for(const id of slotIDs){delete target.positions[id];delete target.controlScales[id];}
+    return true;
   }
   function createActionEditor(onUpdate){
-    const host=make('details');host.append(make('summary','','Action bar, wheel & Esc'));
+    const host=make('details');host.append(make('summary','','Warrior action bars & Esc'));
     const hint=make('div','hint','Use Power to connect. While enabled, this layout takes priority over companion presets. Test Esc and 1 in WoW before hiding bars. Safari key events may be ignored. Controller mode uses LT, RT, then both triggers with ↑ → ↓ ←. Menu replaces Esc. Labels are manual. No cooldown data.');
     const button=action('Enable',()=>{
       reset('action-bar');
       if(settings.ctBar){
         const backup=settings.ctBackup;
-        if(backup){for(const k of ['positions','controlScales','foreverWheel','leftHanded','wowInteract','autoRunButton','foreverUndo']){if(backup[k]==null)delete settings[k];else settings[k]=backup[k];}}
+        if(backup){for(const k of ['positions','controlScales','leftHanded','wowInteract','autoRunButton','foreverUndo']){if(backup[k]==null)delete settings[k];else settings[k]=backup[k];}}
         delete settings.ctBackup;settings.ctBar=false;
       }else{
-        settings.ctBackup=JSON.parse(JSON.stringify({positions:settings.positions,controlScales:settings.controlScales,foreverWheel:!!settings.foreverWheel,leftHanded:!!settings.leftHanded,wowInteract:!!settings.wowInteract,autoRunButton:!!settings.autoRunButton,foreverUndo:settings.foreverUndo}));
-        settings.ctBar=true;settings.foreverWheel=true;settings.leftHanded=false;settings.wowInteract=true;settings.autoRunButton=true;
-        for(const [id,pos] of Object.entries({move:[11,78],jump:[94,84],interact:[94,65],spellwheel:[80,36],autorun:[56,88],ctesc:[6,12]})){
-          settings.positions[id]=pos;settings.controlScales[id]=id==='move'?1.1:1;
-        }
+        enableWarrior(settings);
       }
       refresh();
     });
@@ -689,37 +737,53 @@ if(diagnostics)diagnostics.textContent=`Stick events: ${stickEvents} | Nonzero p
     }
     host.append(hint,button);
     const mode=picker('Input',[['key','Keyboard · test first'],['pad','Controller']],v=>{settings.ctPad=v==='pad';refresh();});
-    const grid=picker('Columns',[3,4,6].map(v=>[v,v+' × '+12/v]),v=>{settings.ctCols=Number(v);align();});
+    const grid=picker('Arrangement',[[0,'Circular'],[4,'4 columns'],[3,'3 columns'],[6,'6 columns']],v=>{settings.ctCols=Number(v);align();});
     const size=picker('Size',[[.8,'Small'],[1,'Standard'],[1.2,'Large']],v=>{settings.ctSize=Number(v);align();});
     function align(){for(const id of slotIDs){delete settings.positions[id];delete settings.controlScales[id];}refresh();}
-    host.append(action('Reset grid positions',align),make('div','hint','Changing size or columns resets individual slot positions. Use Move controls to drag any slot.'));
-    const options=slotIDs.map((_,i)=>[i,'Button '+(i+1)]);
-    let index=0,dir=0;
+    host.append(action('Reset ability positions',align),make('div','hint','Changing size or columns resets individual slot positions. Use Move controls to drag any slot.'));
+    const options=slotIDs.map((_,i)=>[i,(i+1)+' · '+warrior[i][0]]);
+    let index=0;
     const slot=picker('Edit button',options,v=>{index=Number(v);render();});
     const key=picker('Keyboard key',Array.from(keysAllowed,k=>[k,k]),v=>{settings.ctKeys={...settings.ctKeys,[index]:v};refresh();});
-    const line=make('label','','Short label'),name=make('input');name.type='text';name.maxLength=6;name.placeholder='e.g. Kick';name.autocomplete='off';
+    const line=make('label','','Custom name'),name=make('input');name.type='text';name.maxLength=16;name.placeholder='Ability name';name.autocomplete='off';
     for(const ev of ['keydown','keyup','keypress','beforeinput','paste'])name.addEventListener(ev,e=>e.stopPropagation());
     name.addEventListener('input',()=>{settings.ctNames={...settings.ctNames,[index]:name.value};save();layout();summary();});
     line.append(name);host.append(line);
-    const direction=picker('Wheel direction',Array.from('↑↗→↘↓↙←↖',(x,i)=>[i,x+'  '+(i+1)]),v=>{dir=Number(v);render();});
-    const link=picker('Uses button',options,v=>{settings.ctSpokes={...settings.ctSpokes,[dir]:Number(v)};refresh();});
+    const art=picker('Warrior icon',warrior.map(([title],i)=>[i,title]),v=>{settings.ctArt={...settings.ctArt,[index]:Number(v)};refresh();});
+    const captions=picker('Labels',[[0,'Keys only'],[1,'Keys + short names']],v=>{settings.ctCaption=v==='1';refresh();});
+    const earlier=action('Move earlier',()=>shift(-1)),later=action('Move later',()=>shift(1));
+    function shift(by){
+      const ids=activeSlots(),at=ids.indexOf(index),to=at+by;
+      if(at<0||to<0||to>=ids.length)return;
+      [ids[at],ids[to]]=[ids[to],ids[at]];settings.ctOrder=ids;align();
+    }
+    const list=make('div','ct-list');
+    const tiles=warrior.map((_,i)=>{
+      const t=action('',()=>{settings.ctHidden={...settings.ctHidden,[i]:!settings.ctHidden?.[i]};align();});
+      t.classList.add('ct-tile');list.append(t);return t;
+    });
+    const toolbar=make('div','line');toolbar.append(earlier,later);
+    host.append(toolbar,make('div','hint','Tap icons below to hide or restore abilities. Dimmed icons are hidden. The remaining buttons close gaps without changing bindings. Order and visibility edits reset manual positions.'),list,action('Show all 12',()=>{settings.ctHidden={};align();}));
     const table=make('div','hint');table.style.whiteSpace='pre-line';host.append(table);
     function summary(){
-      const labels=slotIDs.map((_,i)=>(i+1)+' · '+slotLabel(i)+' '+slotName(i));
-      table.textContent=labels.join('\n')+'\nWheel clockwise · '+Array.from({length:8},(_,i)=>slotLabel(spoke(i))).join(' / ');
-      if(!settings.ctPad&&new Set(slotIDs.map((_,i)=>slotKey(i))).size<12)table.textContent+='\nDuplicate keys share the same WoW binding.';
+      const ids=activeSlots();
+      table.textContent=ids.map(i=>(i+1)+' · '+slotLabel(i)+'   '+slotName(i)).join('\n')||'All abilities hidden. Tap an icon to restore it.';
+      if(!settings.ctPad&&new Set(ids.map(i=>slotKey(i))).size<ids.length)table.textContent+='\nDuplicate keys share the same WoW binding.';
+      tiles.forEach((t,i)=>{drawAbility(t,i,slotLabel(i));t.setAttribute('aria-pressed',String(ids.includes(i)));});
     }
     function render(){
       host.hidden=profile!=='wow';if(host.hidden)return;
-      button.textContent=settings.ctBar?'Disable and restore previous layout':'Enable 12 buttons, wheel & Esc';
-      mode.value=settings.ctPad?'pad':'key';grid.value=String(settings.ctCols||4);size.value=String(settings.ctSize||1);
-      key.disabled=!!settings.ctPad;slot.value=String(index);key.value=slotKey(index);name.value=slotName(index);
-      direction.value=String(dir);link.value=String(spoke(dir));summary();
+      button.textContent=settings.ctBar?'Disable and restore previous layout':'Enable Warrior bar & Esc';
+      mode.value=settings.ctPad?'pad':'key';grid.value=String(settings.ctCols||0);size.value=String(settings.ctSize||1);
+      key.disabled=!!settings.ctPad;slot.value=String(index);key.value=slotKey(index);name.value=settings.ctNames?.[index]||'';name.placeholder=warrior[artIndex(index)][0];
+      art.value=String(artIndex(index));captions.value=settings.ctCaption?'1':'0';
+      const ids=activeSlots(),at=ids.indexOf(index);
+      earlier.disabled=at<=0;later.disabled=at<0||at===ids.length-1;
+      summary();
     }
     return {host,render};
   }
   wow.push(['ctesc','act','Escape',6,12,42,'grid'],...slotIDs.map((id,i)=>[id,'act','Action '+(i+1),75,75,42,'grid']));
-  wow.push(['spellwheel','spells','Spell wheel',81,68,50,'grid']);
   const configs={wow,cyberpunk,cyberdrive,wowretail};let config=configs[profile];
   const companionLayout = null; // CLOUD_TOUCH_LAYOUT_PAYLOAD
   function applyCompanionLayout(target,p,preset){
@@ -727,12 +791,16 @@ if(diagnostics)diagnostics.textContent=`Stick events: ${stickEvents} | Nonzero p
     if(!preset||typeof preset.revision!=='string'||!/^\d{1,16}$/.test(preset.revision)||(/^\d{1,16}$/.test(target.companionLayoutRevision||'')&&BigInt(target.companionLayoutRevision)>=BigInt(preset.revision))||!preset.controls||typeof preset.controls!=='object')return false;
     let changed=false;
     for(const [id] of configs[p]||[]){if(!Object.prototype.hasOwnProperty.call(preset.controls,id))continue;const entry=preset.controls[id];if(!entry||typeof entry!=='object')continue;
-      if(Array.isArray(entry.position)&&entry.position.length===2&&entry.position.every(Number.isFinite)&&entry.position[0]>=3&&entry.position[0]<=97&&entry.position[1]>=6&&entry.position[1]<=94){if(p==="wow"&&id==="spellwheel")target.foreverWheel=true;target.positions={...target.positions,[id]:entry.position.slice()};changed=true;}
+      if(Array.isArray(entry.position)&&entry.position.length===2&&entry.position.every(Number.isFinite)&&entry.position[0]>=3&&entry.position[0]<=97&&entry.position[1]>=6&&entry.position[1]<=94){target.positions={...target.positions,[id]:entry.position.slice()};changed=true;}
       if(typeof entry.scale==='number'&&Number.isFinite(entry.scale)&&entry.scale>=.6&&entry.scale<=1.6){target.controlScales={...target.controlScales,[id]:entry.scale};changed=true;}
     }
     if(changed)target.companionLayoutRevision=preset.revision;return changed;
   }
   if(companionLayout)for(const p of profiles){const preset=companionLayout[p];if(!preset)continue;const target=p===profile?settings:loadProfile(p);if(applyCompanionLayout(target,p,preset)){try{localStorage.setItem(profileStore(p),JSON.stringify(target));}catch(_){}}}
+  if(warriorPreset){
+    const target=profile==='wow'?settings:loadProfile('wow');
+    if(applyWarrior(target,warriorPreset))try{localStorage.setItem(profileStore('wow'),JSON.stringify(target));}catch(_){}
+  }
   function resetIndividualLayout(id){if(!config.some(c=>c[0]===id))return false;delete settings.positions[id];if(settings.controlScales&&typeof settings.controlScales==='object')delete settings.controlScales[id];return true;}
   function displayPosition(id,x,y){const p=settings.positions[id]||[x,y];return isWoW()&&settings.leftHanded?[100-p[0],p[1]]:p;}
   function setIndividualPosition(id,x,y){if(!config.some(c=>c[0]===id)||![x,y].every(Number.isFinite)||x<3||x>97||y<6||y>94)return false;settings.positions={...settings.positions,[id]:[isWoW()&&settings.leftHanded?100-x:x,y]};return true;}
@@ -745,8 +813,8 @@ if(diagnostics)diagnostics.textContent=`Stick events: ${stickEvents} | Nonzero p
   const wowAbilityControls=[spec('wow','modlt',6,'Ability bar LT',30,25,40,'LT'),spec('wow','modrt',7,'Ability bar RT',70,25,40,'RT'),spec('wow','modboth','triggers','Ability bar LT+RT',50,25,48,'RT')];
   const wowMenuChords=[mn('shoulders','shoulders','Hold LB + RB',39,91,44,'LB'),mn('triggers','triggers','Hold LT + RT',58,91,44,'RT')];
   const wowShortcuts=[mn('bag','shortcut:1','Backpack',20,32,54,'grid'),mn('quest','shortcut:12','Quest tracker',50,32,54,'flag'),mn('chat','shortcut:13','Chat',80,32,54,'menu'),mn('buffs','shortcut:3','Buffs',20,70,54,'heal'),mn('prevset','shortcut:14','Previous ability set',50,70,54,'left'),mn('nextset','shortcut:15','Next ability set',80,70,54,'right')];
-  const essentialIds={wow:['move','look','jump','interact','autorun','spellwheel','ctesc',...slotIDs],wowretail:['move','look','jump','interact','autorun'],cyberpunk:['move','look','cp_aim','cp_jump','cp_use','cp_dash','cp_crouch','cp_sprint','cp_scan','cp_gadget','cp_weapon','cp_heal','cp_menu','cp_view'],cyberdrive:['move','look','cd_combined','cd_handbrake','cd_exit','cd_camera','cd_menu','cd_view']};
-  function activeConfig(){if(menuMode)return [];if(profile==='cyberpunk'&&contextMode==='loot')return [];if(profile==='cyberpunk'&&contextMode==='radial')return cyberpunk.filter(c=>c[0]==='cp_weapon');const rows=(configs[profile]||[]).filter(c=>essentialIds[profile]?.includes(c[0])&&(c[1]!=='act'||settings.ctBar)&&(c[0]!=='spellwheel'||settings.foreverWheel)).map(c=>c[7]?c.map((v,i)=>i===7?false:v):c);if(profile==='cyberpunk'&&(settings.cpFireAlways||settings.cpDoubleTapFire===false))rows.push(cpFireControl.map((v,i)=>i===7?false:v));return rows;}
+  const essentialIds={wow:['move','look','jump','interact','autorun','ctesc',...slotIDs],wowretail:['move','look','jump','interact','autorun'],cyberpunk:['move','look','cp_aim','cp_jump','cp_use','cp_dash','cp_crouch','cp_sprint','cp_scan','cp_gadget','cp_weapon','cp_heal','cp_menu','cp_view'],cyberdrive:['move','look','cd_combined','cd_handbrake','cd_exit','cd_camera','cd_menu','cd_view']};
+  function activeConfig(){if(menuMode)return [];if(profile==='cyberpunk'&&contextMode==='loot')return [];if(profile==='cyberpunk'&&contextMode==='radial')return cyberpunk.filter(c=>c[0]==='cp_weapon');const rows=(configs[profile]||[]).filter(c=>essentialIds[profile]?.includes(c[0])&&(c[1]!=='act'||settings.ctBar)&&(!slotIDs.includes(c[0])||activeSlots().includes(slotIDs.indexOf(c[0])))).map(c=>c[7]?c.map((v,i)=>i===7?false:v):c);if(profile==='cyberpunk'&&(settings.cpFireAlways||settings.cpDoubleTapFire===false))rows.push(cpFireControl.map((v,i)=>i===7?false:v));return rows;}
   function nativeSurfaceMode(){return !visible||menuMode||contextMode==='loot'||wowNativeUi();}
   const allConfig=[...new Map([...Object.entries(configs).flatMap(([p,rows])=>rows.filter(c=>essentialIds[p].includes(c[0]))),cpFireControl].map(a=>[a[0],a])).values()];
   config=activeConfig();
@@ -1135,46 +1203,8 @@ if(!g.claimed){if(Math.hypot(x-g.startX,y-g.startY)<swipeThreshold()||(isWoW()&&
   function radialVector(dx,dy,radius){if(![dx,dy,radius].every(Number.isFinite)||radius<=0)return [0,0];const d=Math.hypot(dx,dy);if(d<8)return [0,0];const a=Math.min(1,(d-8)/Math.max(1,radius-8));return [dx/d*a,dy/d*a];}
   const gameplayLabels={"cp_aim":"Aim / block","cp_jump":"Jump","cp_use":"Interact / reload","cp_dash":"Dodge / dash","cp_crouch":"Crouch","cp_sprint":"Sprint","cp_scan":"Scanner / hacking","cp_gadget":"Combat gadget","cp_weapon":"Weapon / quick access","cp_heal":"Use healing item","cp_menu":"Pause","cp_view":"Game menu","cp_fire":"Fire (hold and drag)","cd_handbrake":"Handbrake","cd_exit":"Exit vehicle (hold)","cd_camera":"Switch camera","cd_menu":"Pause","cd_view":"Game menu"};
   const spokeButtons=[12,15,13,14];
-  function wheelSlot(dx,dy){
-    if(!Number.isFinite(dx)||!Number.isFinite(dy)||Math.hypot(dx,dy)<20)return -1;
-    return (Math.round(Math.atan2(dx,-dy)*4/Math.PI)+8)%8;
-  }
-  let wheelTimer=null;
-  function stopWheelPulse(){
-    if(!wheelTimer)return;
-    clearTimeout(wheelTimer.timer);
-    for(const i of wheelTimer.keys.slice().reverse())holdModifier(i,wheelTimer,false);
-    wheelTimer=null;
-  }
-  function beginSpellWheel(e,start){
-    stopWheelPulse();
-    const ring=make('div','spell-ring'),labels=[];
-    const box=e.getBoundingClientRect(),radius=Math.min(72,innerHeight*.16);
-    const cx=box.left+box.width/2,cy=box.top+box.height/2;
-    ring.style.left=(Math.max(radius+20,Math.min(innerWidth-radius-20,cx))-cx)+'px';
-    ring.style.top=(Math.max(radius+20,Math.min(innerHeight-radius-20,cy))-cy)+'px';
-    for(let i=0;i<8;i++){
-      const label=make('span','',settings.ctBar?slotLabel(spoke(i)):String(i+1)),a=i*Math.PI/4;
-      label.style.left=radius*Math.sin(a)+'px';label.style.top=-radius*Math.cos(a)+'px';
-      ring.append(label);labels.push(label);
-    }
-    e.append(ring);e.classList.add('held');
-    const select=v=>wheelSlot(v.clientX-start.clientX,v.clientY-start.clientY);
-    return {move(v){const slot=select(v);labels.forEach((n,i)=>n.classList.toggle('chosen',slot===i));},
-      release(v){
-        ring.remove();e.classList.remove('held');
-        if(v?.type!=='pointerup'||profile!=='wow'||!canControl())return;
-        const slot=select(v);if(slot<0)return;
-        if(settings.ctBar){actionPress(spoke(slot))(true);return;}
-        const key=spokeButtons[slot%4];
-        if(buttons[key].pressed)return;
-        wheelTimer={keys:[slot<4?6:7,key]};
-        for(const i of wheelTimer.keys)holdModifier(i,wheelTimer,true);
-        wheelTimer.timer=setTimeout(stopWheelPulse,95);
-      }};
-  }
   function makeControl(spec){const [id,code,originalLabel,,,,icon]=spec;const label=gameplayLabels[id]||originalLabel;const stick=code==='stick';const e=make('button','ctrl'+(stick?' stick':''),stick?'':label);e.type='button';e.setAttribute('aria-label',label); const knob=stick?make('span','knob'):null;if(knob){e.append(knob);setIcon(knob,'compass',label);}else setIcon(e,icon||(id==='autorun'?'run':id),label);
-    paintAction(e,id);if(id==='spellwheel'){e.classList.add('wheel-key');e.textContent='✳';}
+    paintAction(e,id);
     if(id==='wow_friend'||id==='wow_enemy'){e.classList.add('shortcut-label');e.textContent=id==='wow_friend'?'Ally / LB':'Enemy / RB';}
     if(id==='cd_combined'){e.classList.add('combined-pedal');e.innerHTML='<span class="combined-label combined-gas">GAS</span><span class="combined-track"><span class="combined-neutral"></span><span class="combined-thumb"></span></span><span class="combined-label combined-brake">BRAKE / R</span>';e.style.setProperty('--pedal-position','50%');e.dataset.pressure='0';}
     if(id==='mn_shoulders'||id==='mn_triggers'||id==='wow_modboth'||(typeof code==='string'&&code.startsWith('shortcut:'))){e.classList.add('shortcut-label');e.textContent=id==='mn_shoulders'?'LB+RB':id==='mn_triggers'?'LT+RT':id==='wow_modboth'?'LT+RT':label;}
@@ -1192,7 +1222,7 @@ if(!g.claimed){if(Math.hypot(x-g.startX,y-g.startY)<swipeThreshold()||(isWoW()&&
         e.classList.add('held');const endAction=actionPress(slotIDs.indexOf(id));move=()=>{};
         release=v=>{e.classList.remove('held');endAction(v?.type==='pointerup'&&settings.ctPad);};
       }
-      else if(code==='spells'){({move,release}=beginSpellWheel(e,ev));}
+
       else if(code==='auto'){toggleAuto();move=()=>{};release=()=>{};}
       else if(isWoW()&&!menuMode&&(id==='wow_friend'||id==='wow_enemy'||(id==='interact'&&[4,5].includes(interactIndex())))){const i=code==='interact'?interactIndex():code;holdModifier(i,p,true);e.classList.add('held');move=()=>{};release=()=>{holdModifier(i,p,false);e.classList.remove('held');};}
       else if(isWoW()&&menuMode&&typeof code==='string'&&code.startsWith('shortcut:')){const list=[4,5,Number(code.slice(9))],owner={},started=performance.now();for(const i of list)holdModifier(i,owner,true);e.classList.add('held');move=()=>{};release=v=>{releaseShortcut(list,owner,started,v?.type==='pointerup');e.classList.remove('held');};}
@@ -1227,16 +1257,16 @@ if(!g.claimed){if(Math.hypot(x-g.startX,y-g.startY)<swipeThreshold()||(isWoW()&&
   const foreverSteps=[
     ['AddOns at character select','Open AddOns if available. Keep your current selections noted. Use one action bar editor at a time. If Forever Controller Tweaks is listed, check its button assignments before changing them. Otherwise use the built-in Gamepad options.'],
     ['Connect movement','Enter the world somewhere safe. Expand the Cloud Touch toolbar. Use Power to connect if disconnected, and the eye to show hidden controls. In WoW Options, check Gamepad settings. Test walking and jumping before editing buttons.'],
-    ['Fit the touch controls','The preset places movement on the left and Jump, Interact, auto-run and the wheel on the right. It replaces those five positions and sizes and turns off mirroring. Undo restores the previous layout. Stream resolution stays unchanged.'],
+    ['Fit the touch controls','The preset places movement on the left and Jump, Interact and auto-run on the right. It replaces those four positions and sizes and turns off mirroring. Undo restores the previous layout. Stream resolution stays unchanged.'],
     ['Clear the lower corners','In WoW Edit Mode, if available, duplicate your layout. Keep chat above the stick, bags along the bottom center, and the quest list short below the minimap. Place health and target frames above the middle. Save a separate layout.'],
-    ['Set up action bars','In Gamepad options, check Action Bars and HUD Modifier. Leave space for the wheel at 81% across and 68% down. Keep direct-tap abilities just inside the right-hand controls. Check Jump and Interact against the bindings below.'],
-    ['Match eight wheel slots','Check the trigger bars in WoW. Clockwise from the top, the wheel sends the combinations below. Put abilities in the matching slots if available. Avoid replacing existing bindings you need. Test one harmless slot first.'],
+    ['Set up action bars','In Gamepad options, check Action Bars and HUD Modifier. Leave the bottom right clear for the Warrior bar. Keep direct-tap abilities just inside the right-hand controls. Check Jump and Interact against the bindings below.'],
+    ['Warrior action bars','Open Warrior action bars & Esc in the gear menu. Enable the bar and test one key. Bind matching WoW buttons. Hide unlearned abilities by tapping their icons in settings. Keep WoW bars visible until tested.'],
     ['Check touch and bags','Tap an action, drag the camera, then drag an item between empty bag spaces. Hold still and release on an NPC to check right-click. If unsupported, use Interact for the NPC. Avoid testing with consumables.'],
-    ['Verify and save','Move with your left thumb while testing the wheel with your right. Slide back to center to cancel. Check quests, bags and chat for overlap. Save your in-game layout and recheck after reconnecting. Finish closes this guide.']
+    ['Verify and save','Move with your left thumb while tapping abilities with your right. Check quests, bags and chat for overlap. Save your in-game layout and recheck after reconnecting. Finish closes this guide.']
   ];
-  const foreverPositions={move:[11,78,1.12],jump:[94,77,1.1],interact:[94,57,1.05],autorun:[82,47,.9],spellwheel:[81,68,1.05]};
+  const foreverPositions={move:[11,78,1.12],jump:[94,77,1.1],interact:[94,57,1.05],autorun:[82,47,.9]};
   function foreverLayout(s,undo){
-    const keys=['foreverWheel','leftHanded','autoRunButton','wowInteract'];
+    const keys=['leftHanded','autoRunButton','wowInteract'];
     if(undo&&!s.foreverUndo)return false;
     const old=s.foreverUndo;
     if(!undo)s.foreverUndo={positions:{},controlScales:{},flags:Object.fromEntries(keys.map(k=>[k,s[k]??null]))};
@@ -1255,7 +1285,7 @@ if(!g.claimed){if(Math.hypot(x-g.startX,y-g.startY)<swipeThreshold()||(isWoW()&&
     if(undo){
       for(const k of keys){if(old.flags?.[k]==null)delete s[k];else s[k]=old.flags[k];}
       delete s.foreverUndo;
-    }else Object.assign(s,{leftHanded:false,foreverWheel:true,autoRunButton:true,wowInteract:true});
+    }else Object.assign(s,{leftHanded:false,autoRunButton:true,wowInteract:true});
     return true;
   }
   function createForeverGuide(host,onLayout){
@@ -1298,9 +1328,8 @@ if(!g.claimed){if(Math.hypot(x-g.startX,y-g.startY)<swipeThreshold()||(isWoW()&&
       info.textContent=i===1?(enabled?'Virtual controller connected':'Virtual controller disconnected')+(visible?' · HUD visible':' · HUD hidden'):
         i===2?(settings.foreverUndo?'Preset applied · undo available':'Cloud Touch overlay only'):
         i===4?'Jump A · Interact '+labels[interactIndex()]:
-        i===5?(settings.foreverWheel?'Wheel on':'Wheel off · see step 3')+'\n1–4   LT + ↑  →  ↓  ←\n5–8   RT + ↑  →  ↓  ←':'';
-      if(settings.ctBar&&i===2){detail.textContent='Action bar layout active. Use Move controls to position individual buttons. Disable the bar in settings to restore the previous layout.';info.textContent='12 buttons · right thumb';}
-      if(settings.ctBar&&i===5){detail.textContent='Check the eight wheel bindings clockwise from the top. Slide out and release. Return to center to cancel.';info.textContent=Array.from({length:8},(_,j)=>slotLabel(spoke(j))).join(' / ');}
+        i===5&&settings.ctBar?activeSlots().map(i=>slotLabel(i)).join(' / '):'';
+      if(settings.ctBar&&i===2){detail.textContent='Warrior bar active. Use Move controls to position individual buttons. Disable the bar to restore the previous layout.';info.textContent=activeSlots().length+' abilities · right thumb';}
       info.hidden=mini||!info.textContent;
     }
     return {start,render};
@@ -1402,23 +1431,14 @@ if(!g.claimed){if(Math.hypot(x-g.startX,y-g.startY)<swipeThreshold()||(isWoW()&&
       .ctrl{position:absolute;transform:translate(-50%,-50%)}.ctrl.shortcut-label{font-size:10px;line-height:1.05;text-align:center;overflow-wrap:anywhere;padding:2px;box-sizing:border-box}.ctrl.held,.rune.on{color:#fff2bd;border-color:#f6d68b;box-shadow:inset 0 0 8px #aa752c,0 0 7px #f2bd5755;opacity:1!important}.stick{border-radius:50%;background:radial-gradient(circle,#34291d99 0 50%,#21160dbb 51% 65%,#594427b3 66% 69%,#17120da0 70%);display:grid;place-items:center}.knob{width:43%;height:43%;border-radius:50%;border:1px solid #b38a45;background:radial-gradient(circle at 35% 30%,#a88a53,#44301c);display:grid;place-items:center;pointer-events:none;will-change:transform}.knob svg{width:70%;height:70%;opacity:.85}.swipe{border-radius:18px;border-style:dashed}.runes{position:absolute;top:max(5px,env(safe-area-inset-top));left:50%;transform:translateX(-50%);display:flex;gap:4px;pointer-events:none}.rune{width:29px;height:29px;opacity:.78}.rune svg{width:58%;height:58%}.panel{position:absolute;z-index:4;top:45px;left:50%;transform:translateX(-50%);width:min(300px,90vw);max-height:calc(100% - 55px);overflow:auto;pointer-events:auto;background:linear-gradient(145deg,#30251b,#16110e);border:2px solid #b38a45;border-radius:10px;box-shadow:0 4px 18px #000b;color:#e9d9bb;padding:12px;touch-action:pan-y;font-size:12px}.panel h2{margin:0;font-family:Georgia,serif;color:#f4d99a;font-size:17px;letter-spacing:.5px}.panel label{display:block;margin:9px 0}.panel input[type=range]{display:block;width:100%;accent-color:#d5a954;touch-action:auto;margin:3px 0}.panel select{width:100%;background:#211910;color:#f4e0bd;border:1px solid #a37e42;border-radius:4px;padding:6px;touch-action:auto}.panel input[type=checkbox]{accent-color:#b38a45}.panel .line{display:flex;align-items:center;justify-content:space-between;gap:8px}.panel .line label{margin:5px 0}.panel .rune{width:34px;height:34px;flex-shrink:0}.panel details{border-top:1px solid #6b5133;margin-top:9px;padding-top:8px}.panel summary{cursor:pointer;color:#dbc28b}.panel .menu{background:#30251b;color:#f4d99a;border:1px solid #a37e42;border-radius:5px;padding:7px;touch-action:manipulation}.panel .hint{font-size:11px;line-height:1.4;color:#bfb198}.panel .status{font-size:11px;color:#e3c47d;line-height:1.4;white-space:pre-line;margin:7px 0}.menulabel{position:absolute;bottom:6%;font-size:9px;pointer-events:none}.hud.idle .ctrl:not(.held){opacity:.20!important}.editing .ctrl{outline:2px dashed #efcf7d;opacity:1!important}[hidden]{display:none!important}
       :host(.wow-simple) .ctrl.ct-action{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:1px;border-radius:22%;font:700 13px/1 system-ui;background:#181611e8;overflow:hidden;opacity:max(.8,var(--normal-opacity))!important}
       .ct-action small{display:block;font:600 10px/1.1 system-ui;max-width:100%;white-space:nowrap;text-overflow:ellipsis;overflow:hidden;color:#ffdfa4;pointer-events:none}
-      .ctrl.wheel-key{overflow:visible;font-size:25px}
-      .ctrl.wheel-key.held{z-index:80}
-      .spell-ring{position:absolute;margin:50% 0 0 50%;width:0;height:0;pointer-events:none}
-      .spell-ring span{position:absolute;transform:translate(-50%,-50%);border:1px solid #d6b379;border-radius:50%;background:#201c19;color:white;font:bold 15px/34px system-ui;width:34px;text-align:center}
-      .spell-ring span.chosen{background:#ffe096;color:#221c15;outline:2px solid white}
-      .forever-guide{position:absolute;z-index:90;pointer-events:auto;top:calc(env(safe-area-inset-top) + 8px);left:calc(env(safe-area-inset-left) + 8px);width:min(302px,85vw);max-height:calc(100% - 18px - env(safe-area-inset-top) - env(safe-area-inset-bottom));overflow:auto;overscroll-behavior:contain;background:#17181afa;color:#fff4dc;border:1px solid #bc9960;border-radius:14px;padding:10px;font:14px/1.36 system-ui;box-shadow:0 4px 18px #0007}
-      .forever-guide.fg-right{left:auto;right:calc(env(safe-area-inset-right) + 8px)}
-      .forever-guide.fg-mini{padding:2px;width:auto}
-      .forever-guide [hidden],.forever-guide[hidden]{display:none!important}
-      .forever-guide .fg-row{display:flex;gap:5px}
-      .forever-guide button,.forever-guide select{background:#333338;color:#fff4dc;border:1px solid #796548;border-radius:8px;min-height:40px;flex:1;padding:5px;font-size:14px;touch-action:manipulation}
-      .forever-guide button:disabled{opacity:.45}
-      .forever-guide select,.forever-guide>button{width:100%;font-size:16px;margin:7px 0}
-      .forever-guide strong{color:#edc98b;font-size:12px}
-      .forever-guide .fg-info{white-space:pre-line;color:#ffe1a3;margin:5px 0}
-      .forever-guide .fg-row:last-child{margin-top:8px}
-      .forever-guide .fg-row:last-child button:last-child,.forever-guide>button{background:#ebca92;color:#161719;font-weight:bold}
+      :host(.wow-simple) .ctrl.ct-action,.panel .menu.ct-tile{border-radius:50%;color:#fff4cb;background:radial-gradient(at 38% 25%,var(--ember,#694434),#281811 80%);border:1.5px solid #d8ae6e;box-shadow:inset 0 0 0 2px #291909aa,0 1px 3px #000a;position:absolute}
+      .ct-action svg,.ct-tile svg{width:63%;height:63%;position:absolute;top:10%;left:18%;filter:drop-shadow(1px 2px 1px #170900)!important}
+      .ct-action b,.ct-tile b{position:absolute;bottom:2%;background:#140b07dc;color:#ffedbc;font:bold 11px/1.12 system-ui;padding:0 3px;border-radius:5px;pointer-events:none}
+      .ct-action small{position:absolute;top:4%;background:#140b07dc;padding:1px 3px;border-radius:5px}
+      .panel .ct-list{display:grid;grid-template-columns:repeat(6,minmax(0,1fr));gap:4px;padding:6px 0}
+      .panel .ct-list .menu.ct-tile{position:relative;display:flex;justify-content:center;width:100%;aspect-ratio:1;min-height:0;padding:0;margin:0}
+      .ct-tile[aria-pressed=false]{opacity:.32;filter:grayscale(1)}
+      :host(.wow-simple) .ctrl.ct-action.held{border-color:white;box-shadow:inset 0 0 14px #ffe189,0 0 5px #ff9c42}
       .round-wow{border-radius:50%}.chatnotice{position:absolute;top:40px;left:50%;transform:translateX(-50%);width:min(430px,85vw);background:#211910ed;border:1px solid #b38a45;border-radius:7px;padding:7px;color:#f4e0bd;font-size:11px;pointer-events:auto;z-index:5;line-height:1.35}.chatnotice button{background:#30251b;border:1px solid #b38a45;border-radius:5px;color:#f4d99a;padding:6px;margin:3px;touch-action:manipulation}.runes{z-index:7}:host(.wow-simple) .rune{width:38px;height:38px;opacity:.86}:host(.wow-simple) .runes{gap:6px}:host(.wow-simple) .panel{top:49px;width:min(365px,92vw);max-height:calc(100% - 57px);font-size:13px}:host(.wow-simple) .panel .menu{min-height:34px}:host(.wow-simple) .panel summary{padding:5px 0}.cameraGuide{position:fixed;pointer-events:none;border:2px dashed #e5ca89;background:#d5ad4320;color:#fff0c5;display:grid;place-items:center;font-size:14px;text-shadow:0 1px 3px black;z-index:3;border-radius:8px}
 
       :host(.wow-simple) .ctrl,:host(.wow-simple) .rune{background:#211c16;border:1.5px solid #c9ad72;box-shadow:none;border-radius:50%;color:#f6dfa9}
@@ -1514,12 +1534,12 @@ if(!g.claimed){if(Math.hypot(x-g.startX,y-g.startY)<swipeThreshold()||(isWoW()&&
     const foreverGuide=createForeverGuide(sh,changed=>{
       if(changed){
         config=activeConfig();
-        for(const k of ['foreverWheel','leftHanded','autoRunButton','wowInteract'])if(controls[k])controls[k].checked=!!settings[k];
+        for(const k of ['leftHanded','autoRunButton','wowInteract'])if(controls[k])controls[k].checked=!!settings[k];
         layout();
       }
       sync();
     });
-    const actionEditor=createActionEditor(()=>{for(const k of ['foreverWheel','leftHanded','autoRunButton','wowInteract'])if(controls[k])controls[k].checked=!!settings[k];sync();});panel.append(actionEditor.host,foreverGuide.start);
+    const actionEditor=createActionEditor(()=>{for(const k of ['leftHanded','autoRunButton','wowInteract'])if(controls[k])controls[k].checked=!!settings[k];sync();});panel.append(actionEditor.host,foreverGuide.start);
     function switchProfile(p){if(!profiles.includes(p)||profile===p)return;reset('profile-switch');save();profile=p;wowUiMode=false;menuMode=false;contextMode='gameplay';menuNavMode='dialogue';profileSelect.value=p;settings=loadProfile(profile);config=activeConfig();extras=false;edit=false;hud.classList.remove('editing');for(const [k,e] of Object.entries(controls)){if(e.type==='checkbox')e.checked=!!settings[k];else e.value=settings[k];}save();layout();sync();}profileSelect.addEventListener('change',()=>switchProfile(profileSelect.value));switchAfterExit=()=>{if(profile==='cyberdrive')switchProfile('cyberpunk');};
     const controls={};const sliderReadouts=new Map();
     function slider(label,k,min,max,step,host=panel){const l=make('label','',label);const i=make('input');i.type='range';i.min=min;i.max=max;i.step=step;i.value=settings[k];i.setAttribute('aria-label',label);const readout=make('span','','');const refresh=()=>{readout.textContent=i.value;i.setAttribute('aria-valuetext',i.value);};sliderReadouts.set(k,refresh);refresh();i.addEventListener('input',()=>{refresh();settings[k]=Number(i.value);if(k==='swipeGain')settings.sensitivity=settings.swipeGain;if(['size','opacity','wowMoveSize','wowJumpSize','cpDriveStickSize','cpWheelOpacity','cpWheelVisualScale','cpCombinedHeight','cpCombinedWidth'].includes(k))layout();});i.addEventListener('change',save);l.append(readout,i);host.append(l);controls[k]=i;}
@@ -1528,8 +1548,7 @@ if(!g.claimed){if(Math.hypot(x-g.startX,y-g.startY)<swipeThreshold()||(isWoW()&&
     select('Camera mode','cameraMode',[['screen','Screen swipe (wide)'],['swipe','Dedicated swipe pad'],['joystick','Camera joystick'],['native','Native GeForce NOW touch']]);
     const editRow=make('div','line');const editButton=iconButton('edit','Move controls',()=>{if(wowNativeUi())setWowUiMode(false);reset();edit=!edit;visible=true;hud.hidden=false;hud.classList.toggle('editing',edit);panel.hidden=true;sync();});const resetButton=iconButton('reset','Reset control positions',()=>{reset();settings.positions={};settings.controlScales={};save();layout();});const editLabel=make('span','','Move / reset layout');editRow.append(editLabel,editButton,resetButton);panel.append(editRow);const wowUiHint=make('div','hint','Tap for left-click; hold still, then release for right-click. Move your finger to drag the camera, inventory or interface using native GeForce NOW touch. Screen swipe camera is optional in Camera mode.');panel.append(wowUiHint);const retailHint=make('div','hint','Retail setup (one time in game): /console GamePadEnable 1. Enable Interact Key and bind Interact With Target to the selected controller button (X by default); verify Jump is A. Use native action-bar taps and hold/release for inventory right-click. No ConsolePort addon required. Settings are separate from WoW Forever.');panel.append(retailHint);const witcherHint=make('div','hint','Witcher: hold A to sprint, LT for block/senses, LB for quick access. Hold RT with the game’s Quick Casting option enabled, then use its displayed button combinations. Swipe to turn; drag from a right-side combat button to turn while holding it. Tap Menu navigation on the toolbar for controller-based inventory navigation.');panel.append(witcherHint);
     const scaleDetails=make('details');scaleDetails.append(make('summary','','Individual control layout'));const scaleSelect=make('select'),scaleRange=make('input'),scaleLabel=make('label','','Selected control size');scaleSelect.setAttribute('aria-label','Control to resize');scaleRange.type='range';scaleRange.min='.6';scaleRange.max='1.6';scaleRange.step='.05';scaleRange.setAttribute('aria-label','Individual control size');scaleLabel.append(scaleRange);const positionX=make('input'),positionY=make('input');for(const [i,min,max,label] of [[positionX,3,97,'Horizontal position'],[positionY,6,94,'Vertical position']]){i.type='range';i.min=min;i.max=max;i.step=1;i.setAttribute('aria-label',label);}const xLabel=make('label','','Horizontal position'),yLabel=make('label','','Vertical position');xLabel.append(positionX);yLabel.append(positionY);scaleDetails.append(scaleSelect,scaleLabel,xLabel,yLabel,action('Reset selected control',()=>{if(resetIndividualLayout(scaleSelect.value)){reset();save();layout();refreshScaleEditor();}}));layoutWarning=make('div','hint','Layout overlap check');scaleDetails.append(layoutWarning);panel.append(scaleDetails);scaleDetails.addEventListener('toggle',()=>root.classList.toggle('layout-preview',scaleDetails.open));function refreshScaleEditor(){const selected=scaleSelect.value;scaleSelect.replaceChildren();for(const [id,,label] of config){const o=make('option','',gameplayLabels[id]||label);o.value=id;scaleSelect.append(o);}if(config.some(c=>c[0]===selected))scaleSelect.value=selected;scaleRange.value=controlScale(scaleSelect.value);refreshPositionEditor();}function refreshPositionEditor(){const row=config.find(c=>c[0]===scaleSelect.value);if(!row)return;const p=displayPosition(row[0],row[3],row[4]);positionX.value=Math.round(Math.max(3,Math.min(97,p[0])));positionY.value=Math.round(Math.max(6,Math.min(94,p[1])));}scaleSelect.addEventListener('change',()=>{scaleRange.value=controlScale(scaleSelect.value);refreshPositionEditor();});for(const i of [positionX,positionY])i.addEventListener('input',()=>{if(setIndividualPosition(scaleSelect.value,Number(positionX.value),Number(positionY.value))){save();layout();}});scaleRange.addEventListener('input',()=>{if(setIndividualScale(scaleSelect.value,Number(scaleRange.value))){save();layout();}});
-    const advanced=make('details');advanced.append(make('summary','','Compatibility'));function check(label,k,host=advanced){const l=make('label');const i=make('input');i.type='checkbox';i.checked=!!settings[k];i.addEventListener('change',()=>{reset();settings[k]=i.checked;config=activeConfig();save();layout();refreshFade();sync();});l.append(i,document.createTextNode(' '+label));host.append(l);controls[k]=i;}check('Forever spell wheel · slide and release','foreverWheel',panel);
-    const wheelHelp=make('div','hint','Bind slots 1–4 to LT + D-pad ↑ → ↓ ← and 5–8 to RT + ↑ → ↓ ← in WoW. Slide clockwise from the top to select. Return to center to cancel.');panel.append(wheelHelp);
+    const advanced=make('details');advanced.append(make('summary','','Compatibility'));function check(label,k,host=advanced){const l=make('label');const i=make('input');i.type='checkbox';i.checked=!!settings[k];i.addEventListener('change',()=>{reset();settings[k]=i.checked;config=activeConfig();save();layout();refreshFade();sync();});l.append(i,document.createTextNode(' '+label));host.append(l);controls[k]=i;}
     check('Hold inventory item to right-click','wowHoldEnabled',panel);check('Tap to toggle aim','cpAimToggle',panel);check('Tap to toggle scanner','cpScanToggle',panel);check('Double-tap to fire','cpDoubleTapFire',panel);check('Always show Fire button','cpFireAlways',panel);check('Fade idle secondary controls','cpFadeExtras',panel);const wowSettings=make('details');wowSettings.append(make('summary','','WoW movement and camera'));
     const fine=make('details');fine.append(make('summary','','Fine tuning / bindings'));
     slider('Vertical sensitivity multiplier','verticalRatio',.25,1.5,.05,wowSettings);slider('Movement joystick size','wowMoveSize',.65,1.5,.05,wowSettings);slider('Jump button size','wowJumpSize',.65,1.5,.05,wowSettings);check('Steer while auto-running (pull back to stop)','wowSteerRun',wowSettings);panel.append(controls.wowSteerRun.parentElement);check('Fade idle controls','fadeControls',wowSettings);panel.append(controls.fadeControls.parentElement);check('Adaptive camera sensitivity','adaptiveCamera',wowSettings);
@@ -1559,7 +1578,7 @@ if(!g.claimed){if(Math.hypot(x-g.startX,y-g.startY)<swipeThreshold()||(isWoW()&&
     recorder.append(recStatus,liveDetails,markerLabel,startRec,stopRec,copyRec,saveRec,clearRec,recText);panel.append(recorder);recordRefresh();
     diagnostics=make('div','hint');diagnostics.style.whiteSpace='pre-line';recorder.append(diagnostics);sh.append(panel);document.body.append(root);window.addEventListener('resize',()=>{reset('resize');layout();});visible=true;hud.hidden=false;layout();
     const done=iconButton('check','Finish editing',()=>{reset();edit=false;toolbarExpanded=false;hud.classList.remove('editing');layout();sync();});done.classList.add('toolbar-done');done.hidden=true;bar.append(done);
-    function sync(){actionEditor.render();foreverGuide.render();controls.foreverWheel.parentElement.hidden=profile!=='wow';wheelHelp.hidden=profile!=='wow'||!settings.foreverWheel||!!settings.ctBar;chatDetails.hidden=!isWoW();retailSetup.hidden=profile!=='wowretail';for(const refresh of sliderReadouts.values())refresh();refreshScaleEditor();root.classList.toggle('wow-native-ui',wowNativeUi());wowUiHint.hidden=!isWoW();retailHint.hidden=profile!=='wowretail';witcherHint.hidden=profile!=='witcher';root.classList.toggle('cp-fade-extras',isCyber()&&settings.cpFadeExtras);syncToolbar();modeHint.textContent='Native touch · tap eye to resume';root.classList.toggle('settings-open',!panel.hidden);root.classList.toggle('cyber-simple',isCyber());root.classList.toggle('cyber-labels',false);root.classList.toggle('witcher-simple',profile==='witcher');for(const k of ['swipeGain','size','opacity'])controls[k].parentElement.hidden=false;controls.cameraMode.parentElement.hidden=!isWoW();controls.wowHoldMs.parentElement.hidden=!isWoW()||settings.wowHoldEnabled===false;controls.wowHoldEnabled.parentElement.hidden=!isWoW();controls.wowHoldTravel.parentElement.hidden=!isWoW()||settings.wowHoldEnabled===false;controls.wowMouseSlop.parentElement.hidden=!isWoW();controls.wowInteractBinding.parentElement.hidden=!isWoW();controls.wowSteerRun.parentElement.hidden=!isWoW();controls.fadeControls.parentElement.hidden=!isWoW();controls.cpFadeExtras.parentElement.hidden=!isCyber();controls.cpAimToggle.parentElement.hidden=profile!=='cyberpunk';controls.cpScanToggle.parentElement.hidden=profile!=='cyberpunk';controls.cpDoubleTapFire.parentElement.hidden=profile!=='cyberpunk';controls.cpFireAlways.parentElement.hidden=profile!=='cyberpunk';controls.cpAimScale.parentElement.hidden=profile!=='cyberpunk';controls.cpDoubleTap.parentElement.hidden=profile!=='cyberpunk';controls.cpTapDistance.parentElement.hidden=profile!=='cyberpunk';controls.cpRadialTravel.parentElement.hidden=profile!=='cyberpunk';controls.cpMoveZone.parentElement.hidden=!isCyber();controls.moveTravel.parentElement.hidden=profile==='cyberdrive';controls.cpSteerTravel.parentElement.hidden=profile!=='cyberdrive';controls.cpSteering.parentElement.hidden=profile!=='cyberdrive';controls.cpPedalCurve.parentElement.hidden=profile!=='cyberdrive';controls.cpBrakeTravel.parentElement.hidden=profile!=='cyberdrive';controls.cpBrakeCurve.parentElement.hidden=profile!=='cyberdrive';controls.cpSprintBoundary.parentElement.hidden=profile!=='cyberpunk';controls.cpDragLook.parentElement.hidden=profile!=='cyberpunk';controls.deadzone.parentElement.hidden=profile==='cyberdrive';controls.moveCurve.parentElement.hidden=profile==='cyberdrive';controls.cpSteerDead.parentElement.hidden=profile!=='cyberdrive';controls.cpWheelFilter.parentElement.hidden=profile!=='cyberdrive';controls.cpWheelResponse.parentElement.hidden=profile!=='cyberdrive';controls.wowInteract.parentElement.hidden=!isWoW();controls.leftHanded.parentElement.hidden=!isWoW();controls.cpHudQuiet.parentElement.hidden=!isCyber();controls.cpExitSwitch.parentElement.hidden=profile!=='cyberdrive';controls.cpWheelVisualScale.parentElement.hidden=profile!=='cyberdrive';controls.axisMode.parentElement.hidden=false;advanced.hidden=fixedProfile();resetButton.hidden=false;editLabel.textContent=fixedProfile()?'Move controls':'Move / reset layout';mobileLayout.hidden=true;controls.autoRunButton.parentElement.hidden=!isWoW();wowSettings.hidden=true;if(!fadingEnabled()||edit||!visible){hud.classList.remove('idle');clearTimeout(fadeTimer);fadeTimer=null;}vehicleButton.hidden=menuMode||!['cyberpunk','cyberdrive'].includes(profile);vehicleButton.classList.toggle('on',profile==='cyberdrive');vehicleButton.setAttribute('aria-pressed',String(profile==='cyberdrive'));setIcon(vehicleButton,'car',profile==='cyberdrive'?'Switch Cyberpunk on-foot layout':'Switch Cyberpunk driving layout');power.classList.toggle('on',enabled);setIcon(power,'power',enabled?'Disconnect controller':'Connect controller');setIcon(eye,visible?'eye':'hidden',visible?'Native mouse / touch mode':'Resume gameplay controls');eye.setAttribute('aria-pressed',String(!visible));gear.classList.toggle('on',!panel.hidden);done.hidden=!edit;power.hidden=(isCyber()&&enabled)||chatMode;eye.hidden=chatMode;gear.hidden=false;vehicleButton.hidden=!isCyber()||!visible;root.classList.toggle('wow-simple',isWoW());update();if(!panel.hidden)status.textContent+=(settings.cameraMode==='screen'?'\nStream surface: '+(streamBounds()?'detected':'not detected'):'');}
+    function sync(){actionEditor.render();foreverGuide.render();chatDetails.hidden=!isWoW();retailSetup.hidden=profile!=='wowretail';for(const refresh of sliderReadouts.values())refresh();refreshScaleEditor();root.classList.toggle('wow-native-ui',wowNativeUi());wowUiHint.hidden=!isWoW();retailHint.hidden=profile!=='wowretail';witcherHint.hidden=profile!=='witcher';root.classList.toggle('cp-fade-extras',isCyber()&&settings.cpFadeExtras);syncToolbar();modeHint.textContent='Native touch · tap eye to resume';root.classList.toggle('settings-open',!panel.hidden);root.classList.toggle('cyber-simple',isCyber());root.classList.toggle('cyber-labels',false);root.classList.toggle('witcher-simple',profile==='witcher');for(const k of ['swipeGain','size','opacity'])controls[k].parentElement.hidden=false;controls.cameraMode.parentElement.hidden=!isWoW();controls.wowHoldMs.parentElement.hidden=!isWoW()||settings.wowHoldEnabled===false;controls.wowHoldEnabled.parentElement.hidden=!isWoW();controls.wowHoldTravel.parentElement.hidden=!isWoW()||settings.wowHoldEnabled===false;controls.wowMouseSlop.parentElement.hidden=!isWoW();controls.wowInteractBinding.parentElement.hidden=!isWoW();controls.wowSteerRun.parentElement.hidden=!isWoW();controls.fadeControls.parentElement.hidden=!isWoW();controls.cpFadeExtras.parentElement.hidden=!isCyber();controls.cpAimToggle.parentElement.hidden=profile!=='cyberpunk';controls.cpScanToggle.parentElement.hidden=profile!=='cyberpunk';controls.cpDoubleTapFire.parentElement.hidden=profile!=='cyberpunk';controls.cpFireAlways.parentElement.hidden=profile!=='cyberpunk';controls.cpAimScale.parentElement.hidden=profile!=='cyberpunk';controls.cpDoubleTap.parentElement.hidden=profile!=='cyberpunk';controls.cpTapDistance.parentElement.hidden=profile!=='cyberpunk';controls.cpRadialTravel.parentElement.hidden=profile!=='cyberpunk';controls.cpMoveZone.parentElement.hidden=!isCyber();controls.moveTravel.parentElement.hidden=profile==='cyberdrive';controls.cpSteerTravel.parentElement.hidden=profile!=='cyberdrive';controls.cpSteering.parentElement.hidden=profile!=='cyberdrive';controls.cpPedalCurve.parentElement.hidden=profile!=='cyberdrive';controls.cpBrakeTravel.parentElement.hidden=profile!=='cyberdrive';controls.cpBrakeCurve.parentElement.hidden=profile!=='cyberdrive';controls.cpSprintBoundary.parentElement.hidden=profile!=='cyberpunk';controls.cpDragLook.parentElement.hidden=profile!=='cyberpunk';controls.deadzone.parentElement.hidden=profile==='cyberdrive';controls.moveCurve.parentElement.hidden=profile==='cyberdrive';controls.cpSteerDead.parentElement.hidden=profile!=='cyberdrive';controls.cpWheelFilter.parentElement.hidden=profile!=='cyberdrive';controls.cpWheelResponse.parentElement.hidden=profile!=='cyberdrive';controls.wowInteract.parentElement.hidden=!isWoW();controls.leftHanded.parentElement.hidden=!isWoW();controls.cpHudQuiet.parentElement.hidden=!isCyber();controls.cpExitSwitch.parentElement.hidden=profile!=='cyberdrive';controls.cpWheelVisualScale.parentElement.hidden=profile!=='cyberdrive';controls.axisMode.parentElement.hidden=false;advanced.hidden=fixedProfile();resetButton.hidden=false;editLabel.textContent=fixedProfile()?'Move controls':'Move / reset layout';mobileLayout.hidden=true;controls.autoRunButton.parentElement.hidden=!isWoW();wowSettings.hidden=true;if(!fadingEnabled()||edit||!visible){hud.classList.remove('idle');clearTimeout(fadeTimer);fadeTimer=null;}vehicleButton.hidden=menuMode||!['cyberpunk','cyberdrive'].includes(profile);vehicleButton.classList.toggle('on',profile==='cyberdrive');vehicleButton.setAttribute('aria-pressed',String(profile==='cyberdrive'));setIcon(vehicleButton,'car',profile==='cyberdrive'?'Switch Cyberpunk on-foot layout':'Switch Cyberpunk driving layout');power.classList.toggle('on',enabled);setIcon(power,'power',enabled?'Disconnect controller':'Connect controller');setIcon(eye,visible?'eye':'hidden',visible?'Native mouse / touch mode':'Resume gameplay controls');eye.setAttribute('aria-pressed',String(!visible));gear.classList.toggle('on',!panel.hidden);done.hidden=!edit;power.hidden=(isCyber()&&enabled)||chatMode;eye.hidden=chatMode;gear.hidden=false;vehicleButton.hidden=!isCyber()||!visible;root.classList.toggle('wow-simple',isWoW());update();if(!panel.hidden)status.textContent+=(settings.cameraMode==='screen'?'\nStream surface: '+(streamBounds()?'detected':'not detected'):'');}
     let pausedPad=null;
     function handoff(){
       let physical=false;
