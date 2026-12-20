@@ -72,6 +72,18 @@ test('mobile companion routes navigation, updates a preset, exports layout and r
     assert.match(file,/"jump":\{"position":\[90,77\]/);
     assert.match(file,/@version\s+1\.1\.198/);
     assert.equal(elements.recordedVersion.textContent,'Not recorded');
+    assert.equal(elements.warPreview.children.length,12);
+    await elements.warPreview.children[2].click();
+    assert.equal(elements.warPreview.children.length,11);
+    await elements.warTray.children[0].click();
+    assert.equal(elements.warPreview.children.length,12);
+    await elements.warPreview.children[4].click();
+    await elements.warPrepare.click();
+    for(let i=0;i<8;i++)await Promise.resolve();
+    await elements.downloadScript.click();
+    const warriorFile=await downloaded.text();
+    assert.match(warriorFile,/const warriorPreset = \{"revision":\d+,"cols":0,"hidden":\[4\]\};/);
+    assert.doesNotMatch(warriorFile,/const companionLayout = \{"wow":/);
   }finally{
     for(const [k,d] of originals){if(d)Object.defineProperty(globalThis,k,d);else delete globalThis[k];}
   }
