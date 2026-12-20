@@ -615,7 +615,7 @@ test('RTC observation is recording-scoped, discovers send-only channels and rese
 });
 test('RTC probe reports unavailable hooks and keeps normal recording functional',()=>{
  const {api,advance}=boot('wow');api.activate();api.startRecording();advance(30);api.btn(2,1);advance(120);api.btn(2,0);api.stopRecording();
- const report=api.report;assert.equal(report.scriptVersion,'1.1.206');assert.ok(Object.values(report.mouseTransport.hooks).every(x=>!x));assert.equal(report.mouseTransport.channels.length,0);
+ const report=api.report;assert.equal(report.scriptVersion,'1.1.207');assert.ok(Object.values(report.mouseTransport.hooks).every(x=>!x));assert.equal(report.mouseTransport.channels.length,0);
  assert.deepEqual(plain(report.touchRouting.filter(x=>x.type==='controller-button').map(x=>[x.button,x.pressed])),[[2,true],[2,false]]);
 });
 test('RTC observer bounds channel inventory and time windows without modifying send behavior',()=>{
@@ -736,7 +736,7 @@ test('WoW starts in gameplay with a shared native-touch switch',()=>{
  assert.ok(source.includes('Native mouse / touch mode'));
 });
 
-test('Preview version visible and screen recovery removed',()=>{assert.ok(source.includes("Touch controls · v1.1.206"));for(const key of ['recoveryPanel','recoveryPill','createRecoveryBurst','resumeAttemptReady','findResume','navigator.wakeLock','prompt.click()','recoveryCheckSafe','session-blocked'])assert.ok(!source.includes(key),key);for(const profile of names){const {api}=boot(profile,{autoResume:true,keepScreenAwake:true});assert.ok(!('autoResume' in api.settings));assert.ok(!('keepScreenAwake' in api.settings));}});
+test('Preview version visible and screen recovery removed',()=>{assert.ok(source.includes("Touch controls · v1.1.207"));for(const key of ['recoveryPanel','recoveryPill','createRecoveryBurst','resumeAttemptReady','findResume','navigator.wakeLock','prompt.click()','recoveryCheckSafe','session-blocked'])assert.ok(!source.includes(key),key);for(const profile of names){const {api}=boot(profile,{autoResume:true,keepScreenAwake:true});assert.ok(!('autoResume' in api.settings));assert.ok(!('keepScreenAwake' in api.settings));}});
 
 test('WoW Forever, Retail and Cyberpunk modes are selectable; retired selection safely falls back',()=>{for(const p of ['starfield','witcher','standard']){const {api,storage}=boot(p);assert.equal(api.profile,'wow');assert.equal(storage.get('cloud-touch-profile-v110'),'wow');assert.deepEqual(Object.keys(api.configs),names);}assert.ok(source.includes("[['wow','WoW Forever'],['wowretail','WoW Retail'],['cyberpunk','Cyberpunk 2077 — On foot'],['cyberdrive','Cyberpunk 2077 — Driving']]"));});
 
@@ -1224,9 +1224,9 @@ test('All skills stay live, edit taps disable without casting, drag and cancel k
 
 test('Compact clears the screenshot HUD and bottom menus at both stream sizes',()=>{
  const {api}=actionHarness({ctCols:2,positions:{autorun:[56,88],ctesc:[6,12],jump:[94,84],interact:[94,65]}});
- for(const [W,H,inset] of [[1376,640,0],[1432,667,48]]){
+ for(const [W,H,inset] of [[1376,640,0],[1432,667,48],[1432,667,0],[1680,720,48]]){
   const scale=1.91,w=(W-2*inset)/scale,h=H/scale;
-  const zones=[[60,10,442,204],[W-410,0,W,165],[W/2-181,H/2+35,W/2+181,H/2+98],[W/2-180,H-156,W/2+180,H-62],[0,H-54,W,H]];
+  const zones=[[42,0,452,244],[W-410,0,W,165],[W/2-225,H/2+42,W/2+175,H/2+159],[W/2-180,H-156,W/2+180,H-62],[0,H-54,W,H],[W-338,H-108,W,H]];
   const check=(id,x,y,d)=>{
    const X=inset+x*w*scale/100,Y=y*H/100,r=d*scale/2;
    for(const [a,b,c,e] of zones)assert.ok(X+r<=a||X-r>=c||Y+r<=b||Y-r>=e,id+' collides at '+W+' with '+[a,b,c,e]);
@@ -1249,7 +1249,7 @@ test('Compact packs every count and emits only SVG on the HUD, including legacy 
    for(const [w,h] of [[667,320],[750,348],[874,402],[874,375]]){
      const boxes=api.activeSlots().map(i=>api.actionBox(i,w,h));
      for(const [i,a] of boxes.entries()){
-       assert.ok(a.size>=37 && a.x-50*a.size/w>=64.9 && a.y+50*a.size/h<=84);
+       assert.ok(a.size>=37 && a.x-50*a.size/w>=63 && a.y+50*a.size/h<=80);
        for(const b of boxes.slice(i+1))assert.ok(Math.hypot((b.x-a.x)*w/100,(b.y-a.y)*h/100)>=a.size+2);
      }
    }

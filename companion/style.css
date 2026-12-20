@@ -51,3 +51,6 @@ details summary{padding:4px 0;min-height:32px;font-weight:600}
 #warTray{display:flex;flex-wrap:wrap;gap:6px}
 #warTray button{font-size:13px;width:auto;margin:0}
 #warLegend{line-height:1.8}
+
+#warPreview.war-matrix{width:min(86%,320px)}
+#warTray button{min-height:44px}
