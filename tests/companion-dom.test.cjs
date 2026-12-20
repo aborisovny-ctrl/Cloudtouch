@@ -34,14 +34,14 @@ test('mobile companion routes navigation, updates a preset, exports layout and r
   setGlobal('localStorage',{getItem:k=>storage.get(k)||null,setItem:(k,v)=>storage.set(k,v)});
   setGlobal('confirm',()=>true);
   setGlobal('requestAnimationFrame',fn=>{fn();return 1;});
-  setGlobal('fetch',async url=>url.includes('release.json')?{ok:true,json:async()=>({scriptVersion:'1.1.28',previewVersion:'1.1.207',appVersion:'0.4.11',channel:'stable',commit:'a'.repeat(40)})}:{ok:true,text:async()=>src});
+  setGlobal('fetch',async url=>url.includes('release.json')?{ok:true,json:async()=>({scriptVersion:'1.1.28',previewVersion:'1.1.208',appVersion:'0.4.12',channel:'stable',commit:'a'.repeat(40)})}:{ok:true,text:async()=>src});
   const originalURL=globalThis.URL;
   class MockURL extends originalURL{static createObjectURL(blob){downloaded=blob;return 'blob:test';}static revokeObjectURL(){}}
   setGlobal('URL',MockURL);
   setGlobal('setTimeout',()=>1);
   try{
     const core=pathToFileURL(path.resolve(__dirname,'../companion/core.mjs')).href;
-    const source=fs.readFileSync(path.join(__dirname,'../companion/app.mjs'),'utf8').replace("'./core.mjs'",JSON.stringify(core)).replace("import {build} from './build-info.mjs';","const build={appVersion:'0.4.11'};");
+    const source=fs.readFileSync(path.join(__dirname,'../companion/app.mjs'),'utf8').replace("'./core.mjs'",JSON.stringify(core)).replace("import {build} from './build-info.mjs';","const build={appVersion:'0.4.12'};");
     await import('data:text/javascript;base64,'+Buffer.from(source).toString('base64'));
     await Promise.resolve();await Promise.resolve();
     assert.equal(elements.play.hidden,false);assert.equal(elements.controls.hidden,true);
@@ -71,7 +71,7 @@ test('mobile companion routes navigation, updates a preset, exports layout and r
     const file=await downloaded.text();
     assert.match(file,/const companionLayout = \{"wow":/);
     assert.match(file,/"jump":\{"position":\[90,77\]/);
-    assert.match(file,/@version\s+1\.1\.207/);
+    assert.match(file,/@version\s+1\.1\.208/);
     assert.equal(elements.recordedVersion.textContent,'Not recorded');
     assert.equal(elements.warPreview.children.length,12);
     await elements.warChoose.click();assert.equal(elements.warPreview.children.length,0);assert.equal(elements.warPrepare.disabled,true);
@@ -114,19 +114,23 @@ test('Both Forever exports include the EUI 10.2.1 profile registry and omit acco
     for(const suffix of 'ActionBars Nameplates UnitFrames CooldownManager ResourceBars RaidFrames AuraBuffReminders QoL DragonRiding Bags Friends MythicTimer QuestTracker Minimap DamageMeters Chat DataBars Quickdraw'.split(' ')){
       assert.ok(decoded.includes('EllesmereUI'+suffix+'{'),suffix);
     }
-    assert.ok(decoded.includes('chatSize{Ks1:wn346;Ks1:hn150;'));
+    assert.ok(decoded.includes('chatSize{Ks1:wn380;Ks1:hn158;'));
     assert.doesNotMatch(decoded,/showKeybindT|hideKeybindF/);
-    if(index)for(const size of [34,31])assert.ok(decoded.includes('enabledTKs8:iconSizen'+size+';'));
+    if(index)for(const size of [36,32])assert.ok(decoded.includes('enabledTKs8:iconSizen'+size+';'));
     assert.ok(decoded.includes('visibilitys9:in_combat'));
-    assert.ok(decoded.includes('xn-110;Ks1:yn-108;'));
-    assert.ok(decoded.includes('xn-110;Ks1:yn-139;'));
+    assert.ok(decoded.includes('xn-94;Ks1:yn-108;'));
+    assert.ok(decoded.includes('xn-94;Ks1:yn-139;'));
+    assert.equal((decoded.match(/showPortraitF/g)||[]).length,4);
+    for(const value of ['pabEditModeSeededT','showAllBuffsT','showAllDebuffsT','remindersEnabledF','iconsPerRown5;','iconsPerRown6;','customMaxHeightn174;','chatFontSizen20;','idleFadeEnabledF','bgAlphan0.79;','mapSizen168;','bgRn0.145;','bgGn0.21;','bgBn0.23;','styles6:modern','objectiveFontSizen17;','titleFontSizen19;','buttonWidthn44;','xn94;Ks1:yn-108;'])assert.ok(decoded.includes(value),value);
+    const variant=index?'Minimal':'Visible';
+    assert.equal(code,fs.readFileSync(path.join(__dirname,'../presets/Forever-'+variant+'-v6.txt'),'utf8'));
     if(index===0){
       // Reserve Blizzard's bottom strip and keep the stance button off the player.
-      for(const [bar,x,y] of [['MainBar',0,78],['Bar2',0,109],['Bar3',0,140],['StanceBar',-245,82],['PetBar',-264,131]]){
+      for(const [bar,x,y] of [['MainBar',0,78],['Bar2',0,109],['Bar3',0,140],['StanceBar',-258,88],['PetBar',-258,148]]){
         assert.ok(decoded.includes(bar+'{Ks5:points6:CENTERKs8:relPoints6:BOTTOMKs1:xn'+x+';Ks1:yn'+y+';'),bar);
       }
       assert.ok(decoded.includes('chatPosition{Ks5:points7:TOPLEFTKs8:relPoints7:TOPLEFTKs1:xn96;Ks1:yn-32;'));
-      assert.ok(decoded.includes('savedPos{Ks5:points7:TOPLEFTKs8:relPoints7:TOPLEFTKs1:xn96;Ks1:yn-229;'));
+      assert.ok(decoded.includes('savedPos{Ks5:points7:TOPLEFTKs8:relPoints7:TOPLEFTKs1:xn46;Ks1:yn-234;'));
     }
     assert.ok(decoded.includes('Ks6:cursor{'));
     assert.ok(decoded.includes('Ks14:windowSkinLooks7:forever'));

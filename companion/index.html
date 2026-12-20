@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<meta name="theme-color" content="#101827">
+<meta name="theme-color" content="#1c2c31">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
 <title>Cloud Touch</title>
@@ -132,13 +132,14 @@
   </section>
   <section>
     <h2 id="forever-preset" style="scroll-margin-top:76px">EllesmereUI · Forever Warrior</h2>
-    <p>1376 × 640 · Right thumb · EUI 10.2.1</p>
+    <p>Landscape · Right thumb · EUI Forever</p>
+    <p><strong>Updating from v5?</strong> Copy Minimal v6 and import the layout in EUI. To keep your current in-game buttons, use Setup → Prepare latest script and replace the old file. Use Prepare my Warrior bar only to replace the button selection. Your existing profile stays available if you choose a new profile name.</p>
     <p>Back up your settings. Enable the modules available on your client. Paste your chosen code into EUI Profiles → Import as a new profile. Check the preview, apply it and reload when prompted.</p>
     <p class="muted">Both presets include all 18 profile sections, the Forever window style and a gold accent. The client applies supported modules. Party Mode and the Forever friends card have separate global settings below. Test on a new profile. The codes passed a serialization round trip. Live WoW import is unverified.</p>
-    <p><strong>Visible bars v5</strong> · Import as a fresh profile with layout included. This replaces inherited frame links. Blizzard Edit Mode still controls bags and menus.</p>
-    <button id="testCopy">Copy Visible bars v5</button>
-    <button id="hideCopy" class="primary">Copy Minimal v5 · hide bars 1–10</button>
-    <p>Already using keyboard controls? Import Minimal v5 with layout enabled. In Cooldown Manager, check both Cooldowns and Utility against your learned spells. If a timer is missing, assign the spell in WoW. Try it on a target and check that the timer counts down.</p>
+    <p><strong>Visible bars v6</strong> · Import as a fresh profile with layout included. This replaces inherited frame links. Blizzard Edit Mode still controls bags and menus.</p>
+    <button id="testCopy">Copy Visible bars v6</button>
+    <button id="hideCopy" class="primary">Copy Minimal v6 · hide bars 1–10</button>
+    <p>Already using keyboard controls? Import Minimal v6 with layout enabled. In Cooldown Manager, check both Cooldowns and Utility against your learned spells. If a timer is missing, assign the spell in WoW. Try it on a target and check that the timer counts down.</p>
     <p class="muted">In WoW Edit Mode, select Micro Menu and Bags and reduce their scale if available. Keep both within the bottom fifth. Check that the backpack is still easy to tap.</p>
     <p id="copyResult" role="status"></p>
     <textarea id="profileCode" aria-label="EUI import code" readonly hidden></textarea>
@@ -149,22 +150,23 @@
     <p>Use Visible to check bindings or Minimal for play. The hidden version keeps your pet and stance controls separate. The Cloud Touch overlay cannot read cooldowns.</p>
     <details open><summary>Combat and groups</summary>
     <dl class="gesture-list">
-    <dt>Action Bars</dt><dd>Three 12-slot rows above the menu strip. Empty slots fade out of the main row. Warrior stances sit to its left. The second preset hides the ten numbered bars. Bind keys in WoW.</dd>
-    <dt>Unit Frames</dt><dd>166 × 34 player and target health bars below center. Small pet and target-of-target frames above them.</dd>
+    <dt>Action Bars</dt><dd>Three 12-slot rows above the menu strip. Empty slots fade out of the main row. Up to three 44px Warrior stances sit on the left, below the pet bar. Empty slots stay hidden. The second preset hides the ten numbered bars. Bind keys in WoW.</dd>
+    <dt>Unit Frames</dt><dd>Matching 166 × 34 health bars with a 22px center gap and no portraits. Small pet and target-of-target frames above them.</dd>
     <dt>Resource Bars</dt><dd>Rage and swing sit beneath player health. The cast bar sits beneath the target.</dd>
-    <dt>Cooldown Manager</dt><dd>Minimal uses 34px Cooldowns and 31px Utility rows. In EUI → Cooldown Manager check each learned cooldown against your spellbook. Assign attacks to Cooldowns and movement, interrupts and defenses to Utility. Keep up to ten icons per row at this size. Spell assignments are separate from this export. Visible bars use native slot timers instead.</dd>
+    <dt>Cooldown Manager</dt><dd>Minimal uses 36px Cooldowns and 32px Utility rows. In EUI → Cooldown Manager check each learned cooldown against your spellbook. Assign attacks to Cooldowns and movement, interrupts and defenses to Utility. Allow up to nine attacks and ten utility icons in these rows. For more spells, reduce icon size or use another row in EUI. Spell assignments are separate from this export. Visible bars use native slot timers instead.</dd>
     <dt>Nameplates</dt><dd>Gold target border, cast icon and 13px cast names.</dd>
     <dt>Party/Raid Frames</dt><dd>114 × 34 party frames, 60 × 20 raid cells in role order. Check the left edge with a full raid.</dd>
-    <dt>AuraBuff Reminders</dt><dd>Icon-only reminders including Battle Shout, near the top edge. Click requests off.</dd>
+    <dt>Buffs and debuffs</dt><dd>Active buffs grow right from the toolbar, five per row. Debuffs grow left, six per row. Timers sit inside each icon. Manage both panels in EUI Unit Frames.</dd>
+    <dt>AuraBuff Reminders</dt><dd>Missing-buff reminders are off. Active Battle Shout still appears in the buff panel.</dd>
     <dt>Damage Meter</dt><dd>The 152 × 76 meter appears beside chat during combat.</dd>
     </dl></details>
     <details><summary>Exploration and inventory</summary>
     <dl class="gesture-list">
-    <dt>Minimap</dt><dd>125px map with coordinates at upper right.</dd>
-    <dt>Quest Tracker</dt><dd>205-wide custom tracker left of the map with a 136px limit and scrolling.</dd>
-    <dt>Chat</dt><dd>346 × 150 with a translucent background and delayed fade. Hold the General tab → Font Size → 18 (or the largest comfortable size). Repeat for other tabs because WoW stores each size separately.</dd>
+    <dt>Minimap</dt><dd>168px map with a larger clock and zone label. Coordinates are hidden to keep the map clear.</dd>
+    <dt>Quest Tracker</dt><dd>274 × 174 with 19px quest titles and 17px objectives on a slate background. Scroll for longer lists.</dd>
+    <dt>Chat</dt><dd>380 × 158 with 20px outlined text and 79% background opacity. Idle fading is off. If the font stays small after reloading, check EUI Chat → Font Size and the General tab’s font menu.</dd>
     <dt>Bags</dt><dd>Ten columns of 40px slots, movable grid and larger stack counts.</dd>
-    <dt>Data Bars</dt><dd>XP or reputation below chat in both presets. The separate XP bar is hidden.</dd>
+    <dt>Data Bars</dt><dd>XP or reputation aligned with the full chat panel in both presets. The separate XP bar is hidden.</dd>
     <dt>Quality of Life</dt><dd>Compact durability warnings and world latency preference. Combat alert off.</dd>
     <dt>Cursor Effects</dt><dd>Gold ring at 80% scale and 90% opacity, with no trail.</dd>
     </dl></details>
