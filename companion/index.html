@@ -54,7 +54,7 @@
     <h2>Control layout</h2>
     <label for="layoutProfile">Game</label>
     <select id="layoutProfile"><option value="wow">WoW Forever</option><option value="wowretail">WoW Retail</option><option value="cyberpunk">Cyberpunk — on foot</option><option value="cyberdrive">Cyberpunk — driving</option></select>
-    <p id="foreverHelp" class="muted">For the 12-button overlay use the EUI tab. This preview only covers the basic controls. Use preset to enable the basic spell wheel. Slide from the wheel and release to cast. Return to center to cancel. From the top clockwise, bind 1–4 to LT + D-pad ↑ → ↓ ← and 5–8 to RT + ↑ → ↓ ← in WoW. The preview does not change stream resolution.</p>
+    <p id="foreverHelp" class="muted">For the 12-button overlay use the EUI tab. This preview only covers the basic controls. The preview does not change the streaming resolution.</p>
     <div class="preset-box" id="wowPreset">
       <div><strong>Right-thumb layout</strong><p class="muted">Movement on the left; jump, interact and auto-run on the right.</p></div>
       <button id="applyWowPreset" type="button">Use preset</button>
@@ -108,12 +108,19 @@
 <div data-page="eui" id="eui">
   <section>
     <p class="eyebrow">WOW FOREVER · 1376 × 640</p>
-    <h2>Right-thumb action bar</h2>
-    <p>Install script 1.1.198 or later. In the GeForce NOW tab open the Cloud Touch gear, choose WoW Forever, open <strong>Action bar, wheel &amp; Esc</strong> and tap Enable. Connect using Power.</p>
-    <div class="ct-grid" aria-label="Default keyboard layout">
-      <b>1</b><b>2</b><b>3</b><b>4</b><b>5</b><b>6</b><b>7</b><b>8</b><b>9</b><b>0</b><b>−</b><b>=</b>
-    </div>
-    <p>Bind WoW Action Buttons 1–12 in row order. The last two keys are minus and equals. Slide from the wheel and release for buttons 1–8 clockwise from the top. Return to center to cancel. Customize each direction and button in the gear menu.</p>
+    <h2>Right-thumb Warrior bar</h2>
+    <p>Choose your layout and prepare the script below. Save it into Userscripts, replacing the previous version. In GeForce NOW choose WoW Forever, connect with Power and edit under <strong>Warrior action bars &amp; Esc</strong>.</p>
+    <p>Tap an icon to remove it from this preset. Tap its name below to bring it back. The keys stay with the abilities.</p>
+    <label for="warShape">Arrangement</label>
+    <select id="warShape"><option value="0">Circular</option><option value="4">Grid · 4 columns</option><option value="3">Grid · 3 columns</option><option value="6">Grid · 6 columns</option></select>
+    <div id="warPreview"></div>
+    <strong id="warCount"></strong>
+    <p id="warLegend" class="muted"></p>
+    <div id="warTray"></div>
+    <button id="warReset">Show all abilities</button>
+    <button id="warPrepare" class="primary">Prepare my Warrior bar</button>
+    <p class="muted">This applies visibility and arrangement once to WoW Forever and resets individual button positions. Existing key, name and icon edits stay on your phone. These are suggested assignments, not detected spells.</p>
+    <p>Bind buttons 1–12 to the displayed keys. Tap an ability directly. In the gear menu, tap an icon to hide or restore it. Remaining abilities close the gaps and retain their keys. Use Move earlier or Move later to reorder.</p>
     <p><strong>Test before hiding.</strong> Try Esc and a harmless binding in WoW. Safari-generated keys may be ignored. If needed, switch Input to Controller and test the displayed combinations. Menu may behave differently from Esc. Keep a visible bar if input fails.</p>
     <a href="#setup">Open script installer</a>
   </section>
@@ -137,7 +144,7 @@
     <dt>Resource Bars</dt><dd>208 wide below the frames, cast progress underneath.</dd>
     <dt>Cooldown Manager</dt><dd>One 26px row below the cast bar in hidden mode. Keep the character clear.</dd>
     <dt>Minimap</dt><dd>125px at upper right with coordinates.</dd>
-    <dt>Quest Tracker</dt><dd>205 wide left of the map. Limit height to 126 so objectives clear the wheel.</dd>
+    <dt>Quest Tracker</dt><dd>205 wide left of the map. Limit height to 126 so objectives clear the buttons.</dd>
     <dt>Chat</dt><dd>Upper left, 14px text with idle fade. Keep the movement corner clear.</dd>
     <dt>Damage Meter</dt><dd>Compact 184 × 80 window over chat.</dd>
     </dl></details>
