@@ -39,6 +39,15 @@ details summary{padding:4px 0;min-height:32px;font-weight:600}
 @media(max-width:360px){section,.play-panel{padding:14px}.quick-actions{grid-template-columns:1fr}.preset-box{flex-wrap:wrap}.preset-box button{width:100%}header .pill{font-size:10px;padding:4px 6px}}
 @media(min-width:700px){main{padding:0 12px}.play-panel{padding:24px}}
 
-.ct-grid{display:grid;grid-template-columns:repeat(4,1fr);gap:6px;width:min(100%,252px);margin:16px auto}
-.ct-grid b{border:1px solid #be9c63;border-radius:12px;background:#231d17;color:#f6dfa9;text-align:center;padding:11px}
 #eui dt{font-weight:650;margin-top:12px}#eui dd{margin:2px 0 10px}#eui dl{display:block}#profileCode{width:100%;font-size:16px;word-break:break-all}
+
+#warPreview{width:min(100%,320px);margin:14px auto;position:relative}
+.war-circle{aspect-ratio:1;background:radial-gradient(circle,#54352466,transparent 71%)}
+.war-matrix{display:grid;gap:5px}
+#warPreview button{aspect-ratio:1;border-radius:50%;padding:0;min-height:0;border:2px solid #cca163;position:relative;color:#ffecc7;box-shadow:inset 0 0 0 3px #291909aa,0 2px 6px #0007;margin:0;width:100%;display:flex;justify-content:center;align-items:center}
+#warPreview.war-circle button{position:absolute;transform:translate(-50%,-50%)}
+#warPreview svg{width:60%;height:60%;margin-bottom:12%;filter:drop-shadow(0 2px 1px #251009)}
+#warPreview b{position:absolute;bottom:1%;font-size:13px;border-radius:5px;background:#1b110a;padding:0 5px}
+#warTray{display:flex;flex-wrap:wrap;gap:6px}
+#warTray button{font-size:13px;width:auto;margin:0}
+#warLegend{line-height:1.8}
