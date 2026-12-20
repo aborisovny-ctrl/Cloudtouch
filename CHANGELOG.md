@@ -1,5 +1,9 @@
 # Changelog
 
+## Companion 0.4.13 · Gameplay 1.1.209
+- Verify Safari Picture in Picture transitions and retry with the standard API. Detect URL videos and open player components. For canvas-only streams, offer a temporary muted local video on request and release its track on exit. Background sessions can still disconnect.
+- Simplify Play, Setup and EUI. Keep layout editing, backups, and both v6 presets. Remove the recorder, diagnostics, notes editor, command library and duplicate settings. Keep existing bindings and stored calibration.
+
 ## Companion 0.4.12 · Forever v6
 - Align portrait-free frames with resources, move player auras to either side of the toolbar and disable the redundant missing-buff reminder. Use profile-wide 20px chat text, a stable dark background, 19px quest titles and a 168px minimap. Widen XP and enlarge stance targets and cooldown timers. Preview 1.1.208, the companion and EUI use slate backgrounds with brass edges. The minimap has larger labels and hides coordinates.
 
