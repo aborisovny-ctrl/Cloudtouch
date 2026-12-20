@@ -18,7 +18,6 @@ export function safariLaunchURL(standalone,ios){return standalone&&ios?'x-safari
 
 // The user's WoW action bars are in the game. The preset only places the four
 // existing overlay controls and does not alter camera mode or binding settings.
-layoutCatalog.wow.push({id:'spellwheel',label:'Spell wheel',x:81,y:68,w:50,extra:false});
 export const wowRightThumb = Object.freeze({
   move:{position:[11,78],scale:1.12},
   jump:{position:[94,77],scale:1.1},
@@ -31,7 +30,6 @@ export function applyWowPreset(layouts, profile, revision){
   const previous=current[profile];
   if(previous&&BigInt(revision)<=BigInt(previous.revision))throw Error('Old layout revision');
   const patch=Object.fromEntries(Object.entries(wowRightThumb).map(([id,v])=>[id,{position:[...v.position],scale:v.scale}]));
-  if(profile==="wow")patch.spellwheel={position:[81,68],scale:1.05};
   return validateLayouts({...current,[profile]:{revision,controls:{...previous?.controls,...patch}}});
 }
 // Approximate overlay geometry only. Values are normalized to screen height;

@@ -21,6 +21,7 @@
 <nav class="tabs" aria-label="Cloud Touch">
   <a href="#play" aria-current="page">Play</a>
   <a href="#controls">Controls</a>
+  <a href="#eui">EUI</a>
   <a href="#setup">Setup</a>
 </nav>
 <div data-page="play" id="play">
@@ -53,7 +54,7 @@
     <h2>Control layout</h2>
     <label for="layoutProfile">Game</label>
     <select id="layoutProfile"><option value="wow">WoW Forever</option><option value="wowretail">WoW Retail</option><option value="cyberpunk">Cyberpunk — on foot</option><option value="cyberdrive">Cyberpunk — driving</option></select>
-    <p id="foreverHelp" class="muted">Use preset to enable the spell wheel. Slide from the wheel and release to cast. Return to center to cancel. From the top clockwise, bind 1–4 to LT + D-pad ↑ → ↓ ← and 5–8 to RT + ↑ → ↓ ← in WoW. The preview does not change stream resolution.</p>
+    <p id="foreverHelp" class="muted">For the 12-button overlay use the EUI tab. This preview only covers the basic controls. The preview does not change the streaming resolution.</p>
     <div class="preset-box" id="wowPreset">
       <div><strong>Right-thumb layout</strong><p class="muted">Movement on the left; jump, interact and auto-run on the right.</p></div>
       <button id="applyWowPreset" type="button">Use preset</button>
@@ -104,6 +105,66 @@
   <section><details><summary>Inspect gameplay diagnostics</summary><label class="file">Choose Cloud Touch JSON<input id="diagnostics" type="file" accept=".json,application/json"></label><pre id="diagnosticStatus" aria-live="polite">No file selected. Files are inspected locally and not uploaded.</pre></details></section>
 </div>
 <footer><p>Home Screen: Safari → Share → Add to Home Screen → Open as Web App.</p><a href="https://github.com/aborisovny-ctrl/Cloudtouch" target="_blank" rel="noopener">GitHub repository</a><p id="storageStatus" role="status"></p></footer>
+<div data-page="eui" id="eui">
+  <section>
+    <p class="eyebrow">WOW FOREVER · 1376 × 640</p>
+    <h2>Right-thumb Warrior bar</h2>
+    <p>Choose your layout and prepare the script below. Save it into Userscripts, replacing the previous version. In GeForce NOW choose WoW Forever, connect with Power and edit under <strong>Warrior action bars &amp; Esc</strong>.</p>
+    <p>Tap an icon to remove it from this preset. Tap its name below to bring it back. The keys stay with the abilities.</p>
+    <label for="warShape">Arrangement</label>
+    <select id="warShape"><option value="0">Circular</option><option value="4">Grid · 4 columns</option><option value="3">Grid · 3 columns</option><option value="6">Grid · 6 columns</option></select>
+    <div id="warPreview"></div>
+    <strong id="warCount"></strong>
+    <p id="warLegend" class="muted"></p>
+    <div id="warTray"></div>
+    <button id="warReset">Show all abilities</button>
+    <button id="warPrepare" class="primary">Prepare my Warrior bar</button>
+    <p class="muted">This applies visibility and arrangement once to WoW Forever and resets individual button positions. Existing key, name and icon edits stay on your phone. These are suggested assignments, not detected spells.</p>
+    <p>Bind buttons 1–12 to the displayed keys. Tap an ability directly. In the gear menu, tap an icon to hide or restore it. Remaining abilities close the gaps and retain their keys. Use Move earlier or Move later to reorder.</p>
+    <p><strong>Test before hiding.</strong> Try Esc and a harmless binding in WoW. Safari-generated keys may be ignored. If needed, switch Input to Controller and test the displayed combinations. Menu may behave differently from Esc. Keep a visible bar if input fails.</p>
+    <a href="#setup">Open script installer</a>
+  </section>
+  <section>
+    <h2>EllesmereUI profiles</h2>
+    <p>Back up your current profile. Create a separate profile in EUI and enable every available module. Copy one code below and paste it into the EUI profile importer. Verify the preview before accepting.</p>
+    <p class="muted">Experimental partial imports for eight modules. They leave keybindings to you. The first keeps three bars visible. The second hides numbered action bars and enables a cooldown row where supported. Pet, stance, bag and menu controls remain separate.</p>
+    <button id="testCopy">Copy visible test layout</button>
+    <details><summary>After all 12 buttons work</summary><p>Recheck keybindings after hiding bars. Switch to your backup profile if any stop responding.</p><button id="hideCopy">Copy hidden action bars layout</button></details>
+    <p id="copyResult" role="status"></p>
+    <textarea id="profileCode" aria-label="EUI import code" readonly hidden></textarea>
+    <p class="muted">If the importer rejects the code, use the module settings below. The overlay cannot read game cooldowns.</p>
+  </section>
+  <section>
+    <h2>All 20 modules</h2>
+    <p>Use the options present in your Forever build. Some features only appear in Retail or during specific activities.</p>
+    <details open><summary>Included in the partial imports</summary>
+    <dl class="gesture-list">
+    <dt>Action Bars</dt><dd>Test at bottom center. Hide only after verifying all bindings.</dd>
+    <dt>Unit Frames</dt><dd>Player and target below center, pet and target-of-target above them.</dd>
+    <dt>Resource Bars</dt><dd>208 wide below the frames, cast progress underneath.</dd>
+    <dt>Cooldown Manager</dt><dd>One 26px row below the cast bar in hidden mode. Keep the character clear.</dd>
+    <dt>Minimap</dt><dd>125px at upper right with coordinates.</dd>
+    <dt>Quest Tracker</dt><dd>205 wide left of the map. Limit height to 126 so objectives clear the buttons.</dd>
+    <dt>Chat</dt><dd>Upper left, 14px text with idle fade. Keep the movement corner clear.</dd>
+    <dt>Damage Meter</dt><dd>Compact 184 × 80 window over chat.</dd>
+    </dl></details>
+    <details><summary>Additional module settings</summary>
+    <dl class="gesture-list">
+    <dt>Nameplates</dt><dd>Use large enemy cast text and a target outline. Avoid extra cooldown rows.</dd>
+    <dt>Party/Raid Frames</dt><dd>Compact groups left of center. Keep the bottom quarter free.</dd>
+    <dt>AuraBuff Reminders</dt><dd>Missing buffs only, top center away from the navigation arrow.</dd>
+    <dt>Bags</dt><dd>One centered bag with large slots. Use the eye to clear touch controls while sorting.</dd>
+    <dt>Data Bars</dt><dd>One thin XP strip along the bottom. Avoid duplicate tracking bars.</dd>
+    <dt>Friends List</dt><dd>Open on demand in the center.</dd>
+    <dt>Blizz UI Element Reskins</dt><dd>Forever theme with opaque tooltips. Move tooltips away from the lower right if supported.</dd>
+    <dt>Quality of Life</dt><dd>Choose readable text and compact notifications. Keep item confirmations.</dd>
+    <dt>Cursor Effects</dt><dd>Small high-contrast ring without a trail.</dd>
+    <dt>Mythic+ Timer</dt><dd>Show only during supported runs, below the minimap.</dd>
+    <dt>Skyriding HUD</dt><dd>Show only during supported flight, above the resource bar.</dd>
+    <dt>Party Mode</dt><dd>Use outside combat to keep combat cues clear.</dd>
+    </dl></details>
+  </section>
+</div>
 </main>
 <script type="module" src="./app.mjs"></script>
 </body></html>
