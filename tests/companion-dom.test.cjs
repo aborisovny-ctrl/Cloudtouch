@@ -34,14 +34,14 @@ test('mobile companion routes navigation, updates a preset, exports layout and r
   setGlobal('localStorage',{getItem:k=>storage.get(k)||null,setItem:(k,v)=>storage.set(k,v)});
   setGlobal('confirm',()=>true);
   setGlobal('requestAnimationFrame',fn=>{fn();return 1;});
-  setGlobal('fetch',async url=>url.includes('release.json')?{ok:true,json:async()=>({scriptVersion:'1.1.28',previewVersion:'1.1.203',appVersion:'0.4.7',channel:'stable',commit:'a'.repeat(40)})}:{ok:true,text:async()=>src});
+  setGlobal('fetch',async url=>url.includes('release.json')?{ok:true,json:async()=>({scriptVersion:'1.1.28',previewVersion:'1.1.204',appVersion:'0.4.8',channel:'stable',commit:'a'.repeat(40)})}:{ok:true,text:async()=>src});
   const originalURL=globalThis.URL;
   class MockURL extends originalURL{static createObjectURL(blob){downloaded=blob;return 'blob:test';}static revokeObjectURL(){}}
   setGlobal('URL',MockURL);
   setGlobal('setTimeout',()=>1);
   try{
     const core=pathToFileURL(path.resolve(__dirname,'../companion/core.mjs')).href;
-    const source=fs.readFileSync(path.join(__dirname,'../companion/app.mjs'),'utf8').replace("'./core.mjs'",JSON.stringify(core)).replace("import {build} from './build-info.mjs';","const build={appVersion:'0.4.7'};");
+    const source=fs.readFileSync(path.join(__dirname,'../companion/app.mjs'),'utf8').replace("'./core.mjs'",JSON.stringify(core)).replace("import {build} from './build-info.mjs';","const build={appVersion:'0.4.8'};");
     await import('data:text/javascript;base64,'+Buffer.from(source).toString('base64'));
     await Promise.resolve();await Promise.resolve();
     assert.equal(elements.play.hidden,false);assert.equal(elements.controls.hidden,true);
@@ -71,7 +71,7 @@ test('mobile companion routes navigation, updates a preset, exports layout and r
     const file=await downloaded.text();
     assert.match(file,/const companionLayout = \{"wow":/);
     assert.match(file,/"jump":\{"position":\[90,77\]/);
-    assert.match(file,/@version\s+1\.1\.203/);
+    assert.match(file,/@version\s+1\.1\.204/);
     assert.equal(elements.recordedVersion.textContent,'Not recorded');
     assert.equal(elements.warPreview.children.length,12);
     await elements.warPreview.children[2].click();
@@ -79,11 +79,12 @@ test('mobile companion routes navigation, updates a preset, exports layout and r
     await elements.warTray.children[0].click();
     assert.equal(elements.warPreview.children.length,12);
     await elements.warPreview.children[4].click();
+    elements.warShape.value='2';await elements.warShape.fire('change');assert.equal(elements.warPreview.children.length,6);await elements.warFlip.click();assert.equal(elements.warPreview.children.length,5);
     await elements.warPrepare.click();
     for(let i=0;i<8;i++)await Promise.resolve();
     await elements.downloadScript.click();
     const warriorFile=await downloaded.text();
-    assert.match(warriorFile,/const warriorPreset = \{"revision":\d+,"cols":0,"hidden":\[4\]\};/);
+    assert.match(warriorFile,/const warriorPreset = \{"revision":\d+,"cols":2,"hidden":\[4\]\};/);
     assert.doesNotMatch(warriorFile,/const companionLayout = \{"wow":/);
   }finally{
     for(const [k,d] of originals){if(d)Object.defineProperty(globalThis,k,d);else delete globalThis[k];}
