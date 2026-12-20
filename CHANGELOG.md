@@ -1,5 +1,11 @@
 # Changelog
 
+## Preview 1.1.205 and Companion 0.4.9 · Forever Warrior
+- Compact fits every enabled slot on one screen. Keyboard and controller bindings stay in the editor. Redrawn outlines replace gameplay labels.
+- In Move controls, tap a spell to deactivate it or drag to move it. Visibility changes reflow all spell positions. Restore spells in Settings → Warrior action bars & Esc.
+- Import Minimal v4 for two native EUI cooldown rows. Check spell assignments in Cooldown Manager and set each chat tab’s font size in WoW. Visible v4 retains three action bars for checking bindings.
+- Local Node tests cover both exports, input and layout. Safari, GeForce NOW and live EUI imports still need device verification.
+
 ## Companion 0.3.0 — iPhone play hub
 - Separate Play, Controls and Setup into focused mobile views. Provide a direct Safari launch, a normal App Store Userscripts setup guide, and clearly distinguish recorded from verified script versions.
 - Add a WoW right-thumb overlay preset for Retail and Forever, landscape aspect previews and approximate overlap feedback. Keep individual layout changes and archived notes compatible with existing backups.
