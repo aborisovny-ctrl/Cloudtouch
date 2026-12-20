@@ -1,5 +1,9 @@
 # Changelog
 
+## Companion 0.4.12 · Forever v6
+- Align portrait-free frames with resources, move player auras to either side of the toolbar and disable the redundant missing-buff reminder. Use profile-wide 20px chat text, a stable dark background, 19px quest titles and a 168px minimap. Widen XP and enlarge stance targets and cooldown timers. Preview 1.1.208, the companion and EUI use slate backgrounds with brass edges. The minimap has larger labels and hides coordinates.
+
+
 ## Preview 1.1.207 and Companion 0.4.11 · Forever v5
 - Staggered Compact controls with a bottom menu clearance, smaller visual rings and full touch targets. Start empty to select learned spells in the companion. The draft is saved locally.
 - Lowered health and aligned rage. Combat-only damage meter, lighter chat and clearer quest text. Import a new v5 profile in EUI. Spell assignments and Blizzard menu scaling remain in game.
