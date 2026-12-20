@@ -1,5 +1,8 @@
 # Changelog
 
+## Companion 0.4.14 · Gameplay 1.1.210
+- On a Picture in Picture tap, temporarily clear the selected video’s disablePictureInPicture preference before checking Safari support. Restore it after exit or failure. Respect page permissions and report the browser error if entry fails.
+
 ## Companion 0.4.13 · Gameplay 1.1.209
 - Verify Safari Picture in Picture transitions and retry with the standard API. Detect URL videos and open player components. For canvas-only streams, offer a temporary muted local video on request and release its track on exit. Background sessions can still disconnect.
 - Simplify Play, Setup and EUI. Keep layout editing, backups, and both v6 presets. Remove the recorder, diagnostics, notes editor, command library and duplicate settings. Keep existing bindings and stored calibration.

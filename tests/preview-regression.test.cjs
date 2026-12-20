@@ -655,7 +655,7 @@ test('WoW starts in gameplay with a shared native-touch switch',()=>{
  assert.ok(source.includes('Native mouse / touch mode'));
 });
 
-test('Preview version visible and screen recovery removed',()=>{assert.ok(source.includes("Touch controls · v1.1.209"));for(const key of ['recoveryPanel','recoveryPill','createRecoveryBurst','resumeAttemptReady','findResume','navigator.wakeLock','prompt.click()','recoveryCheckSafe','session-blocked'])assert.ok(!source.includes(key),key);for(const profile of names){const {api}=boot(profile,{autoResume:true,keepScreenAwake:true});assert.ok(!('autoResume' in api.settings));assert.ok(!('keepScreenAwake' in api.settings));}});
+test('Preview version visible and screen recovery removed',()=>{assert.ok(source.includes("Touch controls · v1.1.210"));for(const key of ['recoveryPanel','recoveryPill','createRecoveryBurst','resumeAttemptReady','findResume','navigator.wakeLock','prompt.click()','recoveryCheckSafe','session-blocked'])assert.ok(!source.includes(key),key);for(const profile of names){const {api}=boot(profile,{autoResume:true,keepScreenAwake:true});assert.ok(!('autoResume' in api.settings));assert.ok(!('keepScreenAwake' in api.settings));}});
 
 test('WoW Forever, Retail and Cyberpunk modes are selectable; retired selection safely falls back',()=>{for(const p of ['starfield','witcher','standard']){const {api,storage}=boot(p);assert.equal(api.profile,'wow');assert.equal(storage.get('cloud-touch-profile-v110'),'wow');assert.deepEqual(Object.keys(api.configs),names);}assert.ok(source.includes("[['wow','WoW Forever'],['wowretail','WoW Retail'],['cyberpunk','Cyberpunk 2077 — On foot'],['cyberdrive','Cyberpunk 2077 — Driving']]"));});
 
@@ -1124,12 +1124,12 @@ test('Safari mode change is asynchronous and listeners are removed',async()=>{
  const result=api.floatGame(v,{});v.webkitPresentationMode='picture-in-picture';events.get('webkitpresentationmodechanged')();
  assert.equal(await result,true);assert.equal(events.size,0);
 });
-test('PiP respects denied requests, disabled media and document restrictions',async()=>{
+test('PiP restores player preferences after rejection and respects document restrictions',async()=>{
  const {api}=boot();let calls=0;
  const v={requestPictureInPicture:async()=>{calls++;throw Error('blocked')}};
  assert.equal(await api.floatGame(v,{}),false);
  assert.equal(await api.floatGame(v,{pictureInPictureEnabled:false}),false);
- v.disablePictureInPicture=true;assert.equal(await api.floatGame(v,{}),false);assert.equal(calls,1);
+ v.disablePictureInPicture=true;assert.equal(await api.floatGame(v,{}),false);assert.equal(calls,2);assert.equal(v.disablePictureInPicture,true);
 });
 test('PiP detects normal video, favors live streams and excludes paused and tiny clips',()=>{
  const {api}=boot(),url={isConnected:true,clientWidth:500,clientHeight:300,currentSrc:'blob:game',readyState:3};
@@ -1196,11 +1196,36 @@ test('PiP finds video in a player component before using its canvas',()=>{
  assert.equal(api.gameSurface().video,video);
  video.paused=true;assert.equal(api.gameSurface().canvas,canvas);
 });
-test('Tap invokes PiP immediately while the user gesture is active',()=>{
+test('Toolbar immediately requests PiP even with the GFN video preference set',()=>{
  const {api,byLabel,fire}=mountedOverlay();let called=0;
- const v={clientWidth:500,clientHeight:300,isConnected:true,currentSrc:'blob:game',readyState:3,webkitSetPresentationMode(m){called++;this.webkitPresentationMode=m;}};
+ const v={clientWidth:500,clientHeight:300,isConnected:true,currentSrc:'blob:game',readyState:3,disablePictureInPicture:true,webkitSetPresentationMode(m){if(this.disablePictureInPicture)throw Error();called++;this.webkitPresentationMode=m;}};
  api.document.querySelectorAll=q=>q==='video'?[v]:[];
  fire(byLabel('Close settings'),'click');
  fire(byLabel('Picture in Picture'),'click');
  assert.equal(called,1);
+});
+
+test('PiP restores the original player attribute only after Safari exits',async()=>{
+ const {api}=boot(),events=new Map();
+ const v={disablePictureInPicture:true,getAttribute:()=> 'true',setAttribute(k,val){this.saved=[k,val];this.disablePictureInPicture=true;},
+  addEventListener:(k,f)=>events.set(k,f),removeEventListener:k=>events.delete(k),
+  webkitSupportsPresentationMode(){return !this.disablePictureInPicture;},
+  webkitSetPresentationMode(mode){this.webkitPresentationMode=mode;}};
+ assert.equal(await api.floatGame(v,{}),true);assert.equal(v.disablePictureInPicture,false);
+ v.webkitPresentationMode='inline';events.get('webkitpresentationmodechanged')();
+ assert.deepEqual(v.saved,['disablepictureinpicture','true']);assert.equal(events.size,0);
+});
+test('Standard PiP request restores the preference on close',async()=>{
+ const {api}=boot(),events=new Map();
+ const v={disablePictureInPicture:true,addEventListener:(k,f)=>events.set(k,f),removeEventListener:k=>events.delete(k),
+  requestPictureInPicture:async function(){assert.equal(this.disablePictureInPicture,false);return {width:320};}};
+ assert.equal(await api.floatGame(v,{}),true);events.get('leavepictureinpicture')();
+ assert.equal(v.disablePictureInPicture,true);assert.equal(events.size,0);
+});
+test('Page-level PiP denial leaves the video untouched and calls neither API',async()=>{
+ const {api}=boot(),result={};let calls=0;
+ const v={get disablePictureInPicture(){return true;},set disablePictureInPicture(x){calls++;},
+ webkitSetPresentationMode(){calls++;},requestPictureInPicture(){calls++;}};
+ assert.equal(await api.floatGame(v,{pictureInPictureEnabled:false},false,result),false);
+ assert.equal(calls,0);assert.equal(result.reason,'SecurityError');
 });
