@@ -41,7 +41,7 @@ const fileStatus=message=>{$('fileInstallStatus').textContent=message;};
 function clearPrepared(){prepared=null;$('saveScript').disabled=true;$('downloadScript').disabled=true;}
 function currentPrepared(){if(!prepared)return null;const entered=$('installed').value.trim();try{validateScriptDownload(prepared.source,verified?release?.previewVersion:undefined,entered);return prepared;}catch(err){clearPrepared();fileStatus(err.message);return null;}}
 $('installed').addEventListener('input',()=>{if(prepared)currentPrepared();});
-$('prepareScript').addEventListener('click',async()=>{clearPrepared();$('prepareScript').disabled=true;fileStatus('Fetching Cloud Touch…');try{const r=await fetch('./preview/Cloud-Touch.user.js',{cache:'no-store',credentials:'same-origin',redirect:'error'});if(!r.ok)throw Error('HTTP '+r.status);const source=await r.text();const version=validateScriptDownload(source,verified?release?.previewVersion:undefined,$('installed').value.trim());const configured=embedLayouts(source,state.layouts);const blob=new Blob([configured],{type:'application/octet-stream'});prepared={source:configured,blob,version};$('downloadScript').disabled=false;try{$('saveScript').disabled=!(navigator.share&&typeof File==='function'&&navigator.canShare?.({files:[new File([blob],'Cloud-Touch.user.js',{type:blob.type})]}));}catch{$('saveScript').disabled=true;}fileStatus('Cloud Touch '+version+' ready. '+($('saveScript').disabled?'Download the file, then move it in Files.':'Choose Share / Save to Files or download.')+' Back up the old file before replacing.');}catch(err){fileStatus('Could not prepare script: '+err.message);}finally{$('prepareScript').disabled=false;}});
+$('prepareScript').addEventListener('click',async()=>{const preset=warExport;clearPrepared();$('prepareScript').disabled=true;fileStatus('Fetching Cloud Touch…');try{const r=await fetch('./preview/Cloud-Touch.user.js',{cache:'no-store',credentials:'same-origin',redirect:'error'});if(!r.ok)throw Error('HTTP '+r.status);const source=await r.text();const version=validateScriptDownload(source,verified?release?.previewVersion:undefined,$('installed').value.trim());let configured=embedLayouts(source,preset?{...state.layouts,wow:null}:state.layouts);if(preset){const marker='const warriorPreset = null; // CLOUD_TOUCH_WARRIOR';if(!configured.includes(marker))throw Error('Update Cloud Touch to 1.1.198 for this layout.');configured=configured.replace(marker,'const warriorPreset = '+JSON.stringify(preset)+';');}const blob=new Blob([configured],{type:'application/octet-stream'});prepared={source:configured,blob,version};$('downloadScript').disabled=false;try{$('saveScript').disabled=!(navigator.share&&typeof File==='function'&&navigator.canShare?.({files:[new File([blob],'Cloud-Touch.user.js',{type:blob.type})]}));}catch{$('saveScript').disabled=true;}fileStatus('Cloud Touch '+version+(preset?' · Warrior bar with '+(12-preset.hidden.length)+' buttons':'')+' ready. '+($('saveScript').disabled?'Download the file, then move it in Files.':'Choose Share / Save to Files or download.')+' Back up the old file before replacing.');}catch(err){fileStatus('Could not prepare script: '+err.message);}finally{$('prepareScript').disabled=false;}});
 $('saveScript').addEventListener('click',async()=>{const p=currentPrepared();if(!p)return;try{await navigator.share({files:[new File([p.blob],'Cloud-Touch.user.js',{type:p.blob.type})]});fileStatus('Share sheet closed. Confirm the file was saved in the correct Userscripts folder.');}catch(err){fileStatus(err.name==='AbortError'?'Save canceled. You can try again or download.':'File sharing unavailable; use Download .user.js file.');}});
 $('downloadScript').addEventListener('click',()=>{const p=currentPrepared();if(!p)return;const url=URL.createObjectURL(p.blob),link=document.createElement('a');link.href=url;link.download='Cloud-Touch.user.js';document.body.append(link);link.click();link.remove();setTimeout(()=>URL.revokeObjectURL(url),60000);fileStatus('Download requested. Check Files → Downloads, then move the file into the Userscripts directory.');});
 $('backup').addEventListener('click',()=>download(state,'cloud-touch-companion-backup.json'));
@@ -79,7 +79,7 @@ $('layoutSize').addEventListener('input',()=>{updateControl({scale:Number($('lay
 $('showOptional').addEventListener('change',syncLayout);
 $('applyWowPreset').addEventListener('click',()=>{
   const previous=state.layouts?.[layoutProfile];
-  if(previous&&!confirm('Replace this profile’s movement, jump, interact and auto-run positions and, for Forever, the spell wheel?'))return;
+  if(previous&&!confirm('Replace this profile’s movement, jump, interact and auto-run positions?'))return;
   const revision=String(Math.max(Date.now(),Number(previous?.revision||0)+1));
   state.layouts=applyWowPreset(state.layouts,layoutProfile,revision);
   save();clearPrepared();syncLayout();$('layoutStatus').textContent='Right-thumb positions saved. Prepare and replace the script to apply them in Safari.';
@@ -98,3 +98,59 @@ for(const [id,code] of Object.entries(euiCodes)){
     catch{field.hidden=false;field.focus();field.select();$('copyResult').textContent='Select the entire code and tap Copy.';}
   });
 }
+
+  const warArt=[
+    ['Heroic Strike','#cf5525','M3 21l6-6m-4-3 7 7M8 14 17 3l5-1-1 5-11 9M7 4l1 3m-5 1 3 1'],
+    ['Charge','#19779c','M3 6h8M1 11h6m-4 5h5m3-12 10 8-10 8 4-8z'],
+    ['Rend','#a51d35','M8 3 3 16l5-5 3-8m4 1L9 21l6-7 3-10m3 2-3 13 4-5'],
+    ['Thunder Clap','#3769c6','M14 2 6 13h6l-2 9 9-12h-7zM3 6l2 2m15 8 2 2M2 19l4-2'],
+    ['Battle Shout','#c08b28','M3 10h5l8-5v14l-8-5H3zM6 15l2 6m11-13q4 4 0 8'],
+    ['Hamstring','#9c4e36','M6 2l6 7-3 7 8 2v3H5l2-11-4-5m11 8 7-4m-7 5 7 1'],
+    ['Overpower','#994595','M3 21 15 9m-5-5 4-2 8 8-2 4zM4 6l2 2m-4 4h3m11 6 2 3'],
+    ['Execute','#ae2520','M5 21 18 3M8 6l8-4 6 6-2 8-6-3 1-4-4 1z'],
+    ['Shield Bash','#227c89','M12 2 3 6v6q1 6 9 10 8-4 9-10V6zM12 6v11m-5-7h10'],
+    ['Sunder Armor','#99702f','M10 3 3 6v6l3 5m8-14 7 3v6q-1 6-9 10l-3-2m5-17-5 9h6l-6 8'],
+    ['Cleave','#b34634','M4 3q18 1 17 18L12 9zM4 9q10 3 11 12L9 15z'],
+    ['Mortal Strike','#822842','M4 20 19 5m-5-2 7 7M4 4l16 16M3 10l7-7M3 15l6 6m6 0 6-6']
+  ];
+const barPreview=$('warPreview'),barTray=$('warTray');
+let warExport=null;
+const off=new Set();
+function warLayout(){
+ const ids=warArt.map((_,i)=>i).filter(i=>!off.has(i));
+ const cols=Number($('warShape').value)||0,n=ids.length;
+ barPreview.replaceChildren();barTray.replaceChildren();
+ barPreview.className=cols?'war-matrix':'war-circle';
+ const inner=n===12?3:n>=10?2:n>=7?1:0,outer=n-inner;
+ const r=n<2?0:Math.max(.5/Math.sin(Math.PI/outer),inner===3?1.6:inner===2?1.53:inner===1?1.02:0);
+ const unit=Math.min(28,98/(2*r+1));
+ const key='1234567890-=';
+ for(const [j,i] of ids.entries()){
+  const [name,color,path]=warArt[i],b=document.createElement('button');
+  b.type='button';b.setAttribute('aria-label','Hide '+name+' · '+key[i]);b.title=name;
+  b.innerHTML='<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="'+path+'"/></svg><b>'+key[i]+'</b>';
+  b.style.background='radial-gradient(at 38% 25%,'+color+',#281811 80%)';
+  if(!cols){
+    const radius=j<outer?r:inner===3?.58:inner===2?.5:0;
+    const a=j<outer?2*Math.PI*j/outer:2*Math.PI*(j-outer)/inner+Math.PI/2;
+    b.style.width=unit*.91+'%';b.style.left=50+unit*radius*Math.sin(a)+'%';b.style.top=50-unit*radius*Math.cos(a)+'%';
+  }else barPreview.style.gridTemplateColumns='repeat('+cols+',1fr)';
+  b.addEventListener('click',()=>{off.add(i);warLayout();});barPreview.append(b);
+ }
+ for(const i of off){
+  const b=document.createElement('button');b.textContent='+ '+key[i]+' '+warArt[i][0];b.type='button';
+  b.addEventListener('click',()=>{off.delete(i);warLayout();});barTray.append(b);
+ }
+ $('warCount').textContent=n+' of 12 visible';
+ $('warCount').setAttribute('aria-live','polite');
+ $('warPrepare').disabled=n===0;
+ $('warLegend').textContent=ids.map(i=>key[i]+' '+warArt[i][0]).join('  ·  ');
+}
+$('warShape').addEventListener('change',warLayout);
+$('warReset').addEventListener('click',()=>{off.clear();warLayout();});
+$('warPrepare').addEventListener('click',()=>{
+ const c=Number($('warShape').value);
+ warExport={revision:Date.now(),cols:[3,4,6].includes(c)?c:0,hidden:[...off]};
+ $('layoutPrepare').click();warExport=null;
+});
+warLayout();
