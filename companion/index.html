@@ -125,44 +125,49 @@
     <a href="#setup">Open script installer</a>
   </section>
   <section>
-    <h2>EllesmereUI profiles</h2>
-    <p>Back up your current profile. Create a separate profile in EUI and enable every available module. Copy one code below and paste it into the EUI profile importer. Verify the preview before accepting.</p>
-    <p class="muted">Experimental partial imports for eight modules. They leave keybindings to you. The first keeps three bars visible. The second hides numbered action bars and enables a cooldown row where supported. Pet, stance, bag and menu controls remain separate.</p>
-    <button id="testCopy">Copy visible test layout</button>
-    <details><summary>After all 12 buttons work</summary><p>Recheck keybindings after hiding bars. Switch to your backup profile if any stop responding.</p><button id="hideCopy">Copy hidden action bars layout</button></details>
+    <h2 id="forever-preset" style="scroll-margin-top:76px">EllesmereUI · Forever Warrior</h2>
+    <p>1376 × 640 · Right thumb · EUI 10.2.1</p>
+    <p>Back up your settings. Enable the modules available on your client. Paste the first code into EUI Profiles → Import as a new profile. Check the preview, apply it and reload when prompted.</p>
+    <p class="muted">Both presets include all 18 profile sections, the Forever window style and a gold accent. The client applies supported modules. Party Mode and the Forever friends card have separate global settings below. Test on a new profile. The codes have been decoded in Lua but have not been tested in WoW.</p>
+    <button id="testCopy">Copy preset · Show bars 1–3</button>
+    <details><summary>After testing your active keys and Esc</summary><p>Recheck keybindings after hiding bars. Switch to your backup profile if any stop responding.</p><button id="hideCopy">Copy preset · Hide bars 1–10</button></details>
     <p id="copyResult" role="status"></p>
     <textarea id="profileCode" aria-label="EUI import code" readonly hidden></textarea>
     <p class="muted">If the importer rejects the code, use the module settings below. The overlay cannot read game cooldowns.</p>
   </section>
   <section>
     <h2>All 20 modules</h2>
-    <p>Use the options present in your Forever build. Some features only appear in Retail or during specific activities.</p>
-    <details open><summary>Included in the partial imports</summary>
+    <p>Use the visible preset first. The hidden version keeps your pet and stance controls separate. The Cloud Touch overlay cannot read cooldowns.</p>
+    <details open><summary>Combat and groups</summary>
     <dl class="gesture-list">
-    <dt>Action Bars</dt><dd>Test at bottom center. Hide only after verifying all bindings.</dd>
-    <dt>Unit Frames</dt><dd>Player and target below center, pet and target-of-target above them.</dd>
-    <dt>Resource Bars</dt><dd>208 wide below the frames, cast progress underneath.</dd>
-    <dt>Cooldown Manager</dt><dd>One 26px row below the cast bar in hidden mode. Keep the character clear.</dd>
-    <dt>Minimap</dt><dd>125px at upper right with coordinates.</dd>
-    <dt>Quest Tracker</dt><dd>205 wide left of the map. Limit height to 126 so objectives clear the buttons.</dd>
-    <dt>Chat</dt><dd>Upper left, 14px text with idle fade. Keep the movement corner clear.</dd>
-    <dt>Damage Meter</dt><dd>Compact 184 × 80 window over chat.</dd>
+    <dt>Action Bars</dt><dd>Three 12-slot rows at bottom center for testing. The second preset hides the ten numbered bars. Bind keys in WoW.</dd>
+    <dt>Unit Frames</dt><dd>176 × 34 player and target health bars below center. Small pet and target-of-target frames above them.</dd>
+    <dt>Resource Bars</dt><dd>208-wide rage, cast and swing bars stacked under the player.</dd>
+    <dt>Cooldown Manager</dt><dd>Hidden-bar preset adds a 26px cooldown row with keys. Assign spells in EUI if the row is empty.</dd>
+    <dt>Nameplates</dt><dd>Gold target border, cast icon and 13px cast names.</dd>
+    <dt>Party/Raid Frames</dt><dd>114 × 34 party frames, 74 × 22 raid cells in role order. Check the left edge with a full raid.</dd>
+    <dt>AuraBuff Reminders</dt><dd>Personal missing buffs including Battle Shout, offset from the top center. Click requests off.</dd>
+    <dt>Damage Meter</dt><dd>One 184 × 80 meter above chat.</dd>
     </dl></details>
-    <details><summary>Additional module settings</summary>
+    <details><summary>Exploration and inventory</summary>
     <dl class="gesture-list">
-    <dt>Nameplates</dt><dd>Use large enemy cast text and a target outline. Avoid extra cooldown rows.</dd>
-    <dt>Party/Raid Frames</dt><dd>Compact groups left of center. Keep the bottom quarter free.</dd>
-    <dt>AuraBuff Reminders</dt><dd>Missing buffs only, top center away from the navigation arrow.</dd>
-    <dt>Bags</dt><dd>One centered bag with large slots. Use the eye to clear touch controls while sorting.</dd>
-    <dt>Data Bars</dt><dd>One thin XP strip along the bottom. Avoid duplicate tracking bars.</dd>
-    <dt>Friends List</dt><dd>Open on demand in the center.</dd>
-    <dt>Blizz UI Element Reskins</dt><dd>Forever theme with opaque tooltips. Move tooltips away from the lower right if supported.</dd>
-    <dt>Quality of Life</dt><dd>Choose readable text and compact notifications. Keep item confirmations.</dd>
-    <dt>Cursor Effects</dt><dd>Small high-contrast ring without a trail.</dd>
-    <dt>Mythic+ Timer</dt><dd>Show only during supported runs, below the minimap.</dd>
-    <dt>Skyriding HUD</dt><dd>Show only during supported flight, above the resource bar.</dd>
-    <dt>Party Mode</dt><dd>Use outside combat to keep combat cues clear.</dd>
+    <dt>Minimap</dt><dd>125px map with coordinates at upper right.</dd>
+    <dt>Quest Tracker</dt><dd>205-wide custom tracker left of the map with a 126px limit and scrolling.</dd>
+    <dt>Chat</dt><dd>262 × 82 at upper left with 14px text and idle fade.</dd>
+    <dt>Bags</dt><dd>Ten columns of 40px slots, movable grid and larger stack counts.</dd>
+    <dt>Data Bars</dt><dd>One 300 × 16 XP or reputation strip at bottom center. The separate XP bar is hidden.</dd>
+    <dt>Quality of Life</dt><dd>Compact durability warnings and world latency preference. Combat alert off.</dd>
+    <dt>Cursor Effects</dt><dd>Gold ring at 80% scale and 90% opacity, with no trail.</dd>
     </dl></details>
+    <details open><summary>Client and account settings</summary>
+    <dl class="gesture-list">
+    <dt>Blizz UI Element Reskins</dt><dd>Forever window style. Existing account-wide tooltip settings are outside this preset.</dd>
+    <dt>Friends List</dt><dd>Class icons and class-colored names in the standalone module. On Forever, enable the Friends List card and those two options under Blizzard Skins if needed.</dd>
+    <dt>Party Mode</dt><dd>In EUI Global Settings leave Party Mode off during play. Toggle it on manually for social use. This account setting cannot travel in a character profile.</dd>
+    <dt>Mythic+ Timer</dt><dd>80% scale with objectives and deaths on supported clients only.</dd>
+    <dt>Skyriding HUD</dt><dd>180-wide flight bars with speed, hidden in combat. Requires a supported flight mode.</dd>
+    </dl></details>
+    <p class="muted">Quickdraw is also configured and starts off to avoid a second radial menu. No account backup, spell assignments or keybindings are included.</p>
   </section>
 </div>
 </main>
