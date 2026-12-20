@@ -3,10 +3,8 @@ const core=import('../companion/core.mjs');
 test('version comparison uses numeric components and rejects malformed values',async()=>{const c=await core;assert.equal(c.compareVersions('1.1.69','1.1.9'),1);assert.equal(c.compareVersions('1.1.28','1.1.28'),0);assert.equal(c.compareVersions('1.1.9','1.1.28'),-1);assert.equal(c.compareVersions('latest','1.1.28'),null);});
 test('backup retains all four active profiles and archived notes and ignores unknown fields',async()=>{const c=await core;const s=c.initial();for(const p of c.profiles)s.notes[p]=p;s.notes.extra='not retained';s.installed='1.1.28';const r=c.validateBackup(JSON.parse(JSON.stringify(s)));assert.equal(Object.keys(r.notes).length,4);assert.equal(r.notes.cyberpunk,'cyberpunk');assert.throws(()=>c.validateBackup({...s,profile:'unknown'}));assert.throws(()=>c.validateBackup({...s,installed:'bad'}));assert.throws(()=>c.validateBackup({...s,notes:{wow:'x'.repeat(12001)}}));});
 test('release manifest separates stable and preview and validates commits',async()=>{const c=await core;const v={scriptVersion:'1.1.28',appVersion:'0.1.0',channel:'stable',commit:'a'.repeat(40)};assert.deepEqual(c.validateRelease(v),v);assert.equal(c.validateRelease({...v,channel:'preview'}).channel,'preview');assert.throws(()=>c.validateRelease({...v,commit:'not a sha'}));assert.throws(()=>c.validateRelease({...v,channel:'latest'}));});
-test('diagnostic summary is local, bounded and tolerant of unknown schemas',async()=>{const c=await core;assert.match(c.summarizeDiagnostic({version:'1.1.28',events:[1,2]}),/events: 2 entries/);assert.throws(()=>c.summarizeDiagnostic([]));});
 
 test('preview manifest is distinct from stable and archived backup survives',async()=>{const c=await core;const v={scriptVersion:'1.1.28',previewVersion:'1.1.72',appVersion:'0.2.1',channel:'stable',commit:'a'.repeat(40)};assert.deepEqual(c.validateRelease(v),v);assert.throws(()=>c.validateRelease({...v,previewVersion:'1.1.27'}));const old=c.validateBackup({...c.initial(),profile:'wowretail',notes:{wowretail:'test'}});assert.equal(old.profile,'wowretail');assert.equal(old.notes.wowretail,'test');assert.deepEqual(c.profiles,['wow','cyberpunk','cyberdrive','wowretail']);});
-test('diagnostic summary reports only available local metrics',async()=>{const c=await core;const s=c.summarizeDiagnostic({format:'cloud-touch-diagnostics-v2',scriptVersion:'1.1.72',initial:{profile:'wow'},durationMs:4000,complete:true,recentAnalysis:{samples:2,axisMeanMs:12.34,videoFps:null,findings:[{evidence:'Example'}]}});assert.match(s,/Initial profile: wow/);assert.match(s,/Local axis-to-poll mean: 12.3 ms/);assert.doesNotMatch(s,/Observed video FPS:/);});
 
 
 test('file installer accepts only matching Cloud Touch metadata and blocks recorded downgrades',async()=>{const c=await core;const s='// ==UserScript==\n// @namespace local.wow.touch\n// @version 1.1.72\n// ==/UserScript==\n(()=>{})();';assert.equal(c.validateScriptDownload(s,'1.1.72','1.1.70'),'1.1.72');assert.throws(()=>c.validateScriptDownload(s,'1.1.73'));assert.throws(()=>c.validateScriptDownload(s,'1.1.72','1.1.73'));assert.throws(()=>c.validateScriptDownload('<html>404</html>'));assert.throws(()=>c.validateScriptDownload(s.replace('local.wow.touch','other')));});
@@ -60,8 +58,9 @@ test('browser hub has working navigation targets, explicit extension setup and n
     assert.match(html,new RegExp('data-page="'+name+'" id="'+name+'"'));
   }
   assert.match(html,/apps\.apple\.com\/us\/app\/userscripts\/id1463298887/);
-  assert.match(html,/Custom gameplay controls still require the standard Safari extension/);
-  assert.match(html,/GeForce NOW without custom controls/);
+  assert.match(html,/Safari with Userscripts enabled/);
+  assert.doesNotMatch(html,/id="(?:diagnostics|notes|recordedVersion)"|All 20 modules/);
+  assert.match(html,/id="saveScript"[^>]+hidden/);
 });
 test('1376 × 640 Forever preset keeps basic controls clear and Retail independent',async()=>{
  const c=await core,layout=c.applyWowPreset({},'wow','111').wow.controls;

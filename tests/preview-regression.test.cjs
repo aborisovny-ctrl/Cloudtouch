@@ -17,19 +17,24 @@ function boot(selected='wow',saved={},script=source) {
   const mouseEvents=[];class MockMouseEvent{constructor(type,init){Object.assign(this,init,{type,isTrusted:false});}composedPath(){return [];}preventDefault(){this.defaultPrevented=true;}stopImmediatePropagation(){this.stopped=true;}}
   window.MouseEvent=MockMouseEvent;window.PointerEvent=MockMouseEvent;
   const target={isConnected:true,closest:()=>null,dispatchEvent(e){for(const fn of listeners.get(e.type)||[]){fn(e);if(e.stopped)break;}if(!e.stopped)mouseEvents.push(e);return !e.defaultPrevented;}};
-  function mockElement(){const attrs=new Map(),classes=new Set();return {remove(){},dataset:{},style:{setProperty(k,v){this[k]=String(v);}},classList:{add:k=>classes.add(k),remove:k=>classes.delete(k),contains:k=>classes.has(k),toggle(k,v){if(v)classes.add(k);else classes.delete(k);}},setAttribute:(k,v)=>attrs.set(k,v),getAttribute:k=>attrs.get(k),append(){},addEventListener(){},removeEventListener(){},setPointerCapture(){},getBoundingClientRect:()=>({left:350,top:170,right:410,bottom:250,width:60,height:80})};}
-  const document={body:null,hidden:false,querySelectorAll:()=>[],addEventListener(){},elementFromPoint:()=>target,createElement:mockElement};
+  function mockElement(){const attrs=new Map(),classes=new Set();const events={};return {events,children:[],remove(){},dataset:{},style:{setProperty(k,v){this[k]=String(v);}},classList:{add:k=>classes.add(k),remove:k=>classes.delete(k),contains:k=>classes.has(k),toggle(k,v){if(v)classes.add(k);else classes.delete(k);}},setAttribute:(k,v)=>attrs.set(k,v),getAttribute:k=>attrs.get(k),append(...items){for(const item of items){if(typeof item==='object')item.parentElement=this;this.children.push(item);}},
+    insertBefore(item){this.append(item)},replaceChildren(...items){this.children=[];this.append(...items)},
+     querySelector(){return null},attachShadow(){return this.shadowRoot=mockElement()},addEventListener(k,f){(events[k]??=[]).push(f)},removeEventListener(){},setPointerCapture(){},getBoundingClientRect:()=>({left:350,top:170,right:410,bottom:250,width:60,height:80})};}
+  const document={body:null,hidden:false,querySelectorAll:()=>[],addEventListener(){},elementFromPoint:()=>target,createElement:mockElement,createTextNode:textContent=>({textContent})};
   const context={window,document,Navigator,ArrayBuffer,navigator:window.navigator,localStorage:{getItem:k=>storage.get(k)??null,setItem:(k,v)=>storage.set(k,v)},performance:{now:()=>now},innerWidth:500,innerHeight:300,setInterval(){return ++next;},clearInterval(){},setTimeout(fn,ms){timers.set(++next,{fn,at:now+ms});return next;},clearTimeout:id=>timers.delete(id),Element:class {}};
   const anchor='  if(document.body)mount();';
   assert.ok(source.includes(anchor),'test hook location changed');
-  const hook="globalThis.api={floatGame,canReplay,actionBox,slotKey,slotLabel,activeSlots,createActionEditor,guideTest(host,fn){hud={style:{setProperty(){}},getBoundingClientRect:()=>({width:874,height:402})};panel={hidden:false};return createForeverGuide(host,fn);},setToolbarExpanded,retailSetupSteps,wowHoldBridge,nativeSurfaceMode,displayPosition:typeof displayPosition==='function'?displayPosition:null,controlOverlaps:typeof controlOverlaps==='function'?controlOverlaps:null,setIndividualPosition:typeof setIndividualPosition==='function'?setIndividualPosition:null,cameraAxis,resetIndividualLayout:typeof resetIndividualLayout==='function'?resetIndividualLayout:null,setIndividualScale:typeof setIndividualScale==='function'?setIndividualScale:null,applyCompanionLayout,controlScale,isWoW,isWowProfile,retailDefaults,wowHoldEligible,witcherVector,wtStopDelay,swipeThreshold,stampRightPacket,makeRightClickPair,createWowHoldBridge,identifyInputFrame,installRtcProbe,rtcProbe,setWowUiMode,wowNativeUi,screenActive,canControl,fixedProfile,analyzeRecent,profiles,configs,profileStore,loadProfile,read,btn,reset,driveSteering,driveControlSize,fitCyberPair,cyberVector,claimThreshold,combinedPedalBox,setExtras(on){extras=on;},combinedPressure,pedalOrigin,eventClock,latestChangedTouch,latestPointerSample,noteSteerTiming,newBucket,radialVector,applyGameSteering,restoreGameSteering,markProblem,activeConfig,cyberStopDelay,setContext(mode){reset();contextMode=mode;config=activeConfig();},setMenu(mode){reset();menuMode=!!mode;menuNavMode=mode||'dialogue';config=activeConfig();},fakeButton(id){if(!hud)hud={append(){},style:{setProperty(){}},getBoundingClientRect:()=>({width:800,height:370})};else if(!hud.append)hud.append=()=>{};makeControl(activeConfig().find(c=>c[0]===id)||configs[profile].find(c=>c[0]===id));return nodes.get(id);},startRecording,stopRecording,get report(){return report;},get profile(){return profile;},get settings(){return settings;},get cameraClaimed(){return !!screenGesture?.claimed;},activate(){enabled=true;visible=true;panel={hidden:true};root={classList:{add(){},remove(){}}};hitBounds={left:0,top:0,right:500,bottom:300,width:500,height:300};hitAt=Infinity;},suspend(){document.hidden=true;},resume(){document.hidden=false;},setMode(mode){settings.axisMode=mode;},setAxis(x){axes[0]=x;},setVisible(on){visible=on;},setEditing(on){edit=on;}, fakeStick(){hud={getBoundingClientRect:()=>({left:0,top:0,right:500,bottom:300,width:500,height:300})};const e={style:{left:'55px',top:'237px'},getBoundingClientRect:()=>({left:13,top:195,right:97,bottom:279,width:84,height:84}),addEventListener(){},contains:x=>x===e};const knob={style:{}};e.knob=knob;nodes.set('move',e);bindStick(e,'move',knob);return e;}};\n";
+  const hook="globalThis.api={mount,gameSurface,document,playingGame,canvasPlayer,floatGame,canReplay,actionBox,slotKey,slotLabel,activeSlots,createActionEditor,guideTest(host,fn){hud={style:{setProperty(){}},getBoundingClientRect:()=>({width:874,height:402})};panel={hidden:false};return createForeverGuide(host,fn);},setToolbarExpanded,wowHoldBridge,nativeSurfaceMode,displayPosition:typeof displayPosition==='function'?displayPosition:null,controlOverlaps:typeof controlOverlaps==='function'?controlOverlaps:null,setIndividualPosition:typeof setIndividualPosition==='function'?setIndividualPosition:null,cameraAxis,resetIndividualLayout:typeof resetIndividualLayout==='function'?resetIndividualLayout:null,setIndividualScale:typeof setIndividualScale==='function'?setIndividualScale:null,applyCompanionLayout,controlScale,isWoW,isWowProfile,retailDefaults,wowHoldEligible,witcherVector,wtStopDelay,swipeThreshold,stampRightPacket,makeRightClickPair,createWowHoldBridge,identifyInputFrame,installRtcProbe,rtcProbe,setWowUiMode,wowNativeUi,screenActive,canControl,fixedProfile,profiles,configs,profileStore,loadProfile,read,btn,reset,driveSteering,driveControlSize,fitCyberPair,cyberVector,claimThreshold,combinedPedalBox,setExtras(on){extras=on;},combinedPressure,pedalOrigin,latestChangedTouch,latestPointerSample,radialVector,applyGameSteering,restoreGameSteering,activeConfig,cyberStopDelay,setContext(mode){reset();contextMode=mode;config=activeConfig();},setMenu(mode){reset();menuMode=!!mode;menuNavMode=mode||'dialogue';config=activeConfig();},fakeButton(id){if(!hud)hud={append(){},style:{setProperty(){}},getBoundingClientRect:()=>({width:800,height:370})};else if(!hud.append)hud.append=()=>{};makeControl(activeConfig().find(c=>c[0]===id)||configs[profile].find(c=>c[0]===id));return nodes.get(id);},get profile(){return profile;},get settings(){return settings;},get cameraClaimed(){return !!screenGesture?.claimed;},activate(){enabled=true;visible=true;panel={hidden:true};root={classList:{add(){},remove(){}}};hitBounds={left:0,top:0,right:500,bottom:300,width:500,height:300};hitAt=Infinity;},suspend(){document.hidden=true;},resume(){document.hidden=false;},setMode(mode){settings.axisMode=mode;},setAxis(x){axes[0]=x;},setVisible(on){visible=on;},setEditing(on){edit=on;}, fakeStick(){hud={getBoundingClientRect:()=>({left:0,top:0,right:500,bottom:300,width:500,height:300})};const e={style:{left:'55px',top:'237px'},getBoundingClientRect:()=>({left:13,top:195,right:97,bottom:279,width:84,height:84}),addEventListener(){},contains:x=>x===e};const knob={style:{}};e.knob=knob;nodes.set('move',e);bindStick(e,'move',knob);return e;}};\n";
   vm.runInNewContext(script.replace(anchor,hook+anchor),context);
   function advance(ms){now+=ms;for(const [id,t] of [...timers])if(t.at<=now){timers.delete(id);t.fn();}}
   function touch(type,x=100,y=100,id=1,target=null,trusted=false){const t={identifier:id,clientX:x,clientY:y,target};const e={type,isTrusted:trusted,timeStamp:now,changedTouches:[t],touches:type==='touchend'||type==='touchcancel'?[]:[t],cancelable:true,composedPath:()=>target?[target]:[],stopPropagation(){},preventDefault(){this.prevented=true;},stopImmediatePropagation(){this.stopped=true;}};for(const fn of listeners.get(type)||[]){fn(e);if(e.stopped)break;}return e;}
   function pointer(type,x,y,id,target){const e={type,pointerId:id,pointerType:'touch',clientX:x,clientY:y,timeStamp:now,cancelable:true,composedPath:()=>[target],preventDefault(){this.prevented=true;},stopPropagation(){},stopImmediatePropagation(){this.stopped=true;}};for(const fn of listeners.get(type)||[]){fn(e);if(e.stopped)break;}return e;}
   return {api:context.api,window,advance,touch,pointer,mouseEvents,target,document,storage};
 }
-test('valid JavaScript and matching diagnostics version',()=>{new vm.Script(source);const version=source.match(/@version\s+([\d.]+)/)[1];assert.ok(source.includes("scriptVersion:'"+version+"'"));assert.ok(source.includes("a.download='Cloud-Touch-v'+"));assert.ok(!source.includes('function setDrag('));});
+test('script title matches version and no diagnostic collection remains',()=>{
+ new vm.Script(source);assert.ok(source.includes('Touch controls · v'+source.match(/@version\s+([\d.]+)/)[1]));
+ assert.doesNotMatch(source,/startRecording|recordPoll|cloud-touch-diagnostics|routeLog|function setDrag\(/);
+});
 for(const [i,p] of names.entries())test('profile and independent saved settings: '+p,()=>{const {api}=boot(p);assert.deepEqual(plain(api.profiles),names);assert.equal(api.profile,p);assert.equal(api.profileStore(p),keys[i]);assert.equal(api.settings.opacity,.25+i*.1);if(p==='cyberdrive')assert.equal(api.settings.positions.move,undefined);else assert.deepEqual(plain(api.settings.positions.move),[10+i,75]);const controls=api.configs[p];assert.ok(controls.length>=4);assert.ok(controls.some(c=>c[0]==='move'));assert.equal(new Set(controls.map(c=>c[0])).size,controls.length);});
 test('reset releases controller buttons and axes',()=>{const {api}=boot();api.activate();api.btn(0,1);api.setAxis(.8);api.reset();const pad=api.read().find(Boolean);assert.deepEqual(plain(pad.axes),[0,0,0,0]);assert.ok(pad.buttons.every(b=>!b.pressed&&b.value===0));});
 function hold(touch,advance,ms=550){touch('touchstart');advance(ms);return touch('touchend');}
@@ -44,10 +49,6 @@ test('driving steering is neutral at center and symmetric at full lock',()=>{con
 for(const mode of ['snapshot','live','fresh'])test('suspended controller reports neutral: '+mode,()=>{const {api}=boot();api.activate();api.setMode(mode);api.btn(5,1);api.setAxis(.8);const before=api.read().find(Boolean);assert.equal(before.axes[0],.8);assert.equal(before.buttons[5].pressed,true);api.suspend();const suspended=api.read().find(Boolean);assert.equal(suspended.connected,true);assert.deepEqual(plain(suspended.axes),[0,0,0,0]);assert.ok(suspended.buttons.every(b=>!b.pressed&&!b.touched&&b.value===0));api.reset();api.resume();const after=api.read().find(Boolean);assert.deepEqual(plain(after.axes),[0,0,0,0]);assert.ok(after.buttons.every(b=>!b.pressed&&b.value===0));});
 test('WoW hold cancellation, reset and suspension never emit right mouse',()=>{for(const kind of ['cancel','reset','suspend']){const {api,advance,touch,mouseEvents}=boot();api.activate();touch('touchstart');advance(550);if(kind==='reset')api.reset();if(kind==='suspend')api.suspend();touch(kind==='cancel'?'touchcancel':'touchend');assert.equal(mouseEvents.length,0,kind);}});
 
-function activeSample(overrides={}){return {profile:'wow',enabled:true,axisMode:'fresh',cameraMode:'screen',dragMode:false,menuMode:false,swipeGain:2.2,intervalMs:2000,polls:120,axisReadSamples:10,axisReadMean:45,buttonReleases:[5],missedPresses:[2],cameraChanges:20,cameraSaturated:15,pollGapMax:160,video:{fpsSampleValid:true,intervalFrames:120,intervalDropped:6,observedFps:60},...overrides};}
-test('live analysis identifies local input and video symptoms without changing settings',()=>{const {api}=boot();const rows=[activeSample(),activeSample()];const before=JSON.stringify(rows);const a=api.analyzeRecent(rows);assert.equal(a.pollsPerSecond,60);assert.equal(a.axisMeanMs,45);assert.equal(a.videoDropPct,5);assert.equal(a.findings.length,5);assert.equal(JSON.stringify(rows),before);});
-test('live analysis ignores background, reset, settings and mixed profile windows',()=>{const {api}=boot();for(const overrides of [{pageHidden:true},{sessionBlocked:true},{settingsOpen:true},{resetEvents:1},{intervalMs:8000}])assert.equal(api.analyzeRecent([activeSample(),activeSample(overrides)]).samples,0);assert.equal(api.analyzeRecent([activeSample(),activeSample({profile:'cyberpunk'})]).samples,1);});
-test('live analysis does not flag sparse or unavailable evidence',()=>{const {api}=boot();const a=api.analyzeRecent([activeSample({video:null,axisReadSamples:0,polls:0,buttonReleases:[],missedPresses:[],cameraChanges:0}),activeSample({video:null,axisReadSamples:0,polls:0,buttonReleases:[],missedPresses:[],cameraChanges:0})]);assert.equal(a.videoFps,null);assert.equal(a.axisMeanMs,null);assert.equal(a.findings.length,0);});
 
 test('WoW swipe during hold never emits right mouse',()=>{const {api,advance,touch,mouseEvents}=boot('wow',{cameraMode:'screen',wowNativeLeftDrag190:true});api.activate();touch('touchstart');advance(300);touch('touchmove',150);assert.equal(api.cameraClaimed,true);advance(300);touch('touchend',150);assert.equal(api.cameraClaimed,false);assert.equal(mouseEvents.length,0);});
 
@@ -203,7 +204,6 @@ test('Balanced keeps an edge-start drag from immediately hitting full lock',()=>
   assert.ok(axis<-.08&&axis>-.25);
 });
 
-
 test('driving and on-foot retain the existing 43% floating capture region',()=>{
   for(const p of ['cyberdrive','cyberpunk']){
     const {api,touch}=boot(p);api.activate();const e=api.fakeStick();
@@ -231,20 +231,9 @@ test('old Balanced now needs 20% more movement for full lock in either direction
   }
 });
 
-
-test('cleanup removes media capture, physical bridge and retired saved preference',()=>{
-  assert.doesNotMatch(source,/MediaRecorder|captureStream|Start gameplay clip|Save video ZIP|prefers-reduced-motion|physicalAction\(/);
+test('cleanup removes media recording, physical bridge and retired saved preference',()=>{
+  assert.doesNotMatch(source,/MediaRecorder|Start gameplay clip|Save video ZIP|prefers-reduced-motion|physicalAction\(/);
   for(const p of names)assert.ok(!('cpPhysicalAction' in boot(p,{cpPhysicalAction:'shot'}).api.settings));
-});
-test('opt-in JSON still reports live controls without any capture metadata',()=>{
-  const {api,advance}=boot('cyberdrive',oldBalanced);api.activate();api.startRecording();
-  advance(20);api.btn(7,1);api.read();advance(120);api.btn(7,0);api.stopRecording();
-  const r=api.report;
-  assert.equal(r.scriptVersion,source.match(/@version\s+([\d.]+)/)[1]);
-  assert.equal(r.initial.cpSteerTravel,1.50);
-  assert.equal(r.samples[0].buttonPressesSeen[7],1);
-  assert.equal(r.samples[0].buttonReleases[7],1);
-  assert.ok(!('gameplayClip' in r));
 });
 
 test('right-thumb and pedal placement updates only the requested controls and preserves other saved positions',()=>{
@@ -264,7 +253,6 @@ test('right-thumb and pedal placement updates only the requested controls and pr
   assert.equal(drive.settings.positions.cd_exit,undefined);
   assert.equal(drive.settings.cpDriveStickSize,2);
 });
-
 
 test('original Cyberpunk layout anchors remain non-overlapping in the standard camera mode',()=>{
   for(const p of ['cyberpunk','cyberdrive']){
@@ -326,7 +314,6 @@ test('Studio draft matches all requested anchors, respects scoped settings and a
   assert.deepEqual(plain(already.positions.move),[20,78]);
 });
 
-
 test('wheel rotation, immediate reversal, neutral release and pedal independence',()=>{
   const {api,touch}=boot('cyberdrive',{cpStudio148:true,cpDrive140:true,cpSteerTravel:1.5,cpSteering:1.85,cpSteerDead:.02,cpSteerReferenceSize:1.4});
   api.activate();const e=api.fakeStick();const pad=()=>api.read().find(Boolean);
@@ -342,12 +329,10 @@ test('wheel rotation, immediate reversal, neutral release and pedal independence
   touch('touchstart',175,195,3);touch('touchmove',200,195,3);api.reset();assert.equal(pad().axes[0],0);assert.equal(e.knob.style.transform,'rotate(0deg)');
 });
 
-
 test('wheel maintains equal steering ratios near an edge',()=>{
   const get=(x,delta)=>{const {api,touch}=boot('cyberdrive',oldBalanced);api.activate();api.fakeStick();touch('touchstart',x,195,1);touch('touchmove',x+delta,195,1);return api.read().find(Boolean).axes[0];};
   assert.equal(get(30,-25),-get(30,25));assert.equal(get(30,25),get(175,25));
 });
-
 
 test('initial response assist is continuous, monotonic, symmetric and neutral at rest',()=>{
   const {api}=boot('cyberdrive');assert.equal(api.settings.cpWheelResponse,.10);
@@ -364,10 +349,6 @@ test('initial assist increases actual first drag signal without altering wheel a
   const run=assist=>{const {api,touch}=boot('cyberdrive',{cpWheelResponse:assist,cpSteerTravel:1.5,cpSteering:1.85,cpSteerDead:.02});api.activate();const e=api.fakeStick();const pad=()=>api.read().find(Boolean);touch('touchstart',175,195,1);touch('touchmove',186,195,1);const out=pad().axes[0],angle=e.knob.style.transform;touch('touchmove',375,195,1);assert.equal(pad().axes[0],1);touch('touchend',375,195,1);assert.equal(pad().axes[0],0);return {out,angle};};
   const old=run(0),next=run(.10);assert.ok(next.out>old.out*2);assert.equal(old.angle,next.angle);
 });
-
-
-
-
 
 test('weapon mode exposes only Y and supports directional hold-drag-release',()=>{
   const {api,pointer}=boot('cyberpunk');api.activate();api.setContext('radial');
@@ -396,15 +377,10 @@ test('outer-turn boost preserves symmetric monotonic response and full travel',(
   const {api}=boot('cyberdrive');
   for(const exp of [1,1.85,2.5]){const calc=x=>api.driveSteering(x,0,.02,exp,0,false,.10,.65).output;let prev=0;for(let i=1;i<=1000;i++){const y=calc(i/1000);assert.ok(y>=prev);if(y)assert.equal(calc(-i/1000),-y);prev=y;}assert.equal(calc(1),1);}
 });
-test('steering diagnostic counters separate handler time and first local poll',()=>{
-  const {api,touch,advance}=boot('cyberdrive');api.activate();api.fakeStick();api.startRecording();touch('touchstart',175,195,1);advance(10);touch('touchmove',200,195,1);advance(5);touch('touchmove',220,195,1);advance(7);api.read();advance(20);touch('touchend',220,195,1);advance(5);api.read();advance(10);api.stopRecording();
-  const row=api.report.samples[0];assert.ok(row.steerEvents>=3);assert.equal(row.steerOverwritten,1);assert.equal(row.steerPollCount,2);assert.equal(row.steerPollMax,12);assert.equal(row.steerEventAgeCount,2);
-});
+
 test('wheel return animation setting never delays the neutral axis',()=>{
   const {api,touch}=boot('cyberdrive',{cpWheelReturnMs:280});api.activate();const e=api.fakeStick();touch('touchstart',175,195,1);touch('touchmove',220,195,1);touch('touchend',220,195,1);assert.equal(api.read().find(Boolean).axes[0],0);assert.equal(e.knob.style.transition,'transform 280ms ease-out');
 });
-
-
 
 test('native mouse contexts do not alter saved gameplay positions',()=>{
   const {api}=boot('cyberpunk',{cpStudio148:true,positions:{move:[15,77],cp_weapon:[89,42]}});
@@ -413,7 +389,6 @@ test('native mouse contexts do not alter saved gameplay positions',()=>{
   assert.equal(api.activeConfig().length,0);api.setContext('gameplay');assert.ok(api.activeConfig().some(c=>c[0]==='cp_use'));
   assert.deepEqual(plain(api.settings.positions),original);
 });
-
 
 test('combined pedal pressure is symmetric, centered, progressive and mutually exclusive',()=>{
  const {api}=boot('cyberdrive');const at=y=>api.combinedPressure(y,210,32,.08,1);
@@ -438,7 +413,6 @@ test('combined pedal supports steering simultaneously, crosses neutral and reset
  pointer('pointerdown',380,178,12,pedal);api.reset();assert.equal(pad().buttons[7].value,0);assert.equal(pad().buttons[6].value,0);assert.equal(pad().axes[0],0);
 });
 
-
 test('game calibration migrates driving once with an exact backup and no layout or pedal changes',()=>{
  const {api}=boot('cyberdrive',{cpGameTune153:false,cpStudio148:true,cpDrive143:true,cpDrive146:true,cpDrive140:true,cpPrecision135:true,cpSteerTravel:1.5,cpSteering:2.1,cpSteerDead:.03,cpWheelResponse:.14,cpWheelOuterBoost:.1,cpSteerComp:.03,cpWheelFilter:true,cpCombinedPedal:true,cpCombinedDead:.09,cpDriveStickSize:1.5,positions:{move:[14,76],cd_combined:[86,84]}});
  const s=api.settings;assert.equal(s.cpSteering,1.85);assert.equal(s.cpSteerTravel,1.5);assert.equal(s.cpSteerDead,.015);assert.equal(s.cpWheelResponse,.05);assert.equal(s.cpSteerComp,0);assert.equal(s.cpWheelOuterBoost,.20);assert.equal(s.cpWheelFilter,false);assert.equal(s.cpCombinedPedal,undefined);assert.ok(api.activeConfig().some(c=>c[0]==='cd_combined'));assert.equal(s.cpCombinedDead,.09);assert.equal(s.cpDriveStickSize,1.5);assert.deepEqual(plain(s.positions.move),[14,76]);
@@ -449,11 +423,6 @@ test('calibration is never automatically applied to on-foot profile or to a prev
  const on=boot('cyberpunk',{cpGameTune153:false,cpSteering:2.3}).api.settings;assert.equal(on.cpSteering,2.3);assert.equal(on.cpGameTunePrevious,undefined);
  const drive=boot('cyberdrive',{cpGameTune153:true,cpSteering:2.3,cpSteerTravel:1.4}).api.settings;assert.equal(drive.cpSteering,2.3);assert.equal(drive.cpSteerTravel,1.4);assert.equal(drive.cpGameTunePrevious,undefined);
 });
-test('steering comparison start and end markers are retained in exported diagnostics',()=>{
- const {api,advance}=boot('cyberdrive');api.activate();api.startRecording();advance(100);api.markProblem('steering-test-start');advance(300);api.markProblem('steering-test-end');advance(10);api.stopRecording();
- assert.deepEqual(plain(api.report.markers.map(m=>m.type)),['steering-test-start','steering-test-end']);
-});
-
 
 test('larger controls migrate once, preserve calibration and save custom combined anchor',()=>{
  const {api}=boot('cyberdrive',{cpLarge154:false,cpStudio148:true,cpDriveStickSize:1.5,cpWheelVisualScale:.8,cpCombinedHeight:.9,cpCombinedPedal:false,cpSteerTravel:1.5,cpSteering:1.85,positions:{move:[14,76],cd_combined:[86,84]}});
@@ -521,12 +490,7 @@ test('refinement migrates once without changing steering, movement, sprint, or s
  const after=boot('cyberdrive',{...old,cpRefine156:true,cpPedalCurve:1.6}).api.settings;assert.equal(after.cpPedalCurve,1.6);
  const p=boot('cyberpunk',{cpPedalCurve:1,swipeGain:4}).api.settings;assert.equal(p.cpPedalCurve,1);assert.equal(p.swipeGain,4);
 });
-test('steering timing records valid histogram entries and separates clock anomalies',()=>{
- const {api}=boot('cyberdrive');const b=api.newBucket();let prev=null;
- for(const [stamp,now] of [[990,1000],[995,1020],[995,1030],[994,1040],[1100,1050],[0,1200],[undefined,1210]])prev=api.noteSteerTiming(b,stamp,now,prev,'touch');
- assert.equal(b.steerTouchMoves,7);assert.equal(b.steerEventAgeCount,4);assert.equal(b.steerEventAgeSum,116);assert.equal(b.steerTimestampAnomalies.duplicate,1);assert.equal(b.steerTimestampAnomalies.regressed,1);assert.equal(b.steerTimestampAnomalies.future,1);assert.equal(b.steerTimestampAnomalies.over1000,1);assert.equal(b.steerTimestampAnomalies.missing,1);
- assert.equal(b.steerEventAgeHistogram.reduce((a,v)=>a+v,0),4);assert.equal(b.steerArrivalGapHistogram.reduce((a,v)=>a+v,0),6);
-});
+
 test('latest steering sample uses the owned touch and only newer matching pointer samples',()=>{
  const {api}=boot('cyberdrive');const t=api.latestChangedTouch({changedTouches:[{identifier:1,clientX:10},{identifier:2,clientX:90},{identifier:1,clientX:30}]},1);assert.equal(t.clientX,30);
  assert.equal(api.latestChangedTouch({changedTouches:[{identifier:2}]},1),null);
@@ -534,11 +498,12 @@ test('latest steering sample uses the owned touch and only newer matching pointe
  const q=api.latestPointerSample(ev);assert.equal(q.sample.clientX,30);assert.equal(q.count,3);assert.equal(q.used,true);
  const stale={pointerId:4,timeStamp:50,getCoalescedEvents:()=>[{pointerId:4,timeStamp:49}]};assert.equal(api.latestPointerSample(stale).used,false);
 });
-test('Cyberpunk tuning UI is removed, diagnostic export and edit mode remain available',()=>{
- assert.doesNotMatch(source,/Game-calibrated steering \(low game dead zone\)|Brake response curve'|Progressive precision camera'|Drive \/ reverse selector/);
- assert.ok(source.includes('panel.append(recorder)'));assert.ok(source.includes('advanced.hidden=fixedProfile()'));assert.ok(source.includes("editLabel.textContent=fixedProfile()?'Move controls'"));
+test('Only relevant settings are mounted for each game',()=>{
+ assert.doesNotMatch(source,/Live gameplay analysis|Compatibility'|mobileLayout|Chat \/ addon commands/);
+ assert.ok(source.includes("drive.hidden=profile!=='cyberdrive'"));
+ assert.ok(source.includes("foot.hidden=profile!=='cyberpunk'"));
+ assert.ok(source.includes("wowSettings.hidden=!wow"));
 });
-
 test('WoW UI mode passes drags and holds without camera or synthetic right click',()=>{
  const {api,touch,advance,mouseEvents}=boot('wow',{cameraMode:'screen',wowNativeLeftDrag190:true});api.activate();assert.ok(api.setWowUiMode(true));assert.equal(api.wowNativeUi(),true);assert.equal(api.canControl(),false);assert.equal(api.screenActive(),false);
  const pad=()=>api.read().find(Boolean);
@@ -550,16 +515,13 @@ test('WoW UI mode clears held inputs and remains isolated from Cyberpunk',()=>{
  const {api}=boot('wow');api.activate();api.btn(2,1);api.setAxis(.8);api.setWowUiMode(true);assert.equal(api.read().find(Boolean).buttons[2].value,0);assert.deepEqual(plain(api.read().find(Boolean).axes),[0,0,0,0]);api.reset('resize');assert.equal(api.wowNativeUi(),true);
  const cp=boot('cyberpunk').api;cp.activate();assert.equal(cp.setWowUiMode(true),false);assert.equal(cp.wowNativeUi(),false);assert.equal(cp.canControl(),true);
 });
-test('WoW UI mode reports native routing without claiming a camera drag',()=>{
- const {api,touch,advance}=boot('wow');api.activate();api.startRecording();api.setWowUiMode(true);touch('touchstart',200,100,1);advance(100);touch('touchmove',240,140,1);advance(100);touch('touchend',240,140,1);api.setWowUiMode(false);advance(50);api.stopRecording();
- const r=api.report.touchRouting;assert.ok(r.some(x=>x.type==='native-ui-enter'));assert.ok(r.some(x=>x.type==='native-ui-touch-start'&&x.mode==='native-ui'));assert.ok(r.some(x=>x.type==='native-ui-touch-end'));assert.ok(r.some(x=>x.type==='native-ui-exit'));assert.ok(!r.some(x=>x.type==='camera-claim'));
-});
+
 test('WoW streamlined settings preserve recorded calibration and positions',()=>{
  const pos={move:[7.772435897435896,76.46586345381525],jump:[82.37179487179486,77.67068273092369],interact:[83.85416666666666,54.29718875502009],autorun:[21.474358974358974,90.2008032128514]};
  const saved={positions:pos,swipeGain:4,size:1.25,opacity:.35,wowMoveSize:1.25,wowJumpSize:1,verticalRatio:.65,wowSwipeThreshold:4,swipeStop:35,swipeJitter:.5,wowSteerRun:true,axisMode:'snapshot',cameraMode:'screen',wowNativeLeftDrag190:true,fastTouch114:true,noZones125:true,wowLegacySwipe124:true};
  const {api}=boot('wow',saved);assert.ok(api.fixedProfile());for(const k of Object.keys(saved))assert.deepEqual(plain(api.settings[k]),saved[k],k);
  for(const p of ['cyberpunk','cyberdrive'])assert.ok(boot(p).api.fixedProfile());assert.equal(boot('wow').api.fixedProfile(),true);
- assert.ok(source.includes('wowSettings.hidden=true'));assert.ok(source.includes('mobileLayout.hidden=true'));assert.ok(source.includes('panel.append(recorder)'));assert.ok(source.includes("if(wowNativeUi())setWowUiMode(false);reset();edit=!edit"));
+ assert.ok(source.includes("if(wowNativeUi())setWowUiMode(false);reset();edit=!edit"));
 });
 
 test('WoW legacy swipe passes native pointer and touch release; suppresses only stray left click',()=>{
@@ -571,7 +533,6 @@ test('WoW legacy swipe passes native pointer and touch release; suppresses only 
  for(const type of ['mousedown','mouseup','contextmenu','click']){const e=mouse(type,2);assert.ok(!e.defaultPrevented&&!e.stopped,type);}
  assert.ok(mouse('click',0).defaultPrevented);
 });
-test('WoW records native holds instead of synthesizing right-click or controller pulses',()=>{const {api,touch,advance}=boot('wow',{cameraMode:'screen',wowNativeLeftDrag190:true});api.activate();api.startRecording();touch('touchstart',200,100);advance(900);touch('touchend',200,100);advance(100);api.stopRecording();assert.ok(api.report.touchRouting.some(e=>e.type==='native-hold-pass'));assert.ok(!api.report.touchRouting.some(e=>e.type==='item-right-down'));assert.doesNotMatch(source,/function beginItemRight\(|function queueItemUse\(|function pulseItemUse\(/);});
 
 function rtcFixture(){
  let now=1000;
@@ -593,41 +554,6 @@ function rtcFixture(){
  const probe=api.installRtcProbe({RTCDataChannel:DC,RTCPeerConnection:PC},()=>now);
  return {probe,PC,DC,sent,failure,advance(ms){now+=ms;},now:()=>now};
 }
-test('RTC observer discovers local and remote channels and preserves native calls and errors',()=>{
- const {probe,PC,DC,sent,failure,advance,now}=rtcFixture();const pc=new PC();
- const dc=pc.createDataChannel('control_channel_reliable');assert.equal(dc.readyState,'connecting');
- const sdp={sdp:'NEVER_EXPORT_SDP'};assert.equal(pc.setRemoteDescription(sdp),'native-result');assert.equal(pc.desc,sdp);
- const remote=new DC('private-label-DO-NOT-EXPORT',7);pc.remote(remote);
- probe.start(now());dc.readyState='open';dc.emit('open');remote.readyState='open';remote.emit('open');
- const payload=new Uint8Array([42,43,44]);assert.equal(dc.send(payload),123);assert.equal(sent[0].data,payload);assert.equal(sent[0].dc,dc);
- advance(300);remote.send('NEVER_EXPORT_TEXT');
- dc.readyState='closed';dc.emit('close');let thrown;try{dc.send(payload);}catch(e){thrown=e;}assert.equal(thrown,failure);
- const q=probe.snapshot();assert.ok(Object.values(q.hooks).every(Boolean));assert.equal(q.channels.length,2);assert.equal(q.channels[0].label,'control_channel_reliable');assert.equal(q.channels[0].state,'closed');assert.equal(q.channels[1].label,'unknown');assert.equal(q.channels[1].origins.remote,true);
- assert.equal(q.totals[0].successfulSends,1);assert.equal(q.totals[0].failedSends,1);assert.deepEqual(plain(q.totals[0].shapes),{'binary-bytes:3':1});
- assert.equal(q.windows[0].timeMs,0);assert.equal(q.windows[1].timeMs,250);
- const json=JSON.stringify(q);assert.doesNotMatch(json,/NEVER_EXPORT|DO-NOT-EXPORT|native send failure/);
-});
-test('RTC observation is recording-scoped, discovers send-only channels and resets statistics',()=>{
- const {probe,DC,now}=rtcFixture();const dc=new DC('mouse',4);dc.readyState='open';dc.send('before recording');
- assert.equal(probe.snapshot().channels[0].origins.send,true);assert.equal(probe.snapshot().totals.length,0);
- probe.start(now());dc.send(new ArrayBuffer(8));assert.deepEqual(plain(probe.snapshot().totals[0].shapes),{'binary-bytes:8':1});probe.stop();dc.send('after recording');assert.equal(probe.snapshot().totals.length,0);
- probe.start(now());dc.send(new Uint8Array(2));assert.deepEqual(plain(probe.snapshot().totals[0].shapes),{'binary-bytes:2':1});assert.equal(probe.snapshot().channels.length,1);
-});
-test('RTC probe reports unavailable hooks and keeps normal recording functional',()=>{
- const {api,advance}=boot('wow');api.activate();api.startRecording();advance(30);api.btn(2,1);advance(120);api.btn(2,0);api.stopRecording();
- const report=api.report;assert.equal(report.scriptVersion,'1.1.208');assert.ok(Object.values(report.mouseTransport.hooks).every(x=>!x));assert.equal(report.mouseTransport.channels.length,0);
- assert.deepEqual(plain(report.touchRouting.filter(x=>x.type==='controller-button').map(x=>[x.button,x.pressed])),[[2,true],[2,false]]);
-});
-test('RTC observer bounds channel inventory and time windows without modifying send behavior',()=>{
- const {probe,PC,now,advance,sent}=rtcFixture();const pc=new PC(),first=pc.createDataChannel('input');first.readyState='open';
- for(let i=0;i<40;i++)pc.createDataChannel('unknown-'+i);
- probe.start(now());for(let i=0;i<2052;i++){first.send(new Uint8Array(i%30));advance(250);}
- const q=probe.snapshot();assert.equal(q.channels.length,32);assert.equal(q.untrackedChannels,9);assert.equal(q.windows.length,2048);assert.equal(q.omittedWindowSends,4);assert.equal(q.totals[0].successfulSends,2052);assert.equal(sent.length,2052);assert.ok(Object.keys(q.totals[0].shapes).length<=25);
-});
-test('RTC observer never breaks a nonpatchable prototype',()=>{
- const {api}=boot('wow');class DC{send(){return 'original';}}Object.defineProperty(DC.prototype,'send',{writable:false,configurable:false});
- const probe=api.installRtcProbe({RTCDataChannel:DC});assert.equal(probe.snapshot().hooks.send,false);assert.equal(new DC().send(),'original');
-});
 
 function testInputFrame(kind,framing='single',button=1){
  const pad=kind==='gamepad',absolute=kind==='absolute',offset=pad?16:framing==='single'?10:12;
@@ -648,13 +574,6 @@ test('Input verification rejects unknown opcodes, invalid coordinates, lengths a
  const {api}=boot();
  for(const [kind,offset,value] of [['down',0,0],['down',9,0x21],['down',10,3],['down',14,6],['down',15,1],['absolute',18,1],['absolute',14,0xff],['gamepad',42,0]]){const b=testInputFrame(kind);b[offset]=value;assert.equal(api.identifyInputFrame(b),null,kind+':'+offset);}
  assert.equal(api.identifyInputFrame(new Uint8Array(29)),null);assert.equal(api.identifyInputFrame('private text'),null);
-});
-test('RTC verifier stores only matched fields and X transitions, does not inject data',()=>{
- const {probe,PC,sent,now}=rtcFixture();const pc=new PC(),mouse=pc.createDataChannel('unknown'),pad=pc.createDataChannel('input_channel_partially_reliable');mouse.readyState=pad.readyState='open';probe.start(now());
- mouse.send(testInputFrame('absolute'));mouse.send(testInputFrame('down','single',1));mouse.send(testInputFrame('up','single',1));mouse.send(new Uint8Array(28));
- pad.send(testInputFrame('gamepad','single',0));pad.send(testInputFrame('gamepad','single',1));pad.send(testInputFrame('gamepad','single',1));pad.send(testInputFrame('gamepad','single',0));
- const q=probe.snapshot().inputVerification;
- assert.equal(sent.length,8);assert.equal(q.injection,false);assert.equal(q.counts['1:unmatched:binary-bytes:28'],1);assert.equal(q.counts['2:gamepad-state:binary-bytes:54'],4);assert.equal(q.events.length,6);assert.deepEqual(plain(q.events.filter(e=>e.kind==='gamepad-state').map(e=>e.xPressed)),[false,true,false]);
 });
 
 test('Right click pair derives only from verified native left release, preserving timestamps and source',()=>{
@@ -691,10 +610,10 @@ test('RTC observer sends direct pair only after native release and does not recu
  const {api}=boot();const {probe,PC,sent,now,advance}=rtcFixture();
  const pc=new PC(),dc=pc.createDataChannel('unknown');dc.readyState='open';
  let release;const bridge=api.createWowHoldBridge(now,()=>true,()=>{},(fn,ms)=>{if(ms===100)release=fn;return ms;},()=>{});probe.setMouseObserver(bridge.observe);
- probe.start(now());bridge.begin(1,80,50,{left:0,top:0,width:100,height:100});
+ bridge.begin(1,80,50,{left:0,top:0,width:100,height:100});
  advance(500);dc.send(testInputFrame('absolute'));advance(30);dc.send(testInputFrame('down'));advance(900);bridge.end(1,80,50);advance(1);assert.equal(dc.send(testInputFrame('up')),undefined);
  assert.equal(sent.length,2);advance(100);release();assert.equal(sent.length,3);assert.deepEqual(plain(sent.slice(1).map(x=>api.identifyInputFrame(x.data).button)),[3,3]);
- assert.equal(probe.snapshot().inputVerification.injection,true);
+ 
 });
 
 test('Right-click frames use separate session timestamps anchored to native send time',()=>{
@@ -736,7 +655,7 @@ test('WoW starts in gameplay with a shared native-touch switch',()=>{
  assert.ok(source.includes('Native mouse / touch mode'));
 });
 
-test('Preview version visible and screen recovery removed',()=>{assert.ok(source.includes("Touch controls · v1.1.208"));for(const key of ['recoveryPanel','recoveryPill','createRecoveryBurst','resumeAttemptReady','findResume','navigator.wakeLock','prompt.click()','recoveryCheckSafe','session-blocked'])assert.ok(!source.includes(key),key);for(const profile of names){const {api}=boot(profile,{autoResume:true,keepScreenAwake:true});assert.ok(!('autoResume' in api.settings));assert.ok(!('keepScreenAwake' in api.settings));}});
+test('Preview version visible and screen recovery removed',()=>{assert.ok(source.includes("Touch controls · v1.1.209"));for(const key of ['recoveryPanel','recoveryPill','createRecoveryBurst','resumeAttemptReady','findResume','navigator.wakeLock','prompt.click()','recoveryCheckSafe','session-blocked'])assert.ok(!source.includes(key),key);for(const profile of names){const {api}=boot(profile,{autoResume:true,keepScreenAwake:true});assert.ok(!('autoResume' in api.settings));assert.ok(!('keepScreenAwake' in api.settings));}});
 
 test('WoW Forever, Retail and Cyberpunk modes are selectable; retired selection safely falls back',()=>{for(const p of ['starfield','witcher','standard']){const {api,storage}=boot(p);assert.equal(api.profile,'wow');assert.equal(storage.get('cloud-touch-profile-v110'),'wow');assert.deepEqual(Object.keys(api.configs),names);}assert.ok(source.includes("[['wow','WoW Forever'],['wowretail','WoW Retail'],['cyberpunk','Cyberpunk 2077 — On foot'],['cyberdrive','Cyberpunk 2077 — Driving']]"));});
 
@@ -771,18 +690,11 @@ test('C3 lost pointer capture releases held buttons at window routing',()=>{cons
 
 test('C4 reused pointer outside overlay is not swallowed after reset',()=>{const {api,pointer,target}=boot();api.activate();const e=api.fakeButton('jump');pointer('pointerdown',380,220,7,e);api.reset();const q=pointer('pointerdown',250,150,7,target);assert.ok(!q.prevented);assert.equal(api.read().find(Boolean).buttons[0].pressed,false);});
 
-
-
-
 test('C8 Forever inventory hold remains eligible in native mouse mode when no overlay control is held',()=>{const {api}=boot();api.activate();api.setMenu('inventory');assert.equal(api.wowHoldEligible(),true);});
-
-test('C9 active profiles expose camera gain, global size, opacity and layout reset',()=>{assert.ok(source.includes("for(const k of ['swipeGain','size','opacity'])controls[k].parentElement.hidden=false;"));assert.ok(source.includes('resetButton.hidden=false;'));});
 
 test('C10 layout reset clears imported per-control scaling as well as position overrides',()=>{assert.ok(source.includes('settings.positions={};settings.controlScales={};save();layout();'));});
 
 test('V177 hold-to-aim preference survives profile loading and releases LT normally',()=>{const {api,pointer}=boot('cyberpunk',{cpAimToggle:false});api.activate();assert.equal(api.settings.cpAimToggle,false);const e=api.fakeButton('cp_aim'),pad=()=>api.read().find(Boolean);pointer('pointerdown',380,200,1,e);assert.ok(pad().buttons[6].pressed);pointer('pointerup',380,200,1,e);assert.ok(!pad().buttons[6].pressed);});
-
-test('V178 Cyberpunk aim toggle is a visible profile-specific control',()=>{assert.ok(source.includes("check('Tap to toggle aim','cpAimToggle',panel)"));assert.ok(source.includes("controls.cpAimToggle.parentElement.hidden=profile!=='cyberpunk'"));});
 
 test('V179 optional Cyberpunk Fire control sends RT and releases it, and stays out of other profiles',()=>{const {api,pointer}=boot('cyberpunk',{cpFireAlways:true});api.activate();assert.ok(api.activeConfig().some(c=>c[0]==='cp_fire'&&!c[7]));const e=api.fakeButton('cp_fire'),pad=()=>api.read().find(Boolean);pointer('pointerdown',380,200,1,e);assert.ok(pad().buttons[7].pressed);pointer('pointermove',400,210,1,e);assert.notEqual(pad().axes[2],0);pointer('pointerup',400,210,1,e);assert.ok(!pad().buttons[7].pressed);assert.equal(pad().axes[2],0);assert.ok(!boot('wow').api.activeConfig().some(c=>c[0]==='cp_fire'));});
 
@@ -790,13 +702,11 @@ test('V180 manual RT remains held when a prior short double-tap pulse expires',(
 
 test('V181 disabling double-tap fire preserves camera swipes and manual RT',()=>{const {api,touch,advance,pointer}=boot('cyberpunk',{cpDoubleTapFire:false});api.activate();api.setExtras(true);const pad=()=>api.read().find(Boolean);touch('touchstart',370,140,1);advance(30);touch('touchend',370,140,1);advance(80);touch('touchstart',370,140,2);assert.ok(!pad().buttons[7].pressed);touch('touchmove',400,150,2);assert.notEqual(pad().axes[2],0);touch('touchend',400,150,2);const e=api.fakeButton('cp_fire');pointer('pointerdown',380,200,4,e);assert.ok(pad().buttons[7].pressed);pointer('pointerup',380,200,4,e);assert.ok(!pad().buttons[7].pressed);});
 
-
-
-test('V184 hidden overlay does not accept controller input and Cyberpunk exposes native touch access',()=>{const {api}=boot('cyberpunk');api.activate();api.setVisible(false);assert.equal(api.canControl(),false);assert.ok(source.includes('eye.hidden=chatMode;'));});
+test('V184 hidden overlay does not accept controller input and Cyberpunk exposes native touch access',()=>{const {api}=boot('cyberpunk');api.activate();api.setVisible(false);assert.equal(api.canControl(),false);assert.equal(mountedOverlay().byLabel('Native mouse / touch mode').hidden||false,false);});
 
 test('V185 invalid and out-of-range button values cannot leak into Gamepad API',()=>{const {api}=boot();api.activate();api.btn(6,NaN);assert.equal(api.read().find(Boolean).buttons[6].value,0);api.btn(6,5);assert.equal(api.read().find(Boolean).buttons[6].value,1);api.btn(6,-1);assert.equal(api.read().find(Boolean).buttons[6].value,0);api.btn(99,1);assert.equal(api.read().find(Boolean).buttons.length,17);});
 
-test('V186 inventory hold threshold can be configured while default timing is retained',()=>{const {api}=boot();let now=0;const sent=[],dc={};let finish;const bridge=api.createWowHoldBridge(()=>now,()=>true,()=>{},(fn,ms)=>{if(ms===100)finish=fn;return ms;},()=>{},()=>450);const feed=b=>bridge.observe(dc,api.identifyInputFrame(b),b,p=>sent.push(p));bridge.begin(1,80,50,{left:0,top:0,width:100,height:100});now=20;feed(testInputFrame('absolute'));feed(testInputFrame('down'));now=500;bridge.end(1,80,50);assert.equal(feed(testInputFrame('up')),true);now=600;finish();assert.deepEqual(plain(sent.map(p=>api.identifyInputFrame(p).button)),[3,3]);assert.ok(source.includes("slider('Inventory hold (ms)','wowHoldMs',450,1000,50)"));});
+test('V186 inventory hold threshold can be configured while default timing is retained',()=>{const {api}=boot();let now=0;const sent=[],dc={};let finish;const bridge=api.createWowHoldBridge(()=>now,()=>true,()=>{},(fn,ms)=>{if(ms===100)finish=fn;return ms;},()=>{},()=>450);const feed=b=>bridge.observe(dc,api.identifyInputFrame(b),b,p=>sent.push(p));bridge.begin(1,80,50,{left:0,top:0,width:100,height:100});now=20;feed(testInputFrame('absolute'));feed(testInputFrame('down'));now=500;bridge.end(1,80,50);assert.equal(feed(testInputFrame('up')),true);now=600;finish();assert.deepEqual(plain(sent.map(p=>api.identifyInputFrame(p).button)),[3,3]);});
 
 test('V187 release of explicit Fire does not cancel still-held gesture Fire',()=>{const {api,touch,pointer,advance}=boot('cyberpunk',{cpFireAlways:true});api.activate();const e=api.fakeButton('cp_fire'),pad=()=>api.read().find(Boolean);touch('touchstart',370,140,1);advance(30);touch('touchend',370,140,1);advance(80);touch('touchstart',370,140,2);assert.ok(pad().buttons[7].pressed);pointer('pointerdown',380,200,9,e);pointer('pointerup',380,200,9,e);assert.ok(pad().buttons[7].pressed);advance(150);touch('touchend',370,140,2);assert.ok(!pad().buttons[7].pressed);});
 
@@ -842,33 +752,21 @@ test('V207 steering reference remains independent of later visual size changes',
 
 test('V208 invalid steering inputs return finite neutral output',()=>{const {api}=boot('cyberdrive');assert.deepEqual(plain(api.driveSteering(NaN,0,.02,1.5,0,false)),{raw:0,output:0,filtered:false});assert.equal(api.driveSteering(.5,0,1,1.5,0,false).output,0);});
 
-test('V209 vertical camera sensitivity is accessible outside hidden advanced controls',()=>{assert.ok(source.includes('panel.append(controls.verticalRatio.parentElement);'));});
-
-test('V210 camera inversion settings remain accessible for all profiles',()=>{assert.ok(source.includes("panel.append(controls.invertX.parentElement,controls.invertY.parentElement)"));});
-
-test('V211 Cyberpunk aim and double-tap timing sliders are profile-specific',()=>{assert.ok(source.includes("slider('Aim sensitivity multiplier','cpAimScale',.2,1,.05)"));assert.ok(source.includes("slider('Double-tap window (ms)','cpDoubleTap',180,400,10)"));assert.ok(source.includes("controls.cpAimScale.parentElement.hidden=profile!=='cyberpunk'"));});
-
-test('V212 Cyberpunk driving travel and response are independently adjustable',()=>{assert.ok(source.includes("slider('Steering travel','cpSteerTravel',.35,1.8,.05)"));assert.ok(source.includes("slider('Steering response','cpSteering',1,2.5,.05)"));assert.ok(source.includes("controls.cpSteerTravel.parentElement.hidden=profile!=='cyberdrive'"));});
-
-test('V213 optional idle fading is accessible for both game families',()=>{assert.ok(source.includes('panel.append(controls.fadeControls.parentElement)'));assert.ok(source.includes("check('Fade idle secondary controls','cpFadeExtras',panel)"));});
-
 test('V214 explicit Fire appears only when requested or gesture firing is disabled',()=>{const {api}=boot('cyberpunk',{cpFireAlways:true});assert.equal(api.activeConfig().find(c=>c[0]==='cp_fire')[7],false);assert.ok(!boot('cyberpunk').api.activeConfig().some(c=>c[0]==='cp_fire'));assert.ok(boot('cyberpunk',{cpDoubleTapFire:false}).api.activeConfig().some(c=>c[0]==='cp_fire'&&!c[7]));});
 
 test('V215 opt-in short tap duration preserves a quick jump for a controller poll',()=>{const {api,pointer,advance}=boot('wow',{minimumTapMs:80});api.activate();const e=api.fakeButton('jump'),pad=()=>api.read().find(Boolean);pointer('pointerdown',380,200,1,e);advance(10);pointer('pointerup',380,200,1,e);assert.ok(pad().buttons[0].pressed);advance(70);assert.ok(!pad().buttons[0].pressed);});
 
-test('V216 a second digital press does not inherit a previous delayed release',()=>{const {api,pointer,advance}=boot('wow',{minimumTapMs:80});api.activate();const e=api.fakeButton('jump'),pad=()=>api.read().find(Boolean);pointer('pointerdown',380,200,1,e);advance(5);pointer('pointerup',380,200,1,e);advance(20);pointer('pointerdown',380,200,2,e);advance(100);assert.ok(pad().buttons[0].pressed);pointer('pointercancel',380,200,2,e);assert.ok(!pad().buttons[0].pressed);assert.ok(source.includes("minimumTapMs:wowNum('minimumTapMs',0,0,120)"));});
+test('V216 a second digital press does not inherit a previous delayed release',()=>{const {api,pointer,advance}=boot('wow',{minimumTapMs:80});api.activate();const e=api.fakeButton('jump'),pad=()=>api.read().find(Boolean);pointer('pointerdown',380,200,1,e);advance(5);pointer('pointerup',380,200,1,e);advance(20);pointer('pointerdown',380,200,2,e);advance(100);assert.ok(pad().buttons[0].pressed);pointer('pointercancel',380,200,2,e);assert.ok(!pad().buttons[0].pressed);});
 
 test('V217 timed-out inventory gesture cannot create an orphan remote mouse down',()=>{const {api,advance}=boot();let now=0;const sent=[],dc={};const bridge=api.createWowHoldBridge(()=>now,()=>true,()=>{});const feed=b=>bridge.observe(dc,api.identifyInputFrame(b),b,p=>sent.push(p));bridge.begin(1,80,50,{left:0,top:0,width:100,height:100});now=30;feed(testInputFrame('absolute'));feed(testInputFrame('down'));now=700;advance(700);bridge.end(1,80,50);now=1001;advance(301);assert.equal(sent.length,0);});
 
 test('V218 duplicate end with stray coordinates does not cancel a qualified release',()=>{const {api}=boot();let now=0;const sent=[],dc={};let finish;const b=api.createWowHoldBridge(()=>now,()=>true,()=>{},(fn,ms)=>{if(ms===100)finish=fn;return ms;},()=>{});const feed=p=>b.observe(dc,api.identifyInputFrame(p),p,q=>sent.push(q));b.begin(1,80,50,{left:0,top:0,width:100,height:100});now=30;feed(testInputFrame('absolute'));feed(testInputFrame('down'));now=700;b.end(1,80,50);b.end(1,20,20);assert.equal(feed(testInputFrame('up')),true);now=800;finish();assert.deepEqual(plain(sent.map(p=>api.identifyInputFrame(p).button)),[3,3]);});
 
-test('V219 disabling the WoW hold bridge leaves native touch interaction eligible',()=>{const {api}=boot('wow',{wowHoldEnabled:false});api.activate();assert.equal(api.wowHoldEligible(),false);assert.equal(api.screenActive(),false);assert.ok(api.canControl());assert.ok(source.includes("check('Hold inventory item to right-click','wowHoldEnabled',panel)"));});
+test('V219 disabling the WoW hold bridge leaves native touch interaction eligible',()=>{const {api}=boot('wow',{wowHoldEnabled:false});api.activate();assert.equal(api.wowHoldEligible(),false);assert.equal(api.screenActive(),false);assert.ok(api.canControl());});
 
-test('V220 WoW camera mode setting is available and native mode leaves surface swipes untouched',()=>{const {api,touch,advance}=boot('wow',{cameraMode:'native'});api.activate();touch('touchstart',220,140,1);advance(30);const q=touch('touchmove',280,140,1);assert.ok(!q.prevented&&!q.stopped);assert.equal(api.cameraClaimed,false);assert.ok(source.includes('controls.cameraMode.parentElement.hidden=!isWoW()'));});
+test('V220 WoW camera mode setting is available and native mode leaves surface swipes untouched',()=>{const {api,touch,advance}=boot('wow',{cameraMode:'native'});api.activate();touch('touchstart',220,140,1);advance(30);const q=touch('touchmove',280,140,1);assert.ok(!q.prevented&&!q.stopped);assert.equal(api.cameraClaimed,false);});
 
-test('V221 remapping Interact is accessible and respects user-defined native button',()=>{const {api,pointer}=boot('wow',{wowInteractBinding:'5'});api.activate();const e=api.fakeButton('interact'),pad=()=>api.read().find(Boolean);pointer('pointerdown',380,200,1,e);assert.ok(pad().buttons[5].pressed&&!pad().buttons[2].pressed);pointer('pointerup',380,200,1,e);assert.ok(!pad().buttons[5].pressed);assert.ok(source.includes('panel.append(controls.wowInteractBinding.parentElement)'));});
-
-test('V222 existing auto-run steering can be configured without hidden settings',()=>{assert.ok(source.includes('panel.append(controls.wowSteerRun.parentElement)'));assert.ok(source.includes('controls.wowSteerRun.parentElement.hidden=!isWoW()'));});
+test('V221 remapping Interact is accessible and respects user-defined native button',()=>{const {api,pointer}=boot('wow',{wowInteractBinding:'5'});api.activate();const e=api.fakeButton('interact'),pad=()=>api.read().find(Boolean);pointer('pointerdown',380,200,1,e);assert.ok(pad().buttons[5].pressed&&!pad().buttons[2].pressed);pointer('pointerup',380,200,1,e);assert.ok(!pad().buttons[5].pressed);});
 
 test('V223 configurable stationary hold tolerance rejects drift beyond chosen threshold',()=>{const {api}=boot();let now=0;const b=api.createWowHoldBridge(()=>now,()=>true,()=>{},()=>1,()=>{},()=>650,()=>8);b.begin(1,80,50,{left:0,top:0,width:100,height:100});now=350;assert.ok(b.protectCamera(87,50));b.move(1,89,50);assert.equal(b.protectCamera(87,50),false);});
 
@@ -876,12 +774,7 @@ test('V224 individual control scale edits are isolated and validated',()=>{const
 
 test('V225 resetting a single control preserves unrelated positions and sizes',()=>{const {api}=boot('wow',{positions:{jump:[80,60],move:[10,75]},controlScales:{jump:1.3,move:1.2}});assert.equal(typeof api.resetIndividualLayout,'function');assert.equal(api.resetIndividualLayout('jump'),true);assert.equal(api.settings.positions.jump,undefined);assert.equal(api.controlScale('jump'),1);assert.deepEqual(plain(api.settings.positions.move),[10,75]);assert.equal(api.controlScale('move'),1.2);assert.equal(api.resetIndividualLayout('fake'),false);});
 
-test('V226 diagnostics report the actual individual scales used by the active overlay',()=>{const {api}=boot('wow',{controlScales:{jump:1.35}});api.activate();api.startRecording();api.stopRecording();const cfg=api.report.initial;assert.equal(cfg.layout.find(v=>v.id==='jump').scale,1.35);});
-
 test('V227 malformed coalesced pointer coordinates cannot replace valid steering sample',()=>{const {api}=boot('cyberdrive');const valid={pointerId:4,timeStamp:52,clientX:30,clientY:20};const ev={pointerId:4,timeStamp:50,clientX:10,clientY:20,getCoalescedEvents:()=>[valid,{pointerId:4,timeStamp:53,clientX:NaN,clientY:20},{pointerId:4,timeStamp:54,clientX:30,clientY:Infinity}]};assert.equal(api.latestPointerSample(ev).sample,valid);});
-
-
-
 
 test('V231 native touch hint is only shown with toolbar expanded and settings closed',()=>{assert.ok(source.includes('modeHint.hidden=visible||!panel.hidden||!toolbarExpanded;'));});
 
@@ -895,20 +788,13 @@ test('V235 layout preview never enables gameplay pointer input while settings ar
 
 test('V236 collision detector reports intersecting controls but ignores edge contact and hidden targets',()=>{const {api}=boot();assert.equal(typeof api.controlOverlaps,'function');const rows=[{id:'a',x:20,y:20,w:30,h:30},{id:'b',x:35,y:20,w:20,h:20},{id:'c',x:60,y:20,w:20,h:20},{id:'d',x:20,y:20,w:30,h:30,hidden:true}];assert.deepEqual(plain(api.controlOverlaps(rows)),[['a','b']]);});
 
-
-
-
-
-
-test('V242 scanner hold option presses LB only while finger is down',()=>{const {api,pointer}=boot('cyberpunk',{cpScanToggle:false});api.activate();const e=api.fakeButton('cp_scan'),pad=()=>api.read().find(Boolean);pointer('pointerdown',380,200,1,e);assert.ok(pad().buttons[4].pressed);pointer('pointerup',380,200,1,e);assert.ok(!pad().buttons[4].pressed);assert.ok(source.includes("check('Tap to toggle scanner','cpScanToggle',panel)"));});
+test('V242 scanner hold option presses LB only while finger is down',()=>{const {api,pointer}=boot('cyberpunk',{cpScanToggle:false});api.activate();const e=api.fakeButton('cp_scan'),pad=()=>api.read().find(Boolean);pointer('pointerdown',380,200,1,e);assert.ok(pad().buttons[4].pressed);pointer('pointerup',380,200,1,e);assert.ok(!pad().buttons[4].pressed);});
 
 test('V243 held scanner suppresses double tap firing and preserves scanner input',()=>{const {api,touch,pointer,advance}=boot('cyberpunk',{cpScanToggle:false});api.activate();const e=api.fakeButton('cp_scan'),pad=()=>api.read().find(Boolean);pointer('pointerdown',380,200,9,e);touch('touchstart',370,140,1);advance(30);touch('touchend',370,140,1);advance(80);touch('touchstart',370,140,2);assert.ok(pad().buttons[4].pressed&&!pad().buttons[7].pressed);touch('touchend',370,140,2);pointer('pointerup',380,200,9,e);assert.ok(!pad().buttons[4].pressed);});
 
 test('V244 a smaller floating movement zone leaves more area for camera control',()=>{const {api,touch,advance}=boot('cyberpunk',{cpMoveZone:.30});api.activate();api.fakeStick();touch('touchstart',180,160,1);advance(40);touch('touchmove',210,160,1);const p=api.read().find(Boolean);assert.equal(p.axes[0],0);assert.notEqual(p.axes[2],0);});
 
 test('V245 tighter double-tap distance prevents firing after a tap far from the first',()=>{const {api,touch,advance}=boot('cyberpunk',{cpTapDistance:40});api.activate();touch('touchstart',370,140,1);advance(30);touch('touchend',370,140,1);advance(80);touch('touchstart',430,140,2);assert.ok(!api.read().find(Boolean).buttons[7].pressed);});
-
-test('V246 driving pedal calibration controls are accessible only in driving profile',()=>{assert.ok(source.includes("slider('Throttle response','cpPedalCurve',.7,2,.05)"));assert.ok(source.includes("slider('Brake travel','cpBrakeTravel',.5,1,.05)"));assert.ok(source.includes("controls.cpPedalCurve.parentElement.hidden=profile!=='cyberdrive'"));});
 
 test('V247 holding aim permits independent screen swipe until an actual button drag claims camera',()=>{const {api,pointer,touch,advance}=boot('cyberpunk',{cpAimToggle:false});api.activate();const aim=api.fakeButton('cp_aim'),pad=()=>api.read().find(Boolean);pointer('pointerdown',380,200,9,aim);touch('touchstart',340,130,1);advance(25);touch('touchmove',390,145,1);assert.ok(pad().buttons[6].pressed);assert.notEqual(pad().axes[2],0);touch('touchend',390,145,1);assert.equal(pad().axes[2],0);pointer('pointerup',380,200,9,aim);assert.ok(!pad().buttons[6].pressed);});
 
@@ -918,16 +804,13 @@ test('V249 starting held scanner stops an existing gesture shot',()=>{const {api
 
 test('V250 hold-mode aim and scanner expose pressed state on press and release',()=>{for(const [id,key] of [['cp_aim','cpAimToggle'],['cp_scan','cpScanToggle']]){const {api,pointer}=boot('cyberpunk',{[key]:false});api.activate();const e=api.fakeButton(id);pointer('pointerdown',380,200,1,e);assert.equal(e.getAttribute('aria-pressed'),'true');pointer('pointercancel',380,200,1,e);assert.equal(e.getAttribute('aria-pressed'),'false');}});
 
-
 test('V252 increasing movement stick travel reduces same-distance axis strength',()=>{const sample=travel=>{const {api,touch}=boot('cyberpunk',{moveTravel:travel});api.activate();api.fakeStick();touch('touchstart',100,230,1);touch('touchmove',110,230,1);return api.read().find(Boolean).axes[0];};assert.ok(sample(.22)>sample(.55));});
 
 test('V253 Cyberpunk radial selection honors user-defined travel',()=>{const sample=travel=>{const {api,pointer}=boot('cyberpunk',{cpRadialTravel:travel});api.activate();api.setContext('radial');const e=api.fakeButton('cp_weapon');pointer('pointerdown',380,200,1,e);pointer('pointermove',410,200,1,e);return api.read().find(Boolean).axes[2];};assert.ok(sample(40)>sample(100));});
 
 test('V254 gameplay output remains neutral while layout editing',()=>{const {api}=boot();api.activate();api.btn(5,1);api.setAxis(.7);api.setEditing(true);const p=api.read().find(Boolean);assert.deepEqual(plain(p.axes),[0,0,0,0]);assert.ok(p.buttons.every(b=>b.value===0));});
 
-test('V255 exposed steering response range matches actual clamping',()=>{assert.ok(source.includes("slider('Steering response','cpSteering',1,2.5,.05)"));assert.ok(source.includes("wowNum('cpSteering',2.40,1,2.5)"));});
-
-test('V256 tuning groups organize active settings rather than hiding them in compatibility',()=>{assert.ok(source.includes("const cameraTuning=make('details')"));assert.ok(source.includes("const profileTuning=make('details')"));assert.ok(source.includes("profileTuning.append(controls[k].parentElement)"));});
+test('V255 exposed steering response range matches actual clamping',()=>{assert.ok(source.includes("slider('Steering response','cpSteering',1,2.5,.05,drive)"));assert.ok(source.includes("wowNum('cpSteering',2.40,1,2.5)"));});
 
 test('V257 camera ownership can transfer to a held aim button after a screen swipe ends',()=>{const {api,pointer,touch,advance}=boot('cyberpunk',{cpAimToggle:false});api.activate();const aim=api.fakeButton('cp_aim'),pad=()=>api.read().find(Boolean);touch('touchstart',340,130,1);advance(20);touch('touchmove',380,140,1);pointer('pointerdown',380,200,9,aim);touch('touchend',380,140,1);advance(30);pointer('pointermove',420,210,9,aim);assert.notEqual(pad().axes[2],0);pointer('pointerup',420,210,9,aim);assert.equal(pad().axes[2],0);});
 
@@ -953,41 +836,13 @@ test('V267 native pause clears held movement while preserving menu press',()=>{c
 
 test('V268 manual sprint preference disables automatic edge sprint',()=>{const {api,touch,pointer}=boot('cyberpunk',{cpSprintBoundary:false});api.activate();api.fakeStick();touch('touchstart',100,220,1);touch('touchmove',100,80,1);assert.equal(api.read().find(Boolean).buttons[10].value,0);const sprint=api.fakeButton('cp_sprint');pointer('pointerdown',380,210,12,sprint);assert.equal(api.read().find(Boolean).buttons[10].value,1);});
 
-test('V269 drag-to-look setting is accessible in the active profile',()=>{assert.match(source,/check\('Drag combat controls to look','cpDragLook',panel\)/);assert.match(source,/controls.cpDragLook.parentElement.hidden=profile!=='cyberpunk'/);});
-
-test('V270 movement dead zone has a visible bounded slider',()=>{assert.match(source,/slider\('Movement dead zone','deadzone',\.01,\.3,\.01,panel\)/);assert.match(source,/controls.deadzone.parentElement.hidden=profile==='cyberdrive'/);});
-
-test('V271 movement curve offers linear precision and fast response',()=>{assert.match(source,/select\('Movement response','moveCurve',\[\['linear','Linear'\],\['precision','Precision'\],\['fast','Fast'\]\],panel\)/);assert.match(source,/controls.moveCurve.parentElement.hidden=profile==='cyberdrive'/);});
-
-test('V272 steering dead zone is adjustable independently from walking',()=>{assert.match(source,/slider\('Steering dead zone','cpSteerDead',\.01,\.10,\.005,panel\)/);assert.match(source,/controls.cpSteerDead.parentElement.hidden=profile!=='cyberdrive'/);});
-
-test('V273 steering filtering remains opt-in and accessible',()=>{assert.match(source,/check\('Filter steering jitter','cpWheelFilter',panel\)/);assert.match(source,/controls.cpWheelFilter.parentElement.hidden=profile!=='cyberdrive'/);});
-
-test('V274 steering initial response has its own bounded adjustment',()=>{assert.match(source,/slider\('Steering initial response','cpWheelResponse',0,\.18,\.01,panel\)/);assert.match(source,/controls.cpWheelResponse.parentElement.hidden=profile!=='cyberdrive'/);});
-
-test('V275 WoW auto-run visibility preference is accessible',()=>{assert.match(source,/controls.autoRunButton.parentElement.hidden=!isWoW\(\)/);assert.match(source,/'cpWheelResponse','autoRunButton'(?:,'[^']+')*\]\)profileTuning.append/);});
-
-test('V276 WoW Interact visibility appears in game-specific settings',()=>{assert.match(source,/'autoRunButton','wowInteract'(?:,'[^']+')*\]\)profileTuning.append/);assert.match(source,/controls.wowInteract.parentElement.hidden=!isWoW\(\)/);});
-
 test('V277 mirrored WoW editor stores canonical positions and leaves other profiles alone',()=>{const {api}=boot('wow',{leftHanded:true});assert.equal(typeof api.displayPosition,'function');assert.deepEqual(plain(api.displayPosition('jump',80,70)),[20,70]);assert.ok(api.setIndividualPosition('jump',28,69));assert.deepEqual(plain(api.settings.positions.jump),[72,69]);assert.deepEqual(plain(api.displayPosition('jump',80,70)),[28,69]);const cp=boot('cyberpunk',{leftHanded:true}).api;assert.deepEqual(plain(cp.displayPosition('cp_use',80,70)),[80,70]);});
 
 test('V278 malformed movement sample cannot corrupt live stick output',()=>{const {api,touch}=boot('cyberpunk');api.activate();api.fakeStick();touch('touchstart',100,220,1);touch('touchmove',110,220,1);const old=api.read().find(Boolean).axes[0];assert.notEqual(old,0);touch('touchmove',NaN,220,1);assert.equal(api.read().find(Boolean).axes[0],old);touch('touchmove',120,220,1);assert.ok(api.read().find(Boolean).axes[0]>=old);});
 
-test('V279 optional quiet secondary controls setting is accessible on Cyberpunk profiles',()=>{assert.match(source,/check\('Dim secondary controls','cpHudQuiet',panel\)/);assert.match(source,/controls.cpHudQuiet.parentElement.hidden=!isCyber\(\)/);});
-
-test('V280 exit-layout switching is opt-in and explicitly described as a layout change',()=>{assert.match(source,/check\('Switch to on-foot layout after holding Exit','cpExitSwitch',panel\)/);assert.match(source,/controls.cpExitSwitch.parentElement.hidden=profile!=='cyberdrive'/);assert.match(source,/cpExitSwitch:false/);});
-
 test('V281 slider values are displayed and synchronized on profile change',()=>{assert.match(source,/const sliderReadouts=new Map\(\)/);assert.match(source,/readout.textContent=i.value/);assert.match(source,/for\(const refresh of sliderReadouts.values\(\)\)refresh\(\)/);});
 
-test('V282 diagnostics include actual movement and inventory tuning',()=>{const {api}=boot('wow',{wowHoldMs:850,wowHoldTravel:16,moveTravel:.41,leftHanded:true});api.activate();api.startRecording();api.stopRecording();const c=api.report.initial;assert.equal(c.interactionTuning.wowHoldMs,850);assert.equal(c.interactionTuning.wowHoldTravel,16);assert.equal(c.interactionTuning.moveTravel,.41);assert.equal(c.interactionTuning.leftHanded,true);});
-
-
 test('V284 malformed geometry is skipped rather than producing false overlaps',()=>{const {api}=boot();const rows=[{id:'a',x:20,y:20,w:30,h:30},{id:'invalid',x:20,y:20,w:Infinity,h:30},{id:'b',x:25,y:20,w:20,h:20}];assert.deepEqual(plain(api.controlOverlaps(rows)),[['a','b']]);});
-
-test('V285 wheel visual scale is accessible independently of steering response',()=>{assert.match(source,/slider\('Wheel visual scale','cpWheelVisualScale',\.65,1/);});
-
-test('V286 reporting mode is available with all fixed gameplay profiles',()=>{assert.match(source,/'cpWheelVisualScale','axisMode'\]\)profileTuning.append/);assert.match(source,/controls.axisMode.parentElement.hidden=false/);});
-
 
 test('V187A exact essential WoW set ignores previously saved extra-controller preferences',()=>{const {api}=boot('wow',{wowTargetControls:true,wowAbilityModifiers:true,wowModifierToggle:true});api.setExtras(true);assert.deepEqual(plain(api.activeConfig().map(x=>x[0])),['move','look','jump','interact','autorun']);});
 test('V187B no full Xbox controller, shortcut panel or extra toolbar controls in any profile',()=>{for(const p of names){const {api}=boot(p);api.activate();api.setExtras(true);assert.ok(api.activeConfig().every(c=>!/^mn_|^menu_|^wow_(friend|enemy|mod)/.test(c[0])));api.setMenu('inventory');assert.equal(api.activeConfig().length,0);}assert.ok(!source.includes('const menuButton='));assert.ok(!source.includes('const extraButton='));assert.ok(!source.includes('const contextButton='));assert.ok(!source.includes('const compactButton='));});
@@ -1000,10 +855,8 @@ test('V187H mouse-tap tolerance remains independently configurable',()=>{const {
 test('V187I weapon wheel is directly accessible without a context toolbar',()=>{const {api,pointer,advance}=boot('cyberpunk');api.activate();const e=api.fakeButton('cp_weapon'),pad=()=>api.read().find(Boolean);pointer('pointerdown',380,210,1,e);advance(220);pointer('pointermove',445,210,1,e);assert.equal(pad().axes[2],1);pointer('pointerup',445,210,1,e);assert.equal(pad().axes[2],0);assert.ok(!pad().buttons[3].pressed);});
 test('V187J mouse transport rejects a near but mismatched native absolute position',()=>{const {api}=boot();let now=0;const b=api.createWowHoldBridge(()=>now,()=>true,()=>{},()=>1,()=>{}),dc={};b.begin(1,62,50,{left:0,top:0,width:100,height:100});now=25;b.observe(dc,api.identifyInputFrame(testInputFrame('absolute')),testInputFrame('absolute'),()=>{});assert.equal(b.observe(dc,api.identifyInputFrame(testInputFrame('down')),testInputFrame('down'),()=>{}),false);});
 test('V187K native mouse hold remains available when overlay hidden, but not during layout editing',()=>{const {api}=boot();api.activate();api.setVisible(false);assert.ok(api.wowHoldEligible());api.setEditing(true);assert.equal(api.wowHoldEligible(),false);});
-test('V187L no Xbox prompt labels are rendered and toolbar describes native touch',()=>{assert.ok(!source.includes("const tag=make('span','promptLabel',promptLabels[code])"));assert.ok(source.includes("visible?'Native mouse / touch mode':'Resume gameplay controls'"));assert.ok(source.includes("bar.append(power,eye,vehicleButton,markerButton,pip,gear)"));});
+test('V187L no Xbox prompt labels are rendered and toolbar describes native touch',()=>{assert.ok(!source.includes("const tag=make('span','promptLabel',promptLabels[code])"));assert.ok(source.includes("visible?'Native mouse / touch mode':'Resume gameplay controls'"));assert.ok(source.includes("bar.append(power,eye,vehicleButton,pip,gear)"));});
 test('V187M native inventory hold timeout cannot emit an unmatched mouse down',()=>{const {api,advance}=boot();let now=0;const sent=[],dc={};const b=api.createWowHoldBridge(()=>now,()=>true,()=>{});const feed=p=>b.observe(dc,api.identifyInputFrame(p),p,q=>sent.push(q));b.begin(1,80,50,{left:0,top:0,width:100,height:100});now=20;feed(testInputFrame('absolute'));assert.ok(feed(testInputFrame('down')));now=5400;advance(5400);assert.equal(sent.length,0);});
-
-test('V187N every mounted tuning group refers to an instantiated setting',()=>{const groups=[...source.matchAll(/for\(const k of \[([^\]]+)\]\)(?:cameraTuning|profileTuning)\.append\(controls\[k\]\.parentElement\)/g)].flatMap(m=>[...m[1].matchAll(/'([^']+)'/g)].map(a=>a[1]));const created=new Set([...source.matchAll(/(?:check|slider|select)\('[^']*','([^']+)'/g)].map(m=>m[1]));assert.ok(groups.length>20);assert.deepEqual(groups.filter(k=>!created.has(k)),[]);});
 
 test('V189 real touch listener route handles native up before touchend in default WoW gameplay',()=>{
  const {api,touch,advance}=boot();api.activate();const dc={},sent=[];
@@ -1061,8 +914,6 @@ test('V190 optional screen-swipe camera also releases a restored left drag on to
 });
 
 test('V191 Retail uses separate WoW settings, native drag and essential overlay',()=>{const {api,storage}=boot('wowretail',{positions:{jump:[82,71]},wowHoldMs:700});api.activate();assert.ok(api.isWoW());assert.ok(api.fixedProfile());assert.equal(api.profileStore('wowretail'),'cloud-touch-settings-v110-wowretail');assert.equal(api.settings.cameraMode,'native');assert.ok(api.wowHoldEligible());assert.deepEqual(plain(api.settings.positions.jump),[82,71]);assert.equal(api.settings.wowHoldMs,700);assert.deepEqual(plain(api.configs.wowretail),plain(api.configs.wow.filter(row=>row[1]!=='act')));assert.notEqual(api.configs.wowretail,api.configs.wow);assert.deepEqual(JSON.parse(storage.get(keys[0])).positions.move,[10,75]);});
-
-test('V194 Retail setup library has bounded commands, manual instructions and explicit copy only',()=>{const {api}=boot('wowretail');const rows=plain(api.retailSetupSteps);assert.ok(rows.length>=15);assert.equal(new Set(rows.map(r=>r.title)).size,rows.length);for(const r of rows){assert.ok(r.detail);assert.ok(r.command.length<=255);assert.ok(!/[\r\n]/.test(r.command));if(r.command.startsWith('/run'))assert.ok(r.command.includes('InCombatLockdown()')&&r.command.includes('Cloud Touch Retail'));}for(const command of ['/bt','/ltp','/bgn options','/console damageMeterEnabled 1','/console GamePadEnable 1'])assert.ok(rows.some(r=>r.command===command),command);assert.ok(source.includes("retailSetup.hidden=profile!=='wowretail'"));assert.ok(source.includes("action('Copy command'"));assert.ok(source.includes("action('Next'"));assert.ok(!source.includes('document.execCommand'));assert.ok(!source.includes('chatPending'));});
 
 test('V195 toolbar defaults collapsed, can expand and collapse, and preserves Finish editing access',()=>{const {api}=boot();const classes=new Set(),attrs=new Map();const bar={classList:{toggle:(k,v)=>v?classes.add(k):classes.delete(k)}};const button={dataset:{},getAttribute:k=>attrs.get(k),setAttribute:(k,v)=>attrs.set(k,v)};for(const expanded of [false,true,false]){api.setToolbarExpanded(bar,button,expanded);assert.equal(classes.has('toolbar-collapsed'),!expanded);assert.equal(attrs.get('aria-expanded'),String(expanded));assert.equal(button.dataset.icon,expanded?'up':'down');assert.equal(attrs.get('aria-label'),expanded?'Hide Cloud Touch toolbar':'Show Cloud Touch toolbar');}assert.ok(source.includes('let toolbarExpanded=false;'));assert.ok(source.includes("toolbarExpanded=!toolbarExpanded;syncToolbar();"));assert.ok(source.includes('.runes.toolbar-collapsed>.rune:not(.toolbar-toggle):not(.toolbar-done){display:none!important}'));assert.ok(source.includes("done.classList.add('toolbar-done');done.hidden=true;"));assert.ok(source.includes('bar.append(toolbarToggle);'));assert.ok(source.includes('width:44px!important;height:40px!important;'));});
 test('Legacy wheel preference never restores the slide control',()=>{
@@ -1143,7 +994,7 @@ test('Grid stays inside right thumb area and clear of itself in landscape',()=>{
 test('Bar opt-in, custom labels, visibility, key, saved state and layout restore',()=>{
  const {api,storage}=guideHarness('wow',{positions:{jump:[66,60]},foreverWheel:false});
  const editor=api.createActionEditor(()=>{});editor.render();
- const [,button,compact,quick,,list,fields,more]=editor.host.children;button.fire();
+ const [,button,quick,,list,fields,more]=editor.host.children;button.fire();
  const opacity=more.children[4].children[1];assert.equal(opacity.value,"72");opacity.value="49";opacity.fire("input");opacity.fire("change");assert.equal(JSON.parse(storage.get(keys[0])).ctOpacity,49);
  assert.ok(api.activeConfig().some(x=>x[0]==='ctesc'));assert.equal(api.settings.ctBar,true);
  const change=(i,v,type='change')=>{const input=fields.children[i].children[0];input.value=v;input.fire(type);};
@@ -1194,7 +1045,7 @@ test('Forever guide opts into taps above the HUD and fits narrow screens',()=>{
 test('All twelve outline paths match the companion, including when an icon is reassigned',()=>{
  const {api}=guideHarness('wow',{ctArt:{0:3}});
  const editor=api.createActionEditor(()=>{});editor.render();
- const tiles=editor.host.children[5].children;
+ const tiles=editor.host.children[4].children;
  assert.equal(tiles[0].innerHTML,tiles[3].innerHTML);
  const paths=tiles.map(t=>t.innerHTML.match(/<path d="([^"]+)"/)[1]);
  assert.equal(new Set(paths).size,11);
@@ -1259,16 +1110,46 @@ test('Compact packs every count and emits only SVG on the HUD, including legacy 
  }
 });
 
-test('PiP uses standard or Safari APIs and respects disabled or rejected streams',async()=>{
- const {api}=boot();let calls=[];
- const v={webkitSupportsPresentationMode:()=>true,webkitSetPresentationMode:m=>calls.push(m)};
- assert.equal(await api.floatGame(v,{}),true);
- v.requestPictureInPicture=async()=>calls.push('standard');
- assert.equal(await api.floatGame(v,{}),true);
- v.disablePictureInPicture=true;assert.equal(await api.floatGame(v,{}),false);
- v.disablePictureInPicture=false;v.requestPictureInPicture=async()=>{throw Error('denied')};
+test('Safari PiP checks for a real transition and retries the standard API after a no-op',async()=>{
+ const {api,advance}=boot();let calls=[];
+ const v={webkitSupportsPresentationMode:()=>true,webkitSetPresentationMode:m=>{calls.push(m);},requestPictureInPicture:async()=>{calls.push('standard');return {width:320};}};
+ const result=api.floatGame(v,{});assert.equal(calls.length,1);advance(1801);
+ assert.equal(await result,true);assert.deepEqual(calls,['picture-in-picture','standard']);
+ delete v.requestPictureInPicture;
+ const failed=api.floatGame(v,{});advance(1801);assert.equal(await failed,false);
+});
+test('Safari mode change is asynchronous and listeners are removed',async()=>{
+ const {api}=boot(),events=new Map();
+ const v={webkitSetPresentationMode(){},addEventListener:(k,f)=>events.set(k,f),removeEventListener:k=>events.delete(k)};
+ const result=api.floatGame(v,{});v.webkitPresentationMode='picture-in-picture';events.get('webkitpresentationmodechanged')();
+ assert.equal(await result,true);assert.equal(events.size,0);
+});
+test('PiP respects denied requests, disabled media and document restrictions',async()=>{
+ const {api}=boot();let calls=0;
+ const v={requestPictureInPicture:async()=>{calls++;throw Error('blocked')}};
  assert.equal(await api.floatGame(v,{}),false);
- assert.deepEqual(calls,['picture-in-picture','standard']);
+ assert.equal(await api.floatGame(v,{pictureInPictureEnabled:false}),false);
+ v.disablePictureInPicture=true;assert.equal(await api.floatGame(v,{}),false);assert.equal(calls,1);
+});
+test('PiP detects normal video, favors live streams and excludes paused and tiny clips',()=>{
+ const {api}=boot(),url={isConnected:true,clientWidth:500,clientHeight:300,currentSrc:'blob:game',readyState:3};
+ const live={...url,clientWidth:420,srcObject:{active:true,getVideoTracks:()=>[{readyState:'live'}]}};
+ const doc={querySelectorAll:()=>[url,live]};
+ assert.equal(api.playingGame(doc),live);live.paused=true;assert.equal(api.playingGame(doc),url);
+ url.clientWidth=25;assert.equal(api.playingGame(doc),undefined);
+});
+test('Canvas PiP only releases the temporary track on close, timeout or failure',async()=>{
+ for(const mode of ['close','timeout','fail']){
+  const {api,advance}=boot();let stopped=0,ready=0,failed=0;const events={};
+  const track={stop:()=>stopped++,addEventListener(){}};
+  const canvas={captureStream:()=>({getTracks:()=>[track],getVideoTracks:()=>[track]})};
+  api.document.createElement=()=>({style:{},addEventListener:(k,f)=>events[k]=f,remove(){},play:async()=>{if(mode==='fail')throw Error()}});
+  const p=api.canvasPlayer(canvas,{append(){}},()=>ready++,()=>failed++);
+  await Promise.resolve();assert.equal(failed,Number(mode==='fail'));assert.equal(ready,1-failed);
+  if(mode==='close'){p.video.webkitPresentationMode='picture-in-picture';advance(15000);assert.equal(stopped,0);events.leavepictureinpicture();}
+  else advance(15000);
+  assert.equal(p.active,false);p.close();assert.equal(stopped,1);
+ }
 });
 test('Return only tries the original paused live stream',()=>{
  const {api}=boot(),stream={active:true,getVideoTracks:()=>[{readyState:'live'}]};
@@ -1277,4 +1158,49 @@ test('Return only tries the original paused live stream',()=>{
  for(const change of [{ended:true},{paused:false},{isConnected:false},{srcObject:{...stream}}])
    assert.equal(api.canReplay({stream,video:{...video,...change}}),false);
  stream.active=false;assert.equal(api.canReplay(last),false);
+});
+
+function mountedOverlay(){
+ const {api}=boot('wow',{cameraMode:'native',wowHoldEnabled:true,ctBar:true});
+ const d=api.document;d.body=d.createElement('body');api.mount();
+ const root=d.body.children[0].shadowRoot;
+ function find(e,match){if(match(e))return e;for(const c of e.children||[]){const r=find(c,match);if(r)return r;}}
+ const byLabel=name=>find(root,e=>e.getAttribute?.('aria-label')===name);
+ const group=name=>find(root,e=>e.textContent===name).parentElement;
+ function fire(e,type){for(const fn of e.events[type])fn({preventDefault(){}});}
+ assert.ok(byLabel('Native mouse / touch mode'));
+ fire(byLabel('Touch settings'),'click');
+ return {api,byLabel,group,fire};
+}
+test('Mounted overlay switches between all profiles and hides irrelevant tuning',()=>{
+ const {api,byLabel,group,fire}=mountedOverlay(),profile=byLabel('Game / control profile');
+ for(const game of ['wow','cyberpunk','cyberdrive','wowretail','wow']){
+  profile.value=game;fire(profile,'change');assert.equal(api.profile,game);
+  assert.equal(group('WoW controls').hidden,!game.startsWith('wow'));
+  assert.equal(group('On foot').hidden,game!=='cyberpunk');
+  assert.equal(group('Driving').hidden,game!=='cyberdrive');
+  assert.equal(byLabel('Camera mode').parentElement.hidden,!game.startsWith('wow'));
+  for(const name of ['Control size','Control opacity','Move controls','Reset control positions','Picture in Picture'])assert.ok(byLabel(name),name);
+ }
+ assert.equal(byLabel('Camera sensitivity').parentElement.hidden,true);
+ const cam=byLabel('Camera mode');cam.value='screen';fire(cam,'change');
+ assert.equal(byLabel('Camera sensitivity').parentElement.hidden,false);
+ assert.equal(byLabel('Inventory hold (ms)').min,450);
+ assert.equal(byLabel('Inventory hold (ms)').max,1000);
+ assert.ok(byLabel('Interact controller button'));
+});
+test('PiP finds video in a player component before using its canvas',()=>{
+ const {api}=boot(),canvas={clientWidth:500,clientHeight:300},video={...canvas,isConnected:true,currentSrc:'blob:game',readyState:3};
+ const shadowRoot={querySelectorAll:q=>q==='video'?[video]:[]};
+ api.document.querySelectorAll=q=>q==='*'?[{shadowRoot}]:q==='canvas'?[canvas]:[];
+ assert.equal(api.gameSurface().video,video);
+ video.paused=true;assert.equal(api.gameSurface().canvas,canvas);
+});
+test('Tap invokes PiP immediately while the user gesture is active',()=>{
+ const {api,byLabel,fire}=mountedOverlay();let called=0;
+ const v={clientWidth:500,clientHeight:300,isConnected:true,currentSrc:'blob:game',readyState:3,webkitSetPresentationMode(m){called++;this.webkitPresentationMode=m;}};
+ api.document.querySelectorAll=q=>q==='video'?[v]:[];
+ fire(byLabel('Close settings'),'click');
+ fire(byLabel('Picture in Picture'),'click');
+ assert.equal(called,1);
 });
