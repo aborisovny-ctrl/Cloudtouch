@@ -109,11 +109,12 @@
   <section>
     <p class="eyebrow">WOW FOREVER · 1376 × 640</p>
     <h2>Right-thumb Warrior bar</h2>
-    <p>Tap a spell to hide it. Tap its name to bring it back.</p>
+    <p>Tap a spell to hide it or its name to restore it. In Compact, tap 1/2 above Interact to switch pages. The switch disappears at six skills.</p>
 
     <label for="warShape">Arrangement</label>
-    <select id="warShape"><option value="0">Circular</option><option value="4">Grid · 4 columns</option><option value="3">Grid · 3 columns</option><option value="6">Grid · 6 columns</option></select>
+    <select id="warShape"><option value="2" selected>Compact · 6 per page</option><option value="0">Circular</option><option value="4">Grid · 4 columns</option><option value="3">Grid · 3 columns</option><option value="6">Grid · 6 columns</option></select>
     <div id="warPreview"></div>
+    <button id="warFlip" hidden></button>
     <strong id="warCount"></strong>
     <p id="warLegend" class="muted"></p>
     <div id="warTray"></div>
@@ -129,9 +130,9 @@
     <p>1376 × 640 · Right thumb · EUI 10.2.1</p>
     <p>Back up your settings. Enable the modules available on your client. Paste the first code into EUI Profiles → Import as a new profile. Check the preview, apply it and reload when prompted.</p>
     <p class="muted">Both presets include all 18 profile sections, the Forever window style and a gold accent. The client applies supported modules. Party Mode and the Forever friends card have separate global settings below. Test on a new profile. The codes have been decoded in Lua but have not been tested in WoW.</p>
-    <p><strong>Visible bars v2</strong> · Import as a fresh profile with layout included. This replaces inherited frame links. Blizzard Edit Mode still controls bags and menus.</p>
-    <button id="testCopy">Copy fixed preset · Visible bars v2</button>
-    <details><summary>After testing your active keys and Esc</summary><p>Recheck keybindings after hiding bars. Switch to your backup profile if any stop responding.</p><button id="hideCopy">Copy preset · Hide bars 1–10</button></details>
+    <p><strong>Visible bars v3</strong> · Import as a fresh profile with layout included. This replaces inherited frame links. Blizzard Edit Mode still controls bags and menus.</p>
+    <button id="testCopy">Copy fixed preset · Visible bars v3</button>
+    <details><summary>After testing your active keys and Esc</summary><p>Recheck keybindings after hiding bars. Switch to your backup profile if any stop responding.</p><button id="hideCopy">Copy preset · Hide bars 1–10 · v3</button></details>
     <p id="copyResult" role="status"></p>
     <textarea id="profileCode" aria-label="EUI import code" readonly hidden></textarea>
     <p class="muted">If the importer rejects the code, use the module settings below. The overlay cannot read game cooldowns.</p>
@@ -141,22 +142,22 @@
     <p>Use the visible preset first. The hidden version keeps your pet and stance controls separate. The Cloud Touch overlay cannot read cooldowns.</p>
     <details open><summary>Combat and groups</summary>
     <dl class="gesture-list">
-    <dt>Action Bars</dt><dd>Three 12-slot rows above the menu strip. Empty slots stay visible on the main row. Warrior stances sit to its left. The second preset hides the ten numbered bars. Bind keys in WoW.</dd>
+    <dt>Action Bars</dt><dd>Three 12-slot rows above the menu strip. Empty slots fade out of the main row. Warrior stances sit to its left. The second preset hides the ten numbered bars. Bind keys in WoW.</dd>
     <dt>Unit Frames</dt><dd>176 × 34 player and target health bars below center. Small pet and target-of-target frames above them.</dd>
     <dt>Resource Bars</dt><dd>208-wide rage, cast and swing bars stacked under the player.</dd>
     <dt>Cooldown Manager</dt><dd>Hidden-bar preset adds a 26px cooldown row with keys. Assign spells in EUI if the row is empty.</dd>
     <dt>Nameplates</dt><dd>Gold target border, cast icon and 13px cast names.</dd>
-    <dt>Party/Raid Frames</dt><dd>114 × 34 party frames, 74 × 22 raid cells in role order. Check the left edge with a full raid.</dd>
-    <dt>AuraBuff Reminders</dt><dd>Personal missing buffs including Battle Shout, offset from the top center. Click requests off.</dd>
-    <dt>Damage Meter</dt><dd>Visible v2 places the 184 × 80 meter to the right of chat. The hidden preset places it above chat.</dd>
+    <dt>Party/Raid Frames</dt><dd>114 × 34 party frames, 60 × 20 raid cells in role order. Check the left edge with a full raid.</dd>
+    <dt>AuraBuff Reminders</dt><dd>Icon-only reminders including Battle Shout, near the top edge. Click requests off.</dd>
+    <dt>Damage Meter</dt><dd>The 184 × 80 meter sits to the right of chat.</dd>
     </dl></details>
     <details><summary>Exploration and inventory</summary>
     <dl class="gesture-list">
     <dt>Minimap</dt><dd>125px map with coordinates at upper right.</dd>
     <dt>Quest Tracker</dt><dd>205-wide custom tracker left of the map with a 126px limit and scrolling.</dd>
-    <dt>Chat</dt><dd>Upper left with 14px text and idle fade. Visible v2 uses 244 × 100.</dd>
+    <dt>Chat</dt><dd>Upper left with 14px text and idle fade. Both presets use 244 × 100.</dd>
     <dt>Bags</dt><dd>Ten columns of 40px slots, movable grid and larger stack counts.</dd>
-    <dt>Data Bars</dt><dd>XP or reputation below chat in visible v2 and at bottom center in the hidden preset. The separate XP bar is hidden.</dd>
+    <dt>Data Bars</dt><dd>XP or reputation below chat in both presets. The separate XP bar is hidden.</dd>
     <dt>Quality of Life</dt><dd>Compact durability warnings and world latency preference. Combat alert off.</dd>
     <dt>Cursor Effects</dt><dd>Gold ring at 80% scale and 90% opacity, with no trail.</dd>
     </dl></details>

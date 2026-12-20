@@ -22,7 +22,7 @@ function boot(selected='wow',saved={},script=source) {
   const context={window,document,Navigator,ArrayBuffer,navigator:window.navigator,localStorage:{getItem:k=>storage.get(k)??null,setItem:(k,v)=>storage.set(k,v)},performance:{now:()=>now},innerWidth:500,innerHeight:300,setInterval(){return ++next;},clearInterval(){},setTimeout(fn,ms){timers.set(++next,{fn,at:now+ms});return next;},clearTimeout:id=>timers.delete(id),Element:class {}};
   const anchor='  if(document.body)mount();';
   assert.ok(source.includes(anchor),'test hook location changed');
-  const hook="globalThis.api={actionBox,slotKey,slotLabel,activeSlots,createActionEditor,guideTest(host,fn){hud={style:{setProperty(){}},getBoundingClientRect:()=>({width:874,height:402})};panel={hidden:false};return createForeverGuide(host,fn);},setToolbarExpanded,retailSetupSteps,wowHoldBridge,nativeSurfaceMode,displayPosition:typeof displayPosition==='function'?displayPosition:null,controlOverlaps:typeof controlOverlaps==='function'?controlOverlaps:null,setIndividualPosition:typeof setIndividualPosition==='function'?setIndividualPosition:null,cameraAxis,resetIndividualLayout:typeof resetIndividualLayout==='function'?resetIndividualLayout:null,setIndividualScale:typeof setIndividualScale==='function'?setIndividualScale:null,applyCompanionLayout,controlScale,isWoW,isWowProfile,retailDefaults,wowHoldEligible,witcherVector,wtStopDelay,swipeThreshold,stampRightPacket,makeRightClickPair,createWowHoldBridge,identifyInputFrame,installRtcProbe,rtcProbe,setWowUiMode,wowNativeUi,screenActive,canControl,fixedProfile,analyzeRecent,profiles,configs,profileStore,loadProfile,read,btn,reset,driveSteering,driveControlSize,fitCyberPair,cyberVector,claimThreshold,combinedPedalBox,setExtras(on){extras=on;},combinedPressure,pedalOrigin,eventClock,latestChangedTouch,latestPointerSample,noteSteerTiming,newBucket,radialVector,applyGameSteering,restoreGameSteering,markProblem,activeConfig,cyberStopDelay,setContext(mode){reset();contextMode=mode;config=activeConfig();},setMenu(mode){reset();menuMode=!!mode;menuNavMode=mode||'dialogue';config=activeConfig();},fakeButton(id){if(!hud)hud={append(){}};else if(!hud.append)hud.append=()=>{};makeControl(activeConfig().find(c=>c[0]===id)||configs[profile].find(c=>c[0]===id));return nodes.get(id);},startRecording,stopRecording,get report(){return report;},get profile(){return profile;},get settings(){return settings;},get cameraClaimed(){return !!screenGesture?.claimed;},activate(){enabled=true;visible=true;panel={hidden:true};root={classList:{add(){},remove(){}}};hitBounds={left:0,top:0,right:500,bottom:300,width:500,height:300};hitAt=Infinity;},suspend(){document.hidden=true;},resume(){document.hidden=false;},setMode(mode){settings.axisMode=mode;},setAxis(x){axes[0]=x;},setVisible(on){visible=on;},setEditing(on){edit=on;}, fakeStick(){hud={getBoundingClientRect:()=>({left:0,top:0,right:500,bottom:300,width:500,height:300})};const e={style:{left:'55px',top:'237px'},getBoundingClientRect:()=>({left:13,top:195,right:97,bottom:279,width:84,height:84}),addEventListener(){},contains:x=>x===e};const knob={style:{}};e.knob=knob;nodes.set('move',e);bindStick(e,'move',knob);return e;}};\n";
+  const hook="globalThis.api={actionBox,slotKey,slotLabel,activeSlots,createActionEditor,guideTest(host,fn){hud={style:{setProperty(){}},getBoundingClientRect:()=>({width:874,height:402})};panel={hidden:false};return createForeverGuide(host,fn);},setToolbarExpanded,retailSetupSteps,wowHoldBridge,nativeSurfaceMode,displayPosition:typeof displayPosition==='function'?displayPosition:null,controlOverlaps:typeof controlOverlaps==='function'?controlOverlaps:null,setIndividualPosition:typeof setIndividualPosition==='function'?setIndividualPosition:null,cameraAxis,resetIndividualLayout:typeof resetIndividualLayout==='function'?resetIndividualLayout:null,setIndividualScale:typeof setIndividualScale==='function'?setIndividualScale:null,applyCompanionLayout,controlScale,isWoW,isWowProfile,retailDefaults,wowHoldEligible,witcherVector,wtStopDelay,swipeThreshold,stampRightPacket,makeRightClickPair,createWowHoldBridge,identifyInputFrame,installRtcProbe,rtcProbe,setWowUiMode,wowNativeUi,screenActive,canControl,fixedProfile,analyzeRecent,profiles,configs,profileStore,loadProfile,read,btn,reset,driveSteering,driveControlSize,fitCyberPair,cyberVector,claimThreshold,combinedPedalBox,setExtras(on){extras=on;},combinedPressure,pedalOrigin,eventClock,latestChangedTouch,latestPointerSample,noteSteerTiming,newBucket,radialVector,applyGameSteering,restoreGameSteering,markProblem,activeConfig,cyberStopDelay,setContext(mode){reset();contextMode=mode;config=activeConfig();},setMenu(mode){reset();menuMode=!!mode;menuNavMode=mode||'dialogue';config=activeConfig();},fakeButton(id){if(!hud)hud={append(){},style:{setProperty(){}},getBoundingClientRect:()=>({width:800,height:370})};else if(!hud.append)hud.append=()=>{};makeControl(activeConfig().find(c=>c[0]===id)||configs[profile].find(c=>c[0]===id));return nodes.get(id);},startRecording,stopRecording,get report(){return report;},get profile(){return profile;},get settings(){return settings;},get cameraClaimed(){return !!screenGesture?.claimed;},activate(){enabled=true;visible=true;panel={hidden:true};root={classList:{add(){},remove(){}}};hitBounds={left:0,top:0,right:500,bottom:300,width:500,height:300};hitAt=Infinity;},suspend(){document.hidden=true;},resume(){document.hidden=false;},setMode(mode){settings.axisMode=mode;},setAxis(x){axes[0]=x;},setVisible(on){visible=on;},setEditing(on){edit=on;}, fakeStick(){hud={getBoundingClientRect:()=>({left:0,top:0,right:500,bottom:300,width:500,height:300})};const e={style:{left:'55px',top:'237px'},getBoundingClientRect:()=>({left:13,top:195,right:97,bottom:279,width:84,height:84}),addEventListener(){},contains:x=>x===e};const knob={style:{}};e.knob=knob;nodes.set('move',e);bindStick(e,'move',knob);return e;}};\n";
   vm.runInNewContext(script.replace(anchor,hook+anchor),context);
   function advance(ms){now+=ms;for(const [id,t] of [...timers])if(t.at<=now){timers.delete(id);t.fn();}}
   function touch(type,x=100,y=100,id=1,target=null,trusted=false){const t={identifier:id,clientX:x,clientY:y,target};const e={type,isTrusted:trusted,timeStamp:now,changedTouches:[t],touches:type==='touchend'||type==='touchcancel'?[]:[t],cancelable:true,composedPath:()=>target?[target]:[],stopPropagation(){},preventDefault(){this.prevented=true;},stopImmediatePropagation(){this.stopped=true;}};for(const fn of listeners.get(type)||[]){fn(e);if(e.stopped)break;}return e;}
@@ -615,7 +615,7 @@ test('RTC observation is recording-scoped, discovers send-only channels and rese
 });
 test('RTC probe reports unavailable hooks and keeps normal recording functional',()=>{
  const {api,advance}=boot('wow');api.activate();api.startRecording();advance(30);api.btn(2,1);advance(120);api.btn(2,0);api.stopRecording();
- const report=api.report;assert.equal(report.scriptVersion,'1.1.203');assert.ok(Object.values(report.mouseTransport.hooks).every(x=>!x));assert.equal(report.mouseTransport.channels.length,0);
+ const report=api.report;assert.equal(report.scriptVersion,'1.1.204');assert.ok(Object.values(report.mouseTransport.hooks).every(x=>!x));assert.equal(report.mouseTransport.channels.length,0);
  assert.deepEqual(plain(report.touchRouting.filter(x=>x.type==='controller-button').map(x=>[x.button,x.pressed])),[[2,true],[2,false]]);
 });
 test('RTC observer bounds channel inventory and time windows without modifying send behavior',()=>{
@@ -736,7 +736,7 @@ test('WoW starts in gameplay with a shared native-touch switch',()=>{
  assert.ok(source.includes('Native mouse / touch mode'));
 });
 
-test('Preview version visible and screen recovery removed',()=>{assert.ok(source.includes("Touch controls · v1.1.203"));for(const key of ['recoveryPanel','recoveryPill','createRecoveryBurst','resumeAttemptReady','findResume','navigator.wakeLock','prompt.click()','recoveryCheckSafe','session-blocked'])assert.ok(!source.includes(key),key);for(const profile of names){const {api}=boot(profile,{autoResume:true,keepScreenAwake:true});assert.ok(!('autoResume' in api.settings));assert.ok(!('keepScreenAwake' in api.settings));}});
+test('Preview version visible and screen recovery removed',()=>{assert.ok(source.includes("Touch controls · v1.1.204"));for(const key of ['recoveryPanel','recoveryPill','createRecoveryBurst','resumeAttemptReady','findResume','navigator.wakeLock','prompt.click()','recoveryCheckSafe','session-blocked'])assert.ok(!source.includes(key),key);for(const profile of names){const {api}=boot(profile,{autoResume:true,keepScreenAwake:true});assert.ok(!('autoResume' in api.settings));assert.ok(!('keepScreenAwake' in api.settings));}});
 
 test('WoW Forever, Retail and Cyberpunk modes are selectable; retired selection safely falls back',()=>{for(const p of ['starfield','witcher','standard']){const {api,storage}=boot(p);assert.equal(api.profile,'wow');assert.equal(storage.get('cloud-touch-profile-v110'),'wow');assert.deepEqual(Object.keys(api.configs),names);}assert.ok(source.includes("[['wow','WoW Forever'],['wowretail','WoW Retail'],['cyberpunk','Cyberpunk 2077 — On foot'],['cyberdrive','Cyberpunk 2077 — Driving']]"));});
 
@@ -1070,7 +1070,7 @@ test('Legacy wheel preference never restores the slide control',()=>{
 });
 function guideHarness(profile='wow',data={}){
   const run=boot(profile,data);
-  const element=()=>{const events={},classes=new Set();return {style:{setProperty(){}},children:[],append(...args){this.children.push(...args);},addEventListener(k,v){events[k]=v;},setAttribute(){},fire(k='click'){events[k]();},classList:{add(k){classes.add(k);},toggle(k,v){if(v)classes.add(k);else classes.delete(k);},contains(k){return classes.has(k);}}};};
+  const element=()=>{const events={},classes=new Set();return {style:{setProperty(){}},children:[],insertBefore(a,b){this.children.splice(this.children.indexOf(b),0,a)},append(...args){this.children.push(...args);},addEventListener(k,v){events[k]=v;},setAttribute(){},fire(k='click'){events[k]();},classList:{add(k){classes.add(k);},toggle(k,v){if(v)classes.add(k);else classes.delete(k);},contains(k){return classes.has(k);}}};};
   run.document.createElement=element;
   const host=element(),updates=[];
   const guide=run.api.guideTest(host,x=>updates.push(x));guide.render();
@@ -1143,7 +1143,7 @@ test('Grid stays inside right thumb area and clear of itself in landscape',()=>{
 test('Bar opt-in, custom labels, visibility, key, saved state and layout restore',()=>{
  const {api,storage}=guideHarness('wow',{positions:{jump:[66,60]},foreverWheel:false});
  const editor=api.createActionEditor(()=>{});editor.render();
- const [,button,quick,,list,fields,more]=editor.host.children;button.fire();
+ const [,button,compact,quick,,list,fields,more]=editor.host.children;button.fire();
  const opacity=more.children[4].children[1];assert.equal(opacity.value,"72");opacity.value="49";opacity.fire("input");opacity.fire("change");assert.equal(JSON.parse(storage.get(keys[0])).ctOpacity,49);
  assert.ok(api.activeConfig().some(x=>x[0]==='ctesc'));assert.equal(api.settings.ctBar,true);
  const change=(i,v,type='change')=>{const input=fields.children[i].children[0];input.value=v;input.fire(type);};
@@ -1194,7 +1194,7 @@ test('Forever guide opts into taps above the HUD and fits narrow screens',()=>{
 test('All twelve outline paths match the companion, including when an icon is reassigned',()=>{
  const {api}=guideHarness('wow',{ctArt:{0:3}});
  const editor=api.createActionEditor(()=>{});editor.render();
- const tiles=editor.host.children[4].children;
+ const tiles=editor.host.children[5].children;
  assert.equal(tiles[0].innerHTML,tiles[3].innerHTML);
  const paths=tiles.map(t=>t.innerHTML.match(/<path d="([^"]+)"/)[1]);
  assert.equal(new Set(paths).size,11);
@@ -1203,4 +1203,33 @@ test('All twelve outline paths match the companion, including when an icon is re
  const art=extract(source,'warrior');
  assert.equal(new Set(art.map(a=>a[2])).size,12);
  assert.deepEqual(art,extract(companion,'warArt'));
+});
+
+test('Compact pages switch without sending keys and collapse at six skills',()=>{
+ const {api,pointer,events}=actionHarness({ctCols:2});
+ const page=api.fakeButton('ctpage'),btn=api.fakeButton('ctslot0');
+ const ids=()=>plain(api.activeConfig().map(r=>r[0]));
+ const flip=(end='pointerup')=>{pointer('pointerdown',380,210,1,page);pointer(end,380,210,1,page);};
+ flip('pointercancel');assert.ok(ids().includes('ctslot0'));assert.ok(!ids().includes('ctslot6'));
+ flip();assert.ok(!ids().includes('ctslot0'));assert.ok(ids().includes('ctslot6'));assert.equal(events.length,0);
+ const seven=api.fakeButton('ctslot6');
+ pointer('pointerdown',380,210,2,seven);flip();assert.ok(ids().includes('ctslot6'));
+ pointer('pointerup',380,210,2,seven);assert.deepEqual(events.map(e=>e[1]),['7','7']);
+ api.settings.ctHidden={0:true,1:true,2:true,3:true,4:true,5:true};
+ assert.ok(!ids().includes('ctpage'));assert.ok(ids().includes('ctslot6'));
+});
+
+test('Compact clears the screenshot HUD and bottom menus at both stream sizes',()=>{
+ const {api}=actionHarness({ctCols:2,positions:{autorun:[56,88],ctesc:[6,12],jump:[94,84],interact:[94,65]}});
+ for(const [W,H,inset] of [[1376,640,0],[1432,667,48]]){
+  const scale=1.91,w=(W-2*inset)/scale,h=H/scale;
+  const zones=[[60,10,375,185],[W-410,0,W,165],[W/2-250,H/2+35,W/2+250,H/2+98],[W/2-180,H-156,W/2+180,H-62],[0,H-54,W,H]];
+  const check=(id,x,y,d)=>{
+   const X=inset+x*w*scale/100,Y=y*H/100,r=d*scale/2;
+   for(const [a,b,c,e] of zones)assert.ok(X+r<=a||X-r>=c||Y+r<=b||Y-r>=e,id+' collides at '+W+' with '+[a,b,c,e]);
+   zones.push([X-r,Y-r,X+r,Y+r]);
+  };
+  for(let i=0;i<6;i++){const b=api.actionBox(i,w,h);assert.ok(b.size>=43);check('slot'+i,b.x,b.y,b.size);}
+  for(const [id,,,x,y,d] of api.activeConfig())if(['ctesc','autorun','ctpage','jump','interact'].includes(id))check(id,...api.displayPosition(id,x,y),Math.min(.145*h,d));
+ }
 });
