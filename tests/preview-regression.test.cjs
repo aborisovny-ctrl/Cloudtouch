@@ -615,7 +615,7 @@ test('RTC observation is recording-scoped, discovers send-only channels and rese
 });
 test('RTC probe reports unavailable hooks and keeps normal recording functional',()=>{
  const {api,advance}=boot('wow');api.activate();api.startRecording();advance(30);api.btn(2,1);advance(120);api.btn(2,0);api.stopRecording();
- const report=api.report;assert.equal(report.scriptVersion,'1.1.202');assert.ok(Object.values(report.mouseTransport.hooks).every(x=>!x));assert.equal(report.mouseTransport.channels.length,0);
+ const report=api.report;assert.equal(report.scriptVersion,'1.1.203');assert.ok(Object.values(report.mouseTransport.hooks).every(x=>!x));assert.equal(report.mouseTransport.channels.length,0);
  assert.deepEqual(plain(report.touchRouting.filter(x=>x.type==='controller-button').map(x=>[x.button,x.pressed])),[[2,true],[2,false]]);
 });
 test('RTC observer bounds channel inventory and time windows without modifying send behavior',()=>{
@@ -736,7 +736,7 @@ test('WoW starts in gameplay with a shared native-touch switch',()=>{
  assert.ok(source.includes('Native mouse / touch mode'));
 });
 
-test('Preview version visible and screen recovery removed',()=>{assert.ok(source.includes("Touch controls · v1.1.202"));for(const key of ['recoveryPanel','recoveryPill','createRecoveryBurst','resumeAttemptReady','findResume','navigator.wakeLock','prompt.click()','recoveryCheckSafe','session-blocked'])assert.ok(!source.includes(key),key);for(const profile of names){const {api}=boot(profile,{autoResume:true,keepScreenAwake:true});assert.ok(!('autoResume' in api.settings));assert.ok(!('keepScreenAwake' in api.settings));}});
+test('Preview version visible and screen recovery removed',()=>{assert.ok(source.includes("Touch controls · v1.1.203"));for(const key of ['recoveryPanel','recoveryPill','createRecoveryBurst','resumeAttemptReady','findResume','navigator.wakeLock','prompt.click()','recoveryCheckSafe','session-blocked'])assert.ok(!source.includes(key),key);for(const profile of names){const {api}=boot(profile,{autoResume:true,keepScreenAwake:true});assert.ok(!('autoResume' in api.settings));assert.ok(!('keepScreenAwake' in api.settings));}});
 
 test('WoW Forever, Retail and Cyberpunk modes are selectable; retired selection safely falls back',()=>{for(const p of ['starfield','witcher','standard']){const {api,storage}=boot(p);assert.equal(api.profile,'wow');assert.equal(storage.get('cloud-touch-profile-v110'),'wow');assert.deepEqual(Object.keys(api.configs),names);}assert.ok(source.includes("[['wow','WoW Forever'],['wowretail','WoW Retail'],['cyberpunk','Cyberpunk 2077 — On foot'],['cyberdrive','Cyberpunk 2077 — Driving']]"));});
 
@@ -1143,15 +1143,15 @@ test('Grid stays inside right thumb area and clear of itself in landscape',()=>{
 test('Bar opt-in, custom labels, visibility, key, saved state and layout restore',()=>{
  const {api,storage}=guideHarness('wow',{positions:{jump:[66,60]},foreverWheel:false});
  const editor=api.createActionEditor(()=>{});editor.render();
- const el=editor.host.children,button=el[2];button.fire();
- const opacity=el[6].children[1];assert.equal(opacity.value,"72");opacity.value="49";opacity.fire("input");opacity.fire("change");assert.equal(JSON.parse(storage.get(keys[0])).ctOpacity,49);
+ const [,button,quick,,list,fields,more]=editor.host.children;button.fire();
+ const opacity=more.children[4].children[1];assert.equal(opacity.value,"72");opacity.value="49";opacity.fire("input");opacity.fire("change");assert.equal(JSON.parse(storage.get(keys[0])).ctOpacity,49);
  assert.ok(api.activeConfig().some(x=>x[0]==='ctesc'));assert.equal(api.settings.ctBar,true);
- const change=(i,v,type='change')=>{const input=el[i].children[0];input.value=v;input.fire(type);};
- change(9,'10');change(10,'Z');change(11,'Kick','input');change(12,'2');change(13,'1');
+ const change=(i,v,type='change')=>{const input=fields.children[i].children[0];input.value=v;input.fire(type);};
+ quick.children[0].fire();list.children[10].fire();assert.equal(fields.hidden,false);assert.equal(api.activeSlots().length,12);change(1,"Z");change(2,"Kick","input");change(3,"2");
  assert.equal(api.slotKey(10),'Z');assert.equal(JSON.parse(storage.get(keys[0])).ctNames[10],'Kick');
- el[14].children[0].fire();assert.equal(api.activeSlots()[9],10);
- el[16].children[1].fire();assert.equal(api.activeSlots().length,11);assert.equal(api.slotKey(10),'Z');
- assert.ok(!api.activeConfig().some(c=>c[0]==='ctslot1'));el[16].children[1].fire();assert.equal(api.activeSlots().length,12);
+ fields.children[4].children[0].fire();assert.equal(api.activeSlots()[9],10);
+ quick.children[0].fire();assert.equal(fields.hidden,true);list.children[1].fire();assert.equal(api.activeSlots().length,11);assert.equal(api.slotKey(10),'Z');
+ assert.ok(!api.activeConfig().some(c=>c[0]==='ctslot1'));list.children[1].fire();assert.equal(api.activeSlots().length,12);
  button.fire();assert.equal(api.settings.ctBar,false);assert.deepEqual(plain(api.settings.positions.jump),[66,60]);assert.ok(!api.activeConfig().some(x=>x[0]==='ctesc'));
 });
 
@@ -1179,4 +1179,28 @@ test('Warrior export applies once, keeps bindings across reflow and leaves Retai
  assert.equal(replay.api.settings.ctCols,3);assert.equal(replay.api.activeSlots().length,11);
  const retail=boot('wowretail',{},script);assert.ok(!retail.api.settings.ctBar);
  assert.ok(!retail.api.activeConfig().some(row=>row[1]==='act'));
+});
+
+test('Forever guide opts into taps above the HUD and fits narrow screens',()=>{
+ const css=source.match(/\.forever-guide\{([^}]+)\}/)[1];
+ for(const rule of ['pointer-events:auto','position:absolute','max-height:','overflow:auto','safe-area-inset-right','touch-action:pan-y'])assert.ok(css.includes(rule));
+ const {guide,card}=guideHarness('wow');guide.start.fire();
+ for(let i=0;i<8;i++){
+   assert.equal(card.hidden,false);assert.equal(card.children[1].value,String(i));
+   card.children[6].children[1].fire();
+ }
+ assert.equal(card.hidden,true);
+});
+test('All twelve outline paths match the companion, including when an icon is reassigned',()=>{
+ const {api}=guideHarness('wow',{ctArt:{0:3}});
+ const editor=api.createActionEditor(()=>{});editor.render();
+ const tiles=editor.host.children[4].children;
+ assert.equal(tiles[0].innerHTML,tiles[3].innerHTML);
+ const paths=tiles.map(t=>t.innerHTML.match(/<path d="([^"]+)"/)[1]);
+ assert.equal(new Set(paths).size,11);
+ const companion=fs.readFileSync(path.join(__dirname,'../companion/app.mjs'),'utf8');
+ const extract=(s,name)=>JSON.parse(s.split('const '+name+'=')[1].split(';')[0]);
+ const art=extract(source,'warrior');
+ assert.equal(new Set(art.map(a=>a[2])).size,12);
+ assert.deepEqual(art,extract(companion,'warArt'));
 });
