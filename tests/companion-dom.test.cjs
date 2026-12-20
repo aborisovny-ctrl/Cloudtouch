@@ -34,18 +34,19 @@ test('mobile companion routes navigation, updates a preset, exports layout and r
   setGlobal('localStorage',{getItem:k=>storage.get(k)||null,setItem:(k,v)=>storage.set(k,v)});
   setGlobal('confirm',()=>true);
   setGlobal('requestAnimationFrame',fn=>{fn();return 1;});
-  setGlobal('fetch',async url=>url.includes('release.json')?{ok:true,json:async()=>({scriptVersion:'1.1.28',previewVersion:'1.1.203',appVersion:'0.4.5',channel:'stable',commit:'a'.repeat(40)})}:{ok:true,text:async()=>src});
+  setGlobal('fetch',async url=>url.includes('release.json')?{ok:true,json:async()=>({scriptVersion:'1.1.28',previewVersion:'1.1.203',appVersion:'0.4.6',channel:'stable',commit:'a'.repeat(40)})}:{ok:true,text:async()=>src});
   const originalURL=globalThis.URL;
   class MockURL extends originalURL{static createObjectURL(blob){downloaded=blob;return 'blob:test';}static revokeObjectURL(){}}
   setGlobal('URL',MockURL);
   setGlobal('setTimeout',()=>1);
   try{
     const core=pathToFileURL(path.resolve(__dirname,'../companion/core.mjs')).href;
-    const source=fs.readFileSync(path.join(__dirname,'../companion/app.mjs'),'utf8').replace("'./core.mjs'",JSON.stringify(core)).replace("import {build} from './build-info.mjs';","const build={appVersion:'0.4.5'};");
+    const source=fs.readFileSync(path.join(__dirname,'../companion/app.mjs'),'utf8').replace("'./core.mjs'",JSON.stringify(core)).replace("import {build} from './build-info.mjs';","const build={appVersion:'0.4.6'};");
     await import('data:text/javascript;base64,'+Buffer.from(source).toString('base64'));
     await Promise.resolve();await Promise.resolve();
     assert.equal(elements.play.hidden,false);assert.equal(elements.controls.hidden,true);
     location.hash='#eui';await windowEl.fire('hashchange');assert.equal(elements.eui.hidden,false);
+    location.hash='#forever-preset';await windowEl.fire('hashchange');assert.equal(elements.eui.hidden,false);
     let copied='';navigator.clipboard={writeText:async v=>{copied=v;}};
     await elements.testCopy.click();assert.match(copied,/^!EUI_/);const testProfile=copied;
     await elements.hideCopy.click();assert.match(copied,/^!EUI_/);assert.notEqual(copied,testProfile);
@@ -86,5 +87,31 @@ test('mobile companion routes navigation, updates a preset, exports layout and r
     assert.doesNotMatch(warriorFile,/const companionLayout = \{"wow":/);
   }finally{
     for(const [k,d] of originals){if(d)Object.defineProperty(globalThis,k,d);else delete globalThis[k];}
+  }
+});
+
+test('Both Forever exports include the EUI 10.2.1 profile registry and omit account bundles',()=>{
+  // EllesmereGaming/EllesmereUI @ 9d2e334e, EllesmereUI_Profiles.lua ADDON_DB_MAP.
+  const source=fs.readFileSync(path.join(__dirname,'../companion/app.mjs'),'utf8');
+  const codes=source.match(/!EUI_[A-Za-z0-9()]+/g);
+  assert.equal(codes.length,2);
+  for(const [index,code] of codes.entries()){
+    const bytes=[];
+    let bits=0,count=0;
+    for(const c of code.slice(5)){
+      bits|='abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789()'.indexOf(c)<<count;
+      count+=6;
+      if(count>=8){bytes.push(bits&255);bits>>>=8;count-=8;}
+    }
+    const decoded=require('node:zlib').inflateRawSync(Buffer.from(bytes)).toString();
+    assert.ok(decoded.includes('Ks6:clients7:forever'));
+    assert.doesNotMatch(decoded,/partialImport|blizzSkinGlobals|fullExport|abSpells|clickCast/);
+    for(const suffix of 'ActionBars Nameplates UnitFrames CooldownManager ResourceBars RaidFrames AuraBuffReminders QoL DragonRiding Bags Friends MythicTimer QuestTracker Minimap DamageMeters Chat DataBars Quickdraw'.split(' ')){
+      assert.ok(decoded.includes('EllesmereUI'+suffix+'{'),suffix);
+    }
+    assert.ok(decoded.includes('Ks6:cursor{'));
+    assert.ok(decoded.includes('Ks14:windowSkinLooks7:forever'));
+    assert.ok(decoded.includes('Ks7:MainBar{Ks7:enabledT'));
+    assert.ok(decoded.includes('Ks13:barVisibilitys'+(index?'5:neverKs12:alwaysHiddenT':'6:alwaysKs12:alwaysHiddenF')));
   }
 });
