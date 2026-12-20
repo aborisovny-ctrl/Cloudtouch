@@ -41,7 +41,7 @@ const fileStatus=message=>{$('fileInstallStatus').textContent=message;};
 function clearPrepared(){prepared=null;$('saveScript').disabled=true;$('downloadScript').disabled=true;}
 function currentPrepared(){if(!prepared)return null;const entered=$('installed').value.trim();try{validateScriptDownload(prepared.source,verified?release?.previewVersion:undefined,entered);return prepared;}catch(err){clearPrepared();fileStatus(err.message);return null;}}
 $('installed').addEventListener('input',()=>{if(prepared)currentPrepared();});
-$('prepareScript').addEventListener('click',async()=>{const preset=warExport;clearPrepared();$('prepareScript').disabled=true;fileStatus('Fetching Cloud Touch…');try{const r=await fetch('./preview/Cloud-Touch.user.js',{cache:'no-store',credentials:'same-origin',redirect:'error'});if(!r.ok)throw Error('HTTP '+r.status);const source=await r.text();const version=validateScriptDownload(source,verified?release?.previewVersion:undefined,$('installed').value.trim());let configured=embedLayouts(source,preset?{...state.layouts,wow:null}:state.layouts);if(preset){const marker='const warriorPreset = null; // CLOUD_TOUCH_WARRIOR';if(!configured.includes(marker))throw Error('Update Cloud Touch to 1.1.202 for this layout.');configured=configured.replace(marker,'const warriorPreset = '+JSON.stringify(preset)+';');}const blob=new Blob([configured],{type:'application/octet-stream'});prepared={source:configured,blob,version};$('downloadScript').disabled=false;try{$('saveScript').disabled=!(navigator.share&&typeof File==='function'&&navigator.canShare?.({files:[new File([blob],'Cloud-Touch.user.js',{type:blob.type})]}));}catch{$('saveScript').disabled=true;}fileStatus('Cloud Touch '+version+(preset?' · Warrior bar with '+(12-preset.hidden.length)+' buttons':'')+' ready. '+($('saveScript').disabled?'Download the file, then move it in Files.':'Choose Share / Save to Files or download.')+' Back up the old file before replacing.');}catch(err){fileStatus('Could not prepare script: '+err.message);}finally{$('prepareScript').disabled=false;}});
+$('prepareScript').addEventListener('click',async()=>{const preset=warExport;clearPrepared();$('prepareScript').disabled=true;fileStatus('Fetching Cloud Touch…');try{const r=await fetch('./preview/Cloud-Touch.user.js',{cache:'no-store',credentials:'same-origin',redirect:'error'});if(!r.ok)throw Error('HTTP '+r.status);const source=await r.text();const version=validateScriptDownload(source,verified?release?.previewVersion:undefined,$('installed').value.trim());let configured=embedLayouts(source,preset?{...state.layouts,wow:null}:state.layouts);if(preset){const marker='const warriorPreset = null; // CLOUD_TOUCH_WARRIOR';if(!configured.includes(marker))throw Error('Update Cloud Touch to 1.1.203 for this layout.');configured=configured.replace(marker,'const warriorPreset = '+JSON.stringify(preset)+';');}const blob=new Blob([configured],{type:'application/octet-stream'});prepared={source:configured,blob,version};$('downloadScript').disabled=false;try{$('saveScript').disabled=!(navigator.share&&typeof File==='function'&&navigator.canShare?.({files:[new File([blob],'Cloud-Touch.user.js',{type:blob.type})]}));}catch{$('saveScript').disabled=true;}fileStatus('Cloud Touch '+version+(preset?' · Warrior bar with '+(12-preset.hidden.length)+' buttons':'')+' ready. '+($('saveScript').disabled?'Download the file, then move it in Files.':'Choose Share / Save to Files or download.')+' Back up the old file before replacing.');}catch(err){fileStatus('Could not prepare script: '+err.message);}finally{$('prepareScript').disabled=false;}});
 $('saveScript').addEventListener('click',async()=>{const p=currentPrepared();if(!p)return;try{await navigator.share({files:[new File([p.blob],'Cloud-Touch.user.js',{type:p.blob.type})]});fileStatus('Share sheet closed. Confirm the file was saved in the correct Userscripts folder.');}catch(err){fileStatus(err.name==='AbortError'?'Save canceled. You can try again or download.':'File sharing unavailable; use Download .user.js file.');}});
 $('downloadScript').addEventListener('click',()=>{const p=currentPrepared();if(!p)return;const url=URL.createObjectURL(p.blob),link=document.createElement('a');link.href=url;link.download='Cloud-Touch.user.js';document.body.append(link);link.click();link.remove();setTimeout(()=>URL.revokeObjectURL(url),60000);fileStatus('Download requested. Check Files → Downloads, then move the file into the Userscripts directory.');});
 $('backup').addEventListener('click',()=>download(state,'cloud-touch-companion-backup.json'));
@@ -100,19 +100,22 @@ for(const [id,code] of Object.entries(euiCodes)){
 }
 
   const warArt=[
-    ['Heroic Strike'],
-    ['Charge'],
-    ['Rend'],
-    ['Thunder Clap'],
-    ['Battle Shout'],
-    ['Hamstring'],
-    ['Overpower'],
-    ['Execute'],
-    ['Shield Bash'],
-    ['Sunder Armor'],
-    ['Cleave'],
-    ['Mortal Strike']
+    ["Heroic Strike","#ffd08a","M5 25 12 18 10 16 15 11 24 4 29 3 28 9 16 22 14 20 7 27ZM6 15 17 26M4 24 8 28M17 16 25 8M4 7Q12 4 17 6M4 11 9 10"],
+    ["Charge","#b5dcff","M3 11H10M1 16H8M4 21H9M10 25 14 20Q8 11 19 6L15 3Q26 3 28 14L19 16 27 18 25 26 21 23 21 19 17 17 18 23 13 26ZM14 12 26 9"],
+    ["Rend","#ff9687","M11 4 6 17 3 21 5 12ZM21 3 15 19 8 28 12 15ZM29 7 24 21 17 27 22 16Z"],
+    ["Thunder Clap","#8fddff","M17 3 8 17H15L12 25 25 10H18L22 3ZM8 21C-6 25 11 30 23 27Q35 24 22 21M4 14 2 10M26 17 30 15"],
+    ["Battle Shout","#ffce7e","M4 21Q13 20 21 6Q17 15 25 23Q17 21 6 26ZM21 6Q27 8 25 23M8 20 10 24M26 4 28 2M28 9 31 8M29 14 31 15"],
+    ["Hamstring","#e4b7ff","M8 4 21 5 17 15M16 20Q19 23 26 23L28 27H7V23M9 17 10 9 8 4M10 9 19 10M3 24 16 12 14 17 29 9 15 22 17 17Z"],
+    ["Overpower","#ffdb83","M9 26 8 21 4 15 5 9 10 8 11 5 16 5 17 4 22 6 23 8 27 10 25 19 21 23 21 27ZM5 13 15 12 18 15 12 17 14 21M10 8 10 12M16 5 15 12M22 6 20 14 25 16M9 22 21 24"],
+    ["Execute","#ffab8a","M5 25 21 5 24 7 8 28ZM20 12Q25 14 29 9Q30 22 17 25L19 20 16 17M16 9 11 6 7 11 12 14M6 6 3 10"],
+    ["Shield Bash","#a4cbff","M5 8 16 4 27 8Q27 21 16 28Q5 21 5 8ZM9 11 16 8 23 11Q22 19 16 23Q10 19 9 11ZM16 12 19 15 16 18 13 15ZM3 4 6 6M1 14 4 14M27 4 29 2"],
+    ["Sunder Armor","#ffa573","M12 4Q15 10 20 4L26 6Q22 12 28 15L24 19 25 25 18 27M12 4 6 6Q10 12 4 15L8 19 7 25 13 27M18 8 13 15 19 14 12 24 16 16 11 17ZM8 19 12 19M21 19 24 19"],
+    ["Cleave","#9affd3","M3 24Q19 12 13 4Q28 10 3 24ZM9 28Q27 15 22 5Q36 17 9 28Z"],
+    ["Mortal Strike","#ffe1c6","M8 20Q1 6 16 4Q31 6 24 20L20 22 20 26 12 26 12 22ZM9 13 14 15Q9 20 9 13ZM23 13 18 15Q23 20 23 13ZM15 21 16 19 17 21M16 24V26M3 25 8 22M24 9 28 5"]
   ];
+  function spellOutline([,color,d]){
+    return '<svg class="spell-outline" aria-hidden="true" viewBox="0 0 32 32" fill="none" stroke="'+color+'" stroke-width="1.85" stroke-linecap="round" stroke-linejoin="round"><path d="'+d+'"/></svg>';
+  }
 const barPreview=$('warPreview'),barTray=$('warTray');
 let warExport=null;
 const off=new Set();
@@ -128,8 +131,8 @@ function warLayout(){
  for(const [j,i] of ids.entries()){
   const [name]=warArt[i],b=document.createElement('button');
   b.type='button';b.setAttribute('aria-label','Hide '+name+' · '+key[i]);b.title=name;
-  b.innerHTML='<b>'+key[i]+'</b>';
-  b.style.backgroundPosition=((i%4)*100/3)+'% '+(Math.floor(i/4)*50)+'%';
+  b.innerHTML=spellOutline(warArt[i])+'<b>'+key[i]+'</b>';
+
   if(!cols){
     const radius=j<outer?r:inner===3?.58:inner===2?.5:0;
     const a=j<outer?2*Math.PI*j/outer:2*Math.PI*(j-outer)/inner+Math.PI/2;
