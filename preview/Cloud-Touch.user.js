@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         Cloud Touch — WoW / FPS / Action RPG
 // @namespace    local.wow.touch
-// @version      1.1.209
+// @version      1.1.210
 // @description  Manual touch controller for WoW Forever, WoW Retail and Cyberpunk 2077 on GeForce NOW.
 // @match        https://play.geforcenow.com/*
 // @match        https://*.geforcenow.com/*
@@ -1296,9 +1296,43 @@ if(!g.claimed){if(Math.hypot(x-g.startX,y-g.startY)<swipeThreshold()||(isWoW()&&
     }
     return {canvas:canvases.sort(byArea)[0]};
   }
-  async function floatGame(v,doc,standardFirst=false){
-    if(!v||v.disablePictureInPicture)return false;
+  // The video element preference is separate from browser permission.
+  // Only change the selected video for this explicit toolbar request.
+  async function floatGame(v,doc,standardFirst=false,result={}){
+    if(!v)return false;
     if(floating(v,doc))return true;
+    if(doc.pictureInPictureEnabled===false){result.reason='SecurityError';return false;}
+    const disabled=v.disablePictureInPicture===true;
+    const attr='disablepictureinpicture',original=v.getAttribute?.(attr);
+    let opened=false,restored=false;
+    function onMode(){if(v.webkitPresentationMode!==pipMode)restore();}
+    function restore(){
+      if(restored||!disabled)return;
+      restored=true;
+      v.removeEventListener?.('leavepictureinpicture',restore);
+      v.removeEventListener?.('webkitpresentationmodechanged',onMode);
+      v.removeEventListener?.('emptied',restore);
+      try{
+        if(original!=null)v.setAttribute(attr,original);
+        else v.disablePictureInPicture=true;
+      }catch(_){}
+    }
+    try{
+      if(disabled){
+        v.disablePictureInPicture=false;
+        if(v.disablePictureInPicture){result.reason='Locked';return false;}
+      }
+      opened=await requestWindow(v,doc,standardFirst,result);
+      if(opened&&disabled){
+        v.addEventListener?.('leavepictureinpicture',restore);
+        v.addEventListener?.('webkitpresentationmodechanged',onMode);
+        v.addEventListener?.('emptied',restore);
+      }
+      return opened;
+    }catch(_){result.reason='Locked';return false;}
+    finally{if(!opened)restore();}
+  }
+  async function requestWindow(v,doc,standardFirst,result){
     const methods=[];
     try{
       if(v.webkitSetPresentationMode&&v.webkitSupportsPresentationMode?.(pipMode)!==false)
@@ -1309,7 +1343,7 @@ if(!g.claimed){if(Math.hypot(x-g.startX,y-g.startY)<swipeThreshold()||(isWoW()&&
     if(standardFirst)methods.reverse();
     for(const open of methods){
       try{if(await confirmWindow(v,doc,open))return true;}
-      catch(err){if(err.name==='SecurityError')break;}
+      catch(err){result.reason=err?.name;if(result.reason==='SecurityError')break;}
     }
     return false;
   }
@@ -1488,16 +1522,19 @@ if(!g.claimed){if(Math.hypot(x-g.startX,y-g.startY)<swipeThreshold()||(isWoW()&&
           ()=>message('This player cannot float. Keep Safari open.'));
         return;
       }
-      if(video.disablePictureInPicture)return message('The player disabled Picture in Picture.');
       if(video.readyState<2||video.paused)return message('Wait for the game to play, then try again.');
+      const result={};
       selectedVideo=video;reset('pip');pip.disabled=true;
       try{
-        if(await floatGame(video,document,retry)){
+        if(await floatGame(video,document,retry,result)){
           toolbarExpanded=false;syncToolbar();
-        }else if(!retry&&video.requestPictureInPicture&&document.pictureInPictureEnabled!==false){
+        }else if(result.reason==='SecurityError'||result.reason==='Locked'){
+          mirror?.close();
+          message(result.reason==='Locked'?'The player locked the video setting.':'Picture in Picture is blocked for this page.');
+        }else if(!retry&&video.requestPictureInPicture){
           message('Tap to retry Picture in Picture',()=>openWindow(true));
         }else{
-          mirror?.close();message('Picture in Picture unavailable. Keep Safari open.');
+          mirror?.close();message('Picture in Picture failed · '+(result.reason||'No window opened'));
         }
       }finally{pip.disabled=false;}
     }
@@ -1521,7 +1558,7 @@ if(!g.claimed){if(Math.hypot(x-g.startX,y-g.startY)<swipeThreshold()||(isWoW()&&
     window.addEventListener('pagehide',()=>{leaving();mirror?.close();});
     window.addEventListener('pageshow',returning);
     bar.append(power,eye,vehicleButton,pip,gear);bar.append(toolbarToggle);sh.append(bar);
-    panel=make('div','panel');panel.hidden=true;const head=make('div','line');head.append(make('h2','','Touch controls · v1.1.209'),iconButton('close','Close settings',()=>{panel.hidden=true;sync();}));panel.append(head);status=make('div','status');panel.append(status);
+    panel=make('div','panel');panel.hidden=true;const head=make('div','line');head.append(make('h2','','Touch controls · v1.1.210'),iconButton('close','Close settings',()=>{panel.hidden=true;sync();}));panel.append(head);status=make('div','status');panel.append(status);
     const profileLabel=make('label','','Game / control profile');const profileSelect=make('select');profileSelect.setAttribute('aria-label','Game / control profile');for(const [value,label] of [['wow','WoW Forever'],['wowretail','WoW Retail'],['cyberpunk','Cyberpunk 2077 — On foot'],['cyberdrive','Cyberpunk 2077 — Driving']]){const o=make('option','',label);o.value=value;profileSelect.append(o);}profileSelect.value=profile;profileLabel.append(profileSelect);panel.append(profileLabel);
     const foreverGuide=createForeverGuide(sh,changed=>{
       if(changed){
