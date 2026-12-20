@@ -1,5 +1,10 @@
 # Changelog
 
+## Preview 1.1.207 and Companion 0.4.11 · Forever v5
+- Staggered Compact controls with a bottom menu clearance, smaller visual rings and full touch targets. Start empty to select learned spells in the companion. The draft is saved locally.
+- Lowered health and aligned rage. Combat-only damage meter, lighter chat and clearer quest text. Import a new v5 profile in EUI. Spell assignments and Blizzard menu scaling remain in game.
+
+
 ## Preview 1.1.206 and Companion 0.4.10 · Forever Warrior
 - Added optional Picture in Picture before switching apps and a playback retry for a paused live stream on return. Safari support and server session retention vary.
 - Compact fits every enabled slot on one screen. Keyboard and controller bindings stay in the editor. Redrawn outlines replace gameplay labels.
