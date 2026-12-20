@@ -22,7 +22,7 @@ function boot(selected='wow',saved={},script=source) {
   const context={window,document,Navigator,ArrayBuffer,navigator:window.navigator,localStorage:{getItem:k=>storage.get(k)??null,setItem:(k,v)=>storage.set(k,v)},performance:{now:()=>now},innerWidth:500,innerHeight:300,setInterval(){return ++next;},clearInterval(){},setTimeout(fn,ms){timers.set(++next,{fn,at:now+ms});return next;},clearTimeout:id=>timers.delete(id),Element:class {}};
   const anchor='  if(document.body)mount();';
   assert.ok(source.includes(anchor),'test hook location changed');
-  const hook="globalThis.api={actionBox,slotKey,slotLabel,spoke,createActionEditor,guideTest(host,fn){hud={getBoundingClientRect:()=>({width:874,height:402})};panel={hidden:false};return createForeverGuide(host,fn);},wheelSlot,setToolbarExpanded,retailSetupSteps,wowHoldBridge,nativeSurfaceMode,displayPosition:typeof displayPosition==='function'?displayPosition:null,controlOverlaps:typeof controlOverlaps==='function'?controlOverlaps:null,setIndividualPosition:typeof setIndividualPosition==='function'?setIndividualPosition:null,cameraAxis,resetIndividualLayout:typeof resetIndividualLayout==='function'?resetIndividualLayout:null,setIndividualScale:typeof setIndividualScale==='function'?setIndividualScale:null,applyCompanionLayout,controlScale,isWoW,isWowProfile,retailDefaults,wowHoldEligible,witcherVector,wtStopDelay,swipeThreshold,stampRightPacket,makeRightClickPair,createWowHoldBridge,identifyInputFrame,installRtcProbe,rtcProbe,setWowUiMode,wowNativeUi,screenActive,canControl,fixedProfile,analyzeRecent,profiles,configs,profileStore,loadProfile,read,btn,reset,driveSteering,driveControlSize,fitCyberPair,cyberVector,claimThreshold,combinedPedalBox,setExtras(on){extras=on;},combinedPressure,pedalOrigin,eventClock,latestChangedTouch,latestPointerSample,noteSteerTiming,newBucket,radialVector,applyGameSteering,restoreGameSteering,markProblem,activeConfig,cyberStopDelay,setContext(mode){reset();contextMode=mode;config=activeConfig();},setMenu(mode){reset();menuMode=!!mode;menuNavMode=mode||'dialogue';config=activeConfig();},fakeButton(id){if(!hud)hud={append(){}};else if(!hud.append)hud.append=()=>{};makeControl(activeConfig().find(c=>c[0]===id)||configs[profile].find(c=>c[0]===id));return nodes.get(id);},startRecording,stopRecording,get report(){return report;},get profile(){return profile;},get settings(){return settings;},get cameraClaimed(){return !!screenGesture?.claimed;},activate(){enabled=true;visible=true;panel={hidden:true};root={classList:{add(){},remove(){}}};hitBounds={left:0,top:0,right:500,bottom:300,width:500,height:300};hitAt=Infinity;},suspend(){document.hidden=true;},resume(){document.hidden=false;},setMode(mode){settings.axisMode=mode;},setAxis(x){axes[0]=x;},setVisible(on){visible=on;},setEditing(on){edit=on;}, fakeStick(){hud={getBoundingClientRect:()=>({left:0,top:0,right:500,bottom:300,width:500,height:300})};const e={style:{left:'55px',top:'237px'},getBoundingClientRect:()=>({left:13,top:195,right:97,bottom:279,width:84,height:84}),addEventListener(){},contains:x=>x===e};const knob={style:{}};e.knob=knob;nodes.set('move',e);bindStick(e,'move',knob);return e;}};\n";
+  const hook="globalThis.api={actionBox,slotKey,slotLabel,activeSlots,createActionEditor,guideTest(host,fn){hud={getBoundingClientRect:()=>({width:874,height:402})};panel={hidden:false};return createForeverGuide(host,fn);},setToolbarExpanded,retailSetupSteps,wowHoldBridge,nativeSurfaceMode,displayPosition:typeof displayPosition==='function'?displayPosition:null,controlOverlaps:typeof controlOverlaps==='function'?controlOverlaps:null,setIndividualPosition:typeof setIndividualPosition==='function'?setIndividualPosition:null,cameraAxis,resetIndividualLayout:typeof resetIndividualLayout==='function'?resetIndividualLayout:null,setIndividualScale:typeof setIndividualScale==='function'?setIndividualScale:null,applyCompanionLayout,controlScale,isWoW,isWowProfile,retailDefaults,wowHoldEligible,witcherVector,wtStopDelay,swipeThreshold,stampRightPacket,makeRightClickPair,createWowHoldBridge,identifyInputFrame,installRtcProbe,rtcProbe,setWowUiMode,wowNativeUi,screenActive,canControl,fixedProfile,analyzeRecent,profiles,configs,profileStore,loadProfile,read,btn,reset,driveSteering,driveControlSize,fitCyberPair,cyberVector,claimThreshold,combinedPedalBox,setExtras(on){extras=on;},combinedPressure,pedalOrigin,eventClock,latestChangedTouch,latestPointerSample,noteSteerTiming,newBucket,radialVector,applyGameSteering,restoreGameSteering,markProblem,activeConfig,cyberStopDelay,setContext(mode){reset();contextMode=mode;config=activeConfig();},setMenu(mode){reset();menuMode=!!mode;menuNavMode=mode||'dialogue';config=activeConfig();},fakeButton(id){if(!hud)hud={append(){}};else if(!hud.append)hud.append=()=>{};makeControl(activeConfig().find(c=>c[0]===id)||configs[profile].find(c=>c[0]===id));return nodes.get(id);},startRecording,stopRecording,get report(){return report;},get profile(){return profile;},get settings(){return settings;},get cameraClaimed(){return !!screenGesture?.claimed;},activate(){enabled=true;visible=true;panel={hidden:true};root={classList:{add(){},remove(){}}};hitBounds={left:0,top:0,right:500,bottom:300,width:500,height:300};hitAt=Infinity;},suspend(){document.hidden=true;},resume(){document.hidden=false;},setMode(mode){settings.axisMode=mode;},setAxis(x){axes[0]=x;},setVisible(on){visible=on;},setEditing(on){edit=on;}, fakeStick(){hud={getBoundingClientRect:()=>({left:0,top:0,right:500,bottom:300,width:500,height:300})};const e={style:{left:'55px',top:'237px'},getBoundingClientRect:()=>({left:13,top:195,right:97,bottom:279,width:84,height:84}),addEventListener(){},contains:x=>x===e};const knob={style:{}};e.knob=knob;nodes.set('move',e);bindStick(e,'move',knob);return e;}};\n";
   vm.runInNewContext(script.replace(anchor,hook+anchor),context);
   function advance(ms){now+=ms;for(const [id,t] of [...timers])if(t.at<=now){timers.delete(id);t.fn();}}
   function touch(type,x=100,y=100,id=1,target=null,trusted=false){const t={identifier:id,clientX:x,clientY:y,target};const e={type,isTrusted:trusted,timeStamp:now,changedTouches:[t],touches:type==='touchend'||type==='touchcancel'?[]:[t],cancelable:true,composedPath:()=>target?[target]:[],stopPropagation(){},preventDefault(){this.prevented=true;},stopImmediatePropagation(){this.stopped=true;}};for(const fn of listeners.get(type)||[]){fn(e);if(e.stopped)break;}return e;}
@@ -1060,35 +1060,17 @@ test('V190 optional screen-swipe camera also releases a restored left drag on to
  touch('touchend',425,150,1,null,true);assert.equal(api.cameraClaimed,false);assert.deepEqual(plain(sent.slice(1).map(p=>api.identifyInputFrame(p).button)),[1,1]);advance(31000);assert.equal(sent.length,3);
 });
 
-test('V191 Retail uses separate WoW settings, native drag and essential overlay',()=>{const {api,storage}=boot('wowretail',{positions:{jump:[82,71]},wowHoldMs:700});api.activate();assert.ok(api.isWoW());assert.ok(api.fixedProfile());assert.equal(api.profileStore('wowretail'),'cloud-touch-settings-v110-wowretail');assert.equal(api.settings.cameraMode,'native');assert.ok(api.wowHoldEligible());assert.deepEqual(plain(api.settings.positions.jump),[82,71]);assert.equal(api.settings.wowHoldMs,700);assert.deepEqual(plain(api.configs.wowretail),plain(api.configs.wow.filter(row=>row[0]!=='spellwheel'&&row[1]!=='act')));assert.notEqual(api.configs.wowretail,api.configs.wow);assert.deepEqual(JSON.parse(storage.get(keys[0])).positions.move,[10,75]);});
+test('V191 Retail uses separate WoW settings, native drag and essential overlay',()=>{const {api,storage}=boot('wowretail',{positions:{jump:[82,71]},wowHoldMs:700});api.activate();assert.ok(api.isWoW());assert.ok(api.fixedProfile());assert.equal(api.profileStore('wowretail'),'cloud-touch-settings-v110-wowretail');assert.equal(api.settings.cameraMode,'native');assert.ok(api.wowHoldEligible());assert.deepEqual(plain(api.settings.positions.jump),[82,71]);assert.equal(api.settings.wowHoldMs,700);assert.deepEqual(plain(api.configs.wowretail),plain(api.configs.wow.filter(row=>row[1]!=='act')));assert.notEqual(api.configs.wowretail,api.configs.wow);assert.deepEqual(JSON.parse(storage.get(keys[0])).positions.move,[10,75]);});
 
 test('V194 Retail setup library has bounded commands, manual instructions and explicit copy only',()=>{const {api}=boot('wowretail');const rows=plain(api.retailSetupSteps);assert.ok(rows.length>=15);assert.equal(new Set(rows.map(r=>r.title)).size,rows.length);for(const r of rows){assert.ok(r.detail);assert.ok(r.command.length<=255);assert.ok(!/[\r\n]/.test(r.command));if(r.command.startsWith('/run'))assert.ok(r.command.includes('InCombatLockdown()')&&r.command.includes('Cloud Touch Retail'));}for(const command of ['/bt','/ltp','/bgn options','/console damageMeterEnabled 1','/console GamePadEnable 1'])assert.ok(rows.some(r=>r.command===command),command);assert.ok(source.includes("retailSetup.hidden=profile!=='wowretail'"));assert.ok(source.includes("action('Copy command'"));assert.ok(source.includes("action('Next'"));assert.ok(!source.includes('document.execCommand'));assert.ok(!source.includes('chatPending'));});
 
 test('V195 toolbar defaults collapsed, can expand and collapse, and preserves Finish editing access',()=>{const {api}=boot();const classes=new Set(),attrs=new Map();const bar={classList:{toggle:(k,v)=>v?classes.add(k):classes.delete(k)}};const button={dataset:{},getAttribute:k=>attrs.get(k),setAttribute:(k,v)=>attrs.set(k,v)};for(const expanded of [false,true,false]){api.setToolbarExpanded(bar,button,expanded);assert.equal(classes.has('toolbar-collapsed'),!expanded);assert.equal(attrs.get('aria-expanded'),String(expanded));assert.equal(button.dataset.icon,expanded?'up':'down');assert.equal(attrs.get('aria-label'),expanded?'Hide Cloud Touch toolbar':'Show Cloud Touch toolbar');}assert.ok(source.includes('let toolbarExpanded=false;'));assert.ok(source.includes("toolbarExpanded=!toolbarExpanded;syncToolbar();"));assert.ok(source.includes('.runes.toolbar-collapsed>.rune:not(.toolbar-toggle):not(.toolbar-done){display:none!important}'));assert.ok(source.includes("done.classList.add('toolbar-done');done.hidden=true;"));assert.ok(source.includes('bar.append(toolbarToggle);'));assert.ok(source.includes('width:44px!important;height:40px!important;'));});
-test('Forever wheel sends exactly one chord on release per sector and clears it',()=>{
- const {api,pointer,advance}=boot('wow',{foreverWheel:true});api.activate();
- assert.ok(api.activeConfig().some(c=>c[0]==='spellwheel'));
- const e=api.fakeButton('spellwheel'),pressed=()=>plain(api.read().find(Boolean).buttons.flatMap((b,i)=>b.pressed?[i]:[]));
- for(let i=0;i<8;i++){
-  const x=380+50*Math.sin(i*Math.PI/4),y=210-50*Math.cos(i*Math.PI/4);
-  pointer('pointerdown',380,210,i+1,e);pointer('pointermove',x,y,i+1,e);assert.deepEqual(pressed(),[]);
-  pointer('pointerup',x,y,i+1,e);assert.deepEqual(pressed(),[i<4?6:7,[12,15,13,14][i%4]]);advance(100);assert.deepEqual(pressed(),[]);
- }
- for(const kind of ['pointercancel','pointerup','reset']){
-  pointer('pointerdown',380,210,20,e);pointer('pointermove',380,145,20,e);
-  if(kind==='reset')api.reset();else pointer(kind,380,kind==='pointerup'?210:145,20,e);
-  assert.deepEqual(pressed(),[]);
- }
-});
-test('Forever preset enables wheel only for Forever',()=>{
- const {api}=boot();const target={positions:{}};
- api.applyCompanionLayout(target,'wow',{revision:'999',controls:{spellwheel:{position:[81,68]}}});
- assert.equal(target.foreverWheel,true);
- assert.ok(!boot('wowretail',{foreverWheel:true}).api.activeConfig().some(c=>c[0]==='spellwheel'));
+test('Legacy wheel preference never restores the slide control',()=>{
+ for(const p of ['wow','wowretail'])assert.ok(!boot(p,{foreverWheel:true}).api.activeConfig().some(c=>c[0]==='spellwheel'));
 });
 function guideHarness(profile='wow',data={}){
   const run=boot(profile,data);
-  const element=()=>{const events={},classes=new Set();return {style:{},children:[],append(...args){this.children.push(...args);},addEventListener(k,v){events[k]=v;},setAttribute(){},fire(k='click'){events[k]();},classList:{toggle(k,v){if(v)classes.add(k);else classes.delete(k);},contains(k){return classes.has(k);}}};};
+  const element=()=>{const events={},classes=new Set();return {style:{setProperty(){}},children:[],append(...args){this.children.push(...args);},addEventListener(k,v){events[k]=v;},setAttribute(){},fire(k='click'){events[k]();},classList:{add(k){classes.add(k);},toggle(k,v){if(v)classes.add(k);else classes.delete(k);},contains(k){return classes.has(k);}}};};
   run.document.createElement=element;
   const host=element(),updates=[];
   const guide=run.api.guideTest(host,x=>updates.push(x));guide.render();
@@ -1110,7 +1092,7 @@ test('Forever setup opens, swaps sides, folds, remembers progress and finishes w
 test('Forever setup restores positions, sizes and flags after a reload',()=>{
  const old={positions:{move:[21,65],look:[80,53]},controlScales:{jump:.8},foreverWheel:false,leftHanded:true,foreverStep:2};
  const h=guideHarness('wow',old);h.guide.start.fire();const apply=h.card.children[5];
- assert.equal(apply.hidden,false);apply.fire();assert.equal(h.api.settings.foreverWheel,true);assert.deepEqual(plain(h.api.settings.positions.spellwheel),[81,68]);
+ assert.equal(apply.hidden,false);apply.fire();assert.deepEqual(plain(h.api.settings.positions.jump),[94,77]);
  assert.deepEqual(plain(h.api.settings.positions.look),[80,53]);assert.equal(h.api.settings.leftHanded,false);
  const h2=guideHarness('wow',JSON.parse(h.storage.get(keys[0])));h2.guide.start.fire();const undo=h2.card.children[5];
  assert.equal(undo.textContent,'Undo preset');undo.fire();assert.equal(h2.api.settings.foreverWheel,false);
@@ -1138,14 +1120,6 @@ test('Keyboard overlay sends one down/up per press, custom key, Esc, cancellatio
  pointer('pointerdown',380,210,3,btn);api.reset();assert.equal(events.length,6);assert.equal(events[5][0],'keyup');
  document.activeElement.tagName='INPUT';pointer('pointerdown',380,210,4,btn);pointer('pointerup',380,210,4,btn);assert.equal(events.length,6);
 });
-test('Wheel references the selected keyboard button; center and cancel produce no events',()=>{
- const {api,pointer,advance,events}=actionHarness({ctSpokes:{0:11}});
- const wheel=api.fakeButton('spellwheel');
- for(const [i,y,end] of [[1,210,'pointerup'],[2,135,'pointercancel'],[3,135,'pointerup']]){
-  pointer('pointerdown',380,210,i,wheel);pointer('pointermove',380,135,i,wheel);pointer(end,380,y,i,wheel);
- }
- assert.deepEqual(events,[['keydown','=','Equal',187]]);advance(100);assert.equal(events[1][0],'keyup');
-});
 test('12 gamepad bindings, Menu and reset do not leak keys',()=>{
  const {api,pointer,advance,events}=actionHarness({ctPad:true});
  for(let i=-1;i<12;i++){
@@ -1166,13 +1140,42 @@ test('Grid stays inside right thumb area and clear of itself in landscape',()=>{
   for(const [i,b] of boxes.entries())for(const c of boxes.slice(i+1))assert.ok(Math.abs(b.x-c.x)*w/100>=b.size||Math.abs(b.y-c.y)*h/100>=b.size);
  }
 });
-test('Bar opt-in, custom labels, direction, key, saved state and layout restore',()=>{
+test('Bar opt-in, custom labels, visibility, key, saved state and layout restore',()=>{
  const {api,storage}=guideHarness('wow',{positions:{jump:[66,60]},foreverWheel:false});
  const editor=api.createActionEditor(()=>{});editor.render();
  const el=editor.host.children,button=el[2];button.fire();
- assert.ok(api.activeConfig().some(x=>x[0]==='ctesc'));assert.equal(api.settings.foreverWheel,true);
+ assert.ok(api.activeConfig().some(x=>x[0]==='ctesc'));assert.equal(api.settings.ctBar,true);
  const change=(i,v,type='change')=>{const input=el[i].children[0];input.value=v;input.fire(type);};
- change(8,'10');change(9,'Z');change(10,'Kick','input');change(11,'2');change(12,'10');
- assert.equal(api.slotKey(api.spoke(2)),'Z');assert.equal(JSON.parse(storage.get(keys[0])).ctNames[10],'Kick');
- button.fire();assert.equal(api.settings.foreverWheel,false);assert.deepEqual(plain(api.settings.positions.jump),[66,60]);assert.ok(!api.activeConfig().some(x=>x[0]==='ctesc'));
+ change(8,'10');change(9,'Z');change(10,'Kick','input');change(11,'2');change(12,'1');
+ assert.equal(api.slotKey(10),'Z');assert.equal(JSON.parse(storage.get(keys[0])).ctNames[10],'Kick');
+ el[13].children[0].fire();assert.equal(api.activeSlots()[9],10);
+ el[15].children[1].fire();assert.equal(api.activeSlots().length,11);assert.equal(api.slotKey(10),'Z');
+ assert.ok(!api.activeConfig().some(c=>c[0]==='ctslot1'));el[15].children[1].fire();assert.equal(api.activeSlots().length,12);
+ button.fire();assert.equal(api.settings.ctBar,false);assert.deepEqual(plain(api.settings.positions.jump),[66,60]);assert.ok(!api.activeConfig().some(x=>x[0]==='ctesc'));
+});
+
+test('Circular Warrior bar packs every count, with stable slots, inside the right thumb zone',()=>{
+ const {api}=actionHarness();
+ for(const [w,h] of [[1376,640],[874,402],[667,320]])for(let n=0;n<=12;n++){
+  api.settings.ctHidden=Object.fromEntries(Array.from({length:12},(_,i)=>[i,i>=n]));
+  const ids=api.activeSlots();assert.equal(ids.length,n);
+  const rows=ids.map(i=>{const b=api.actionBox(i,w,h);return {x:b.x*w/100,y:b.y*h/100,r:b.size/2};});
+  for(const [i,b] of rows.entries()){
+   assert.ok(b.x-b.r>w*.60&&b.x+b.r<w*.9&&b.y-b.r>h*.36&&b.y+b.r<h*.94);
+   for(const c of rows.slice(i+1))assert.ok(Math.hypot(b.x-c.x,b.y-c.y)>=b.r+c.r+3);
+  }
+ }
+});
+test('Warrior export applies once, keeps bindings across reflow and leaves Retail alone',()=>{
+ const script=source.replace('const warriorPreset = null;', 'const warriorPreset = {revision:1234,cols:0,hidden:[1,3,5]};');
+ const original=boot('wow',{ctKeys:{2:'F'}},script);
+ const saved=JSON.parse(original.storage.get(keys[0]));
+ assert.equal(saved.ctBar,true);assert.equal(original.api.slotKey(2),'F');
+ assert.deepEqual(plain(original.api.activeSlots()),[0,2,4,6,7,8,9,10,11]);
+ saved.ctHidden={7:true};saved.ctOrder=[8,2];saved.ctCols=3;
+ const replay=boot('wow',saved,script);
+ assert.equal(replay.api.activeSlots()[0],8);assert.equal(replay.api.slotKey(2),'F');
+ assert.equal(replay.api.settings.ctCols,3);assert.equal(replay.api.activeSlots().length,11);
+ const retail=boot('wowretail',{},script);assert.ok(!retail.api.settings.ctBar);
+ assert.ok(!retail.api.activeConfig().some(row=>row[1]==='act'));
 });
