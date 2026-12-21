@@ -1,5 +1,8 @@
 # Changelog
 
+## Companion 0.4.19 · Right-thumb v11
+- Add two visible consumable slots on Action Bar 2 beneath the left half of the spell grid. Place a health potion on the left and food on the right in WoW. Existing item assignments are untouched. Gameplay remains 1.1.213.
+
 ## Companion 0.4.18 · Right-thumb v10
 - Remove the quest tracker background, border and divider. Show the scrollbar on hover. Lower chat opacity from 69% to 22% and soften the tabs. Retain size 14 and gameplay 1.1.213.
 
