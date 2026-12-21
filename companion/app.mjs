@@ -41,7 +41,7 @@ const fileStatus=message=>{$('fileInstallStatus').textContent=message;};
 function clearPrepared(){prepared=null;$('downloadScript').hidden=$('saveScript').hidden=true;$('saveScript').disabled=true;$('downloadScript').disabled=true;}
 function currentPrepared(){if(!prepared)return null;const entered=$('installed').value.trim();try{validateScriptDownload(prepared.source,verified?release?.previewVersion:undefined,entered);return prepared;}catch(err){clearPrepared();fileStatus(err.message);return null;}}
 $('installed').addEventListener('input',()=>{if(prepared)currentPrepared();});
-$('prepareScript').addEventListener('click',async()=>{const preset=warExport;clearPrepared();$('prepareScript').disabled=true;fileStatus('Fetching Cloud Touch…');try{const r=await fetch('./preview/Cloud-Touch.user.js',{cache:'no-store',credentials:'same-origin',redirect:'error'});if(!r.ok)throw Error('HTTP '+r.status);const source=await r.text();const version=validateScriptDownload(source,verified?release?.previewVersion:undefined,$('installed').value.trim());let configured=embedLayouts(source,preset?{...state.layouts,wow:null}:state.layouts);if(preset){const marker='const warriorPreset = null; // CLOUD_TOUCH_WARRIOR';if(!configured.includes(marker))throw Error('Update Cloud Touch to 1.1.215 for this layout.');configured=configured.replace(marker,'const warriorPreset = '+JSON.stringify(preset)+';');}const blob=new Blob([configured],{type:'application/octet-stream'});prepared={source:configured,blob,version};$('downloadScript').hidden=$('downloadScript').disabled=false;try{$('saveScript').disabled=!(navigator.share&&typeof File==='function'&&navigator.canShare?.({files:[new File([blob],'Cloud-Touch.user.js',{type:blob.type})]}));}catch{$('saveScript').disabled=true;}$('saveScript').hidden=$('saveScript').disabled;fileStatus('Cloud Touch '+version+(preset?.native?' · EUI controls':preset?' · Warrior bar with '+(12-preset.hidden.length)+' buttons':'')+' ready. '+($('saveScript').disabled?'Download the file, then move it in Files.':'Choose Share / Save to Files or download.')+' Back up the old file before replacing.');}catch(err){fileStatus('Could not prepare script: '+err.message);}finally{$('prepareScript').disabled=false;}});
+$('prepareScript').addEventListener('click',async()=>{const preset=warExport;clearPrepared();$('prepareScript').disabled=true;fileStatus('Fetching Cloud Touch…');try{const r=await fetch('./preview/Cloud-Touch.user.js',{cache:'no-store',credentials:'same-origin',redirect:'error'});if(!r.ok)throw Error('HTTP '+r.status);const source=await r.text();const version=validateScriptDownload(source,verified?release?.previewVersion:undefined,$('installed').value.trim());let configured=embedLayouts(source,preset?{...state.layouts,wow:null}:state.layouts);if(preset){const marker='const warriorPreset = null; // CLOUD_TOUCH_WARRIOR';if(!configured.includes(marker))throw Error('Update Cloud Touch to 1.1.216 for this layout.');configured=configured.replace(marker,'const warriorPreset = '+JSON.stringify(preset)+';');}const blob=new Blob([configured],{type:'application/octet-stream'});prepared={source:configured,blob,version};$('downloadScript').hidden=$('downloadScript').disabled=false;try{$('saveScript').disabled=!(navigator.share&&typeof File==='function'&&navigator.canShare?.({files:[new File([blob],'Cloud-Touch.user.js',{type:blob.type})]}));}catch{$('saveScript').disabled=true;}$('saveScript').hidden=$('saveScript').disabled;fileStatus('Cloud Touch '+version+(preset?.native?' · EUI controls':preset?' · Warrior bar with '+(12-preset.hidden.length)+' buttons':'')+' ready. '+($('saveScript').disabled?'Download the file, then move it in Files.':'Choose Share / Save to Files or download.')+' Back up the old file before replacing.');}catch(err){fileStatus('Could not prepare script: '+err.message);}finally{$('prepareScript').disabled=false;}});
 $('saveScript').addEventListener('click',async()=>{const p=currentPrepared();if(!p)return;try{await navigator.share({files:[new File([p.blob],'Cloud-Touch.user.js',{type:p.blob.type})]});fileStatus('Share sheet closed. Confirm the file was saved in the correct Userscripts folder.');}catch(err){fileStatus(err.name==='AbortError'?'Save canceled. You can try again or download.':'File sharing unavailable; use Download .user.js file.');}});
 $('downloadScript').addEventListener('click',()=>{const p=currentPrepared();if(!p)return;const url=URL.createObjectURL(p.blob),link=document.createElement('a');link.href=url;link.download='Cloud-Touch.user.js';document.body.append(link);link.click();link.remove();setTimeout(()=>URL.revokeObjectURL(url),60000);fileStatus('Download requested. Check Files → Downloads, then move the file into the Userscripts directory.');});
 $('backup').addEventListener('click',()=>download(state,'cloud-touch-companion-backup.json'));
@@ -100,10 +100,23 @@ $('verifyPaste').addEventListener('input',()=>{
  const partial=v.length>=12&&Object.keys(layouts).find(k=>layouts[k].startsWith(v));
  $('pasteResult').textContent=!v?'':exact?layoutName(exact)+' matches exactly.':partial?layoutName(partial)+' is missing '+(layouts[partial].length-v.length)+' characters at the end.':v.startsWith('CT1.')?'This is a Lab layout. Use Profiles in Cloud Touch Lab.':v.length+' characters. No exact match. Clear the field and copy again.';
 });
+const partKey='cloudtouch.eui.thumb16.lastCopy';
+function showCopyStep(n){
+  $('euiProgress').textContent=n?'Last copied here · '+n+' of 4. '+(n===4?'Activate part 4 in EUI to finish.':'Activate it in EUI before copying '+(n+1)+'.'):'Start with part 1. Activate each part before copying the next.';
+  for(let i=1;i<=4;i++)$('piece'+i+'Copy').classList.toggle('suggested',i===n+1);
+}
+let lastPart=0;
+try{const n=Number(localStorage.getItem(partKey));if(Number.isInteger(n)&&n>=1&&n<=4)lastPart=n;}catch{}
+showCopyStep(lastPart);
 for(const [id,code] of Object.entries(layouts)){
   $(id+'Copy').addEventListener('click',async()=>{
     const field=$('profileCode');field.value=code;field.hidden=true;
-    try{await navigator.clipboard.writeText(code);$('copyResult').textContent=layoutName(id)+' copied · '+code.length+' characters · ends in '+code.slice(-10);}
+    try{await navigator.clipboard.writeText(code);
+      if(id.startsWith('piece')){
+        const n=Number(id.slice(-1));showCopyStep(n);
+        try{localStorage.setItem(partKey,String(n));}catch{}
+      }
+      $('copyResult').textContent=layoutName(id)+' copied · '+code.length+' characters · ends in '+code.slice(-10);}
     catch{field.hidden=false;field.focus();field.select();$('copyResult').textContent='Select the entire code and tap Copy.';}
   });
 }

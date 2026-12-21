@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         Cloud Touch — WoW / FPS / Action RPG
 // @namespace    local.wow.touch
-// @version      1.1.215
+// @version      1.1.216
 // @description  Manual touch controller for WoW Forever, WoW Retail and Cyberpunk 2077 on GeForce NOW.
 // @match        https://play.geforcenow.com/*
 // @match        https://*.geforcenow.com/*
@@ -1206,6 +1206,53 @@ if(!g.claimed){if(Math.hypot(x-g.startX,y-g.startY)<swipeThreshold()||(isWoW()&&
     }else Object.assign(s,{leftHanded:false,autoRunButton:true,wowInteract:true});
     return true;
   }
+  // Keep the four known-good mobile imports available during a stream.
+  function createEuiCopy(host,onOpen){
+    const parts=["!EUI_TJvuZjUnq4)k9pq6GngBJ4PqcoxMCjKH4BsBFPJWwG1Ccjxjrbog(V3vs2GXK7Ai31PZ0MNaVsAL2VD)wTR2ENkc9NePIk48UdUtfG0BkjWpZwYyMpZXA827uEribmpjnNOgToJTmNKNENkeHZZfCfmdFp0igJOwqKKpD7N4uDIeVGygQpQuOOAQBIHOsgEdrc)ThmaLRbrxn6H0rtUtfJKe2JvchoonD89WMJwZVOFWaZ)2W962zWoJA0y5CI(8utBT45xPMVpLfgAuwxu55QIlARJEOzISLQZul(96uRMEEd2zmSq0sfziJ(LVGL5pP3WijG0EgPxXWkfnBVWGkpYLlL4HyPzZJr0mb)j6xiCF)bw1LdJA8HPK1A7aE2JExKsJZ(8bP2PhHkXthLt13lYjpriUWLyKQqSYm10Ju5J1HhnT1PlNntbJ0akIqPJF8JJsspcl6AK6aIGA08c)WbMyeiCLoNN6805Kz4Lm9qJI3AI8jC8uw1jRL96zfOEKiNiwXnQncTaVg(qzjkXMVsfAmZzXgdopNYNBh1Rdskw9ujoZiPcNMdIUMkjzwtThAYT38Hulwz2QNL4YdJgGUE8ZpCwi256I8TQ(sgZIhjgAQfdkWqcGqugvMXiwtzQqMtKULAnvNGl5D(54iNQQ35NmNwBivTKRemHCcm1(gps7bU5RnWqZa9gyov2dFTIRSL92p4OCmHA00ZnHwBBtP38Is3VH1MNzXX(neywxC3gcmljoWPOcS66A03cAkHuFprxiYnFnADj1nQZgGbp4SdrpiKlWmJXoLbhigvb5ra)uFiPqQ5pXXDgKA51DGW4xGAeBibvyWlZnU4BrocQjhx7u(3GEe(3rpcArpcFl0JaKJN)Vf7iOMDubiPVZpEj(rql(r34w8JUNYpsCEdQQKWSQ(E8CAMPidKCpJcnVwBEOPo9SR96UAPurEDRlU56UMQi4x7kJAUsGuPe83WrDidUd8vSohxekaqlwyYlBVo(8URY)iYO3XKX3VQ69RQArfFJxv5JO5wmoaXn15dt9zm0GGq(tLsrMYwoS4mlK13R(okBKDZROIqZOmn0QYwBX)gMftTT6oYQBi3zpXahymNT5j3m2z4u9rCiIcit3Mdua30Qiu77sPUVK0d9wKwvtF6(6YtpPLbNJ0oOtqIbsMkuQ0Dh1SdaTZm71Z0CDHTCFRUkiyMU4de68cnVBhlDvFmPWdaWvez1CcoWiEe8nsm1SLGbvL1yUngzFUgVE7Z1yVj2LRXlAGlvZ052UbSRbad7U5czownHhuty0E1e2Vk7A1sAPQt4JaX3zVGRySjLJEd3fw2ZzJnLBP(XvlOTQ7vzUjug74tA3O9N0aV9N0axY1gDn(U)4S9hh1FAl8ZcvVz87)OOv9lc0cR68syLVxlSY7uSQ7)RI1o9XzEhhpFCeuUF3MVn3eIsSuMrQEQhOCqjDbwUPvzM9qRAKz0SPwOZbaDS4BIPwatVNzlH)SUS8yGVRTMOLCMWwf0B(LX6yVzVpkhl)CAbzH5rRcrtXYHZNu7DQ((MAxu13dD(P9FBkemYwFEekdRmLe8kn7iB1uyEwHq(lUN(R(ZFf6O2VZ3JX(pUToNWjsmBBtB4Ix2iGGxHKs4ASRQ1oOpmEYT)24hsV8J7CiIj6RjSL4Eyc1kOfIu6csBm9BTN2ge)kGEvr1f2(ta84hs4uC4pCe2qXIBsXSVKk0RYeYckpNuXZm9dcvdU1YHL1dnQcdp9vw6HuzywDNmRhd9(qGirRxkcTP6B)W4dzZsfcMMwQsA2pwYX0Yg9mw32xpNgaAmuU)Lq(2SIelibzgZp59sTflpf0(sT9XJ8qRkaZovy68XLLwus4)(kHKLBMH7O8CbX26muHUgMV6EQsbBUljh9YfvFx9EusYFSKO0J5xXOzFoXwgpSuioqtXSBxuc5TDvyNXmrRMgeGCM)jrU7Vaa", "!EUI_TF12YTTnq0VO0HxejLGEswrY2JTItTOJN2xYarclHgiavaOyR4X)7Dxasis56zs6KotFOpjHdawSxp7YNVYuq(ktB4kPmD8vMbe7HDm4Nh2le4YAQL(8vM4cIcoNMxZmZEQsSVMvxELjNqRRvsdCIKCYmHGz2Y0S7UCQsjQvpkxqL01mnkHmsv92ZO6pQmCl3FPrKQMdIRYi7uCPfK60zFOC2Txzgs0mXhBap7MYYBwasI8KmAm(7bzE04xqByVLl42d)ZessY4xCsXRGOQuqys6kHZiJtiBa7(mb)BFJQrKbKv4XGZLs(c7qxZa3us3YaSPhXkWluIE2Ehn8kZrTKxPKl5FJjtZhJ7j3V9w1JgzSBLzhTIlx7Isdjuz1gLUuHVMsYaLmfFIpXn8vopb4hKmiIb7KtmBup2QnLSNSOrf7qlbulF38aWvSdR4suHsIcQkENqylNuXKwNKtW38S1ZcgbyNkDntFRm6xgMm(iW5iqAhGZqGbDaMaafyajQbW5kqBhSS1OaJZAwGcloVzbkO4IMfOqYgogtSCEZnuWLdkmxxjyVeIxH8Lq0QGCxlYXyvNJ9wrQK)ps9VAKkJSA)dpCSQkJCMF9XOu4iVrmkj6)cXOU(78St835fN4VZhDI)Ey2pdhEHNOlEaXyrpvJ6zkFLcJhljTlJ(VUNzSLAA1x805jK)SpspkZiYxp68GUeIhPhmORExtYzhM6HKYB(4TxE(fL94Q7cJS1VljkPHW(DXoA)CYggF9gRmUOj)C9eXUnu0SDhnLy5wbBUsA9Um8yyRSv)bRYY)6j7aCZ7nw1wOa6NH6bUuV8UNxB3it86uwd4c6tx0v7bhQFJZ1QhVZLd1E0LvALqGTCYiBu(0WbGTtHuHtSTCYEtOt1s7bW4DccqNkOgdVkaoSr6)oKX3xkFNzvXOd)CnTMdSmhzwIt7a)EUg8uFA2TLxoDY1ov54MtvcLlxIOBFTyY623kMSY)sV4y48M7sS2dne3D92MFN7mSjviFNRyZJHgXiFZupW5NcGgZi8HZ9PkHB0S(8twhoF8OoUVUVDiQJBeyx7HgOy7Hg4zdKj7UMlDHQiI1VaYmr(oMaQurhTG3)XZCiHx1Vm8C(LH3zKBztfJpdeIUhjyCyWOoRNQ0sWzcbT9ga91CdVNUfMYBbd614gfKuV95tjbaEE5NRuBxrTot8rGMb5r3lTnCYEe3yv)T8efyf31ZM3VoSdkwgMmAyBvys2am3jdemw)fNLmUdNrrUNl0ZNFbww1H(UWHUChtiAqnE4n16fkOAcp)LqlgJRzZdH6NKV)6NU8vjjE(Dq8NT(7VUO9gTIzWWFqsGuq11yNnFChAaAe8Tozacg7U1l3oPfTVk6tXDQOpV2PIdh0Wcc3zEphKh7Y2o0XnATpb40mWEn9I8LEOrRSqHZPh213EjBhvtTkTlMnW3WUhPHB6b3QUM3WaAWYslcw2G4GLnWBzUHQMZfIw3)WyxgMBuRqcqZ6qoqZ6J0OrEGqmmZxlkypypXTLs0yU7RqXJ(6OYO8GUp6yIdWE5hbWjQFSBnc10MUwjrTZs0Dib11p7cVpSZGIUJwoaXq67RvvuXILZ7IDVslQxSS0LMwVxFpvlpE)c)9BW)TBGP9yaPHpzhAJ5ivMiy6oDHsJiggKGvt1hwAPwZKvRGeDo1YUMceOg3xVwTxBu6x)9ECjmGKSIDJuCWROk4F3VHjVGxxZKEsz)d3EM0q9vBAwkW18e8kZNplA0e8rSGnTxZqpKgg)8ZsLElvGCugWPWWuihpn1LlmkYTWQPCHtCRRQ7QRZ9mavuJDQBU5(B6cpd7gEMRH2U1(VV9Ho))OTFurgnUFTJJSZhGQcg5hWzYl7tLnAGpPgVPV8S8ni0FJprVfS7NOJjBo7jLa12wovC52DkTT0ngyLahNankpz2l)f", "!EUI_TA12snooq0VOzkFlxW5jsizGfMbQeZqTpQyRyRfhjxsYdKHI)9T7wYoMaBvmvTpz5tl1Q7tFr9lxBMK(lU2iusz8SRnjP2dnC4ZU26A83cML9Y1MWjPkyFArb3S85862cEr21MXPSIcL0G7yA6Y6AUzpxZV)QVlKI9SMxq9VFWAUKTTMokGZA2i(nxgoDkCZttBugHfmeyJJGFeslO)fl)r2Y1OynV(ocCAA2T3T(QVDjOLW0NLFjmiAgU8aUC8SxjJzVQ1WrBE5ZwnBUvAwHxQPs90Q72aRddOFwOu6cuwyuATkNHwW3vGBoovinG)csg3l5oVncs3QSw1EqACV0n5SAWF(AYOzK(Zbbp2bgtGXoWE9eNAvnaEyAoziD7M8Oepy)UNG7(g(oli8mW(SCnl3Iuk4GezgLmJ02w4CC9cvTsJbNuTm4RtD0ujUmMwUfxMqmwG)UiFFuQKduh56anoVw87FZ0fBShQ5ivncrxuZmgrEh4iGozniVLl051CYz3P0OIMtwZqrbEl0LbmddnoGZrtAg5FoG793e5lRiT2Ekus6wRCol)XsTQvsHZZCe9jHsinUHLlShKHbbZOGoTTB3TZWT)T8la)96RKhoiBErfZ(cwnK7wmmpg8KFjmITIAqRybr9tSdgNMHDF37tQNG5V3SCv2BYQhGIj1NnUlLooIIpqQl4bBz6F(r3gWELNx3uXa2lkIkN2PKwh7sPeJsffqCIvWx2B7tjte3eLJ8KmoH2BAfCi31g3FSl41Sd(8RX9OBSAUS0wjJdCP38cHDU65l5IYkRmA6SEQy1PgKFRNGhMcj0Vdt1ARfsofoN09hjbxSbdQYskrkgOI1aneoY)Z3WFg7)zo(ZKzeHcI0ScbxA9uIl76i8fcnWr)C56SRwC(nKnFu4BRTOBZvBfoUV2cUjx3iWLoME(jpjUeJNbjhvcYl0Xpp3k(fVxj(0LYJlrLC2iVscjnmoTHj51Z)tBnmD45U1x)e4ZdKYUY7pPg7DRUo18NTCzX8Y58kHSiJT1aPMrjFaNDIthpP)ksc7VIKJxrOlho6nm3N3cpBMRtaJUwWWC(5QbG3lbamd0zYNas3NVduERHEUik4d31N3QgtbfqndckzvI8hLCJb6rjvso2clkCylSFW2ZBQzwo9w9h1)()OvFCQS7OubzSR2TIZQTvZzAFHUl1fEDJzSdqN4l)bu0cCL0Xh3AMyF3Barou6n5ojz0P7GUkxjZ(O3oGAzltxYTVprmSNnNCSUio0tHUtDjyR1O923bnE27iW1mrXkn4debgKUdx)GOaA9noW1JIG6A85XY511d7obUdMq30H5PtcBT6P3ah6G)Mw9KTcEqJM55IBF4hKb0kfwVOKupAC3jefe5KqVeyuAlLfMKU(2BwIqY(GrOZaAyA7Hvh9PWqFJ(Jc8EwCIJXjbBGqZdvC5gGYxDC)iCgXT0KvtDO3b2HMjSuULptLE8MKEV0py0F6tLHJ6FRmAevCCgqo)pPS3nlWCwjQ0PPBzL(H18tCb)xRCVALe4gFRdByunarHu029sdmfs)gVqyGQSd(avjecDp4WkpxMxPGSAT018HURZBTk8Uw1TRfmOMXwpSgBS7QALdE7ffefHcUeMNy5(g7b4K8sLwWXgVoLHbW)Qv(4cGJYELoXWP7pyHgouf6jtdbdbsCIBgUZOsxYQCAg)9IwzjxjX2bzKZGGNVBN4zU54y5xWzqIDgro4)3U9F4uBtZXEclL89hGMnhritYJmMqURU1K9KIe4sf7rR0CUdhDW4Ho4fAwPsUwuarTtN3lkTciURKlu73cuUFcqG)6sRHz0mD((MgU7uoVydhAHv8a(mNBKoQ8rGpduUPfQxO5OFYvbo13cXG6ORHAKRC184bnzDE8P04nLSgzKVVtfw(TbF6C1RUb5WQmbR(Q9nqDiguHhLQXjza)ZpN(R)l", "!EUI_TJv32jUnq4xL9fy3d2ydbXvHSqtojzdn42D7LcBHToXirTKxcHtE37mJmedXK2K0K2E2Ef2JfJM5B(MFKwFUPl77IcJuRuT7FUjGzxTqa)mRmphFnHB5Rp341LPH1viteMH3gNxMisIo30HXts0kdScFp2W8CHzUOq8lNDCSfu5aEb(jppM53l5fIZIH1c)nVoSsJyqU8U74fjtSRYfJaPHO0tY5gJmERWoS5AqmU7tY0lpopFeAxtDQUl7sUe3h6zHIpnNmmylNwATA1xLj2mvhFW388RKDQqMMzRe2Us4yWtKQuvai8iMQCozSkpCrDX3VwV0qyeOBDHuOSC0hnETyzW73Pbb5Kctl0l)SSqqyaIH6Lk3oXl(vProvMlTRqWlFjFLHSm3JNktseQ9C7HoVcLg8G0JZxKXvEo)koxgFtuwHUmnBefTC6drSbK7zgrgEgeapxSAQurOui7g3lJaRFI8oHZFbtfx4L84cDK4wBejkwxQSpSWo9jZmwRZrhC7h897xd)NKXb(eSmzrCUWHc6IKTELZkCIIYaVqjmgKgMjrmRfettoHV4cXmRZdCVFngbrbhX0L2RMDnxLkorNdbcvQtNjsdUdrG9zLliAxalLpxSGNa4SainoOkwpFk3IIQH0BeJiynXD2Mg8LDyiW(v7dBPk9ysynxHohA7dUkk6QlV(SF60iY0ni4m4XWrn5eK21b11etUkMAXkuT(0rKjWsXhjgkBk(ya9ihESB)7jn4WzkfJ0Wi0eNMwZb9zZ0fcWva4zq6OQ9vVCmpfq2JlaQnsL89zlQj5RzYCbSKhWohPajp7AQ96S1uREen1EHKb674yxnBMry)M6JD6VVWFtrRmGbMN)tNZhg0qoVt4(58uiSws)U58E)NnNp6DlNV1pw58hiL3BVu(USORgFXWr)F2(RpBV9tNT3Uvdz7oH7NT7)KD4Fbz7(SYfnKRhYui0(Ou9OxvQE07u79WdKQ7f84u9aMsR(HQ5UhYldzFBSB0Zq2sIf67JWwhwMJ)1T)RNwSH)hSUX)XtP99Pn7Yp2O4W3kf35TsXDFRu8rVvkU3BGIdrf716nqZ9ytSCvSOHJv93W8m7w3oOP62bnw3o8X1PBUf8lR89bkQ2qn0dma2(LFR1JPD)MlV0(jhB6jkD2qH2dnGXRFsIdoIYlzaJg690uxgAN7WglSVhSqQS9(SqNWMME4bw4bAp4)Vfw49in8sja2)fGXN)alhOr6E1yOi5aE6)KMGBGtyZgRnscW372Jczl0sLfS0tg(LOHxJaxHiFCLq3r3X8IBvTdCziRu(bhTZXrFgkXVZrvkbY3QpK7ZqhTQ0GhuWCV5rC6O2bqQPK6hlb0s1K5RuF0RhPNDR))mSNp63DJUCwuTe4NLAc3aWET87tXUE1VXWpZTC8Ufh5(sT7DCZxwJEHcQVaVCwc1vO6odXRQKj3isbJmIJoEsUUm5dr6Y4Sp8TXpo5LDknVAUqLAZUuNq1Plnw9C0jDIR4f9WA0U61vJp2IzK3b1oO)xaJxA14YMHPYXC4p71cJKHWFumxqyLbV(tdY4HcSkeReLs3zcA9PoHUYlUpUBjD3C7ujDVhoXLx3TL0Hc9eG2I99MkGcDr4FxKazjVCAKFlIrdwifbY1X3ufdarZK551fbDrW32pWqxdDi72ffIfOHWZLPQAKNa2TWzePmGa2QnpcwVWAbOgT(acGQa87VNkfAu8fdts3CKfsQFR6mOFUecEjf8L1lvnIIY8vWXrmTzhF9j47f8ezPrDK7gJXt9tfMPHxGY4fXtwWvQ2DCXwJls7a)a48ckOH3KBKQl06BG1x1NKAKxD6MVUDngQZksbIJbs5ACd3Cx5KT54I)5n2RQdwQqm)cYHi)es3HUtM1oMbDyMl524S1U4O78mpiPndzIWooao0yc83QeYlSsE(zZxOlSUY(qvybXvQ8V7)d"];
+    const key='cloudtouch.eui.thumb16.lastCopy';
+    const dock=make('section','eui-copy'),note=make('div'),row=make('div','fg-row');
+    dock.hidden=true;dock.setAttribute('aria-label','Right-thumb v16 codes');
+    note.setAttribute('role','status');
+    let last=0,busy=false;
+    try{const n=Number(localStorage.getItem(key));if(Number.isInteger(n)&&n>=1&&n<=4)last=n;}catch{}
+    const start=action('Copy EUI codes · v16',()=>{
+      if(profile!=='wow'||edit)return;
+      reset('eui-copy');panel.hidden=true;onOpen();dock.hidden=false;
+    });
+    start.setAttribute('aria-label','Copy EUI codes');
+    const buttons=parts.map((code,i)=>{
+      const n=i+1;
+      const button=action(String(n),async()=>{
+        if(busy||dock.hidden||profile!=='wow')return;
+        busy=true;
+        try{
+          await navigator.clipboard.writeText(code);
+          last=n;
+          try{localStorage.setItem(key,String(n));}catch{}
+          highlight();
+          note.textContent='Copied '+n+'/4 · Paste and activate in EUI';
+        }catch{
+          note.textContent='Copy failed. Retry or use the app’s EUI tab.';
+        }finally{busy=false;}
+      });
+      button.setAttribute('aria-label','Copy EUI part '+n);
+      row.append(button);return button;
+    });
+    const close=action('×',()=>{dock.hidden=true;});
+    close.setAttribute('aria-label','Close EUI codes');
+    row.append(close);dock.append(note,row);host.append(dock);
+    for(const type of ['pointerdown','pointermove','pointerup','pointercancel','touchstart','touchmove','touchend','touchcancel','click'])dock.addEventListener(type,e=>e.stopPropagation());
+    function highlight(){
+      buttons.forEach((b,i)=>b.classList.toggle('suggested',i===last));
+    }
+    highlight();
+    note.textContent=last?'Last copied '+last+'/4 · Tap a part to copy':'EUI v16 · Tap a part to copy';
+    function render(){
+      start.hidden=profile!=='wow';start.disabled=edit;
+      if(start.hidden||edit||!panel.hidden)dock.hidden=true;
+    }
+    return {start,render};
+  }
   function createForeverGuide(host,onLayout){
     let open=false,mini=false,right=false;
     const card=make('section','forever-guide'),title=make('strong'),detail=make('div'),info=make('div','fg-info');
@@ -1420,6 +1467,11 @@ if(!g.claimed){if(Math.hypot(x-g.startX,y-g.startY)<swipeThreshold()||(isWoW()&&
       :host(.wow-simple) .ctrl.ct-action.ct-painted,.panel .menu.ct-tile.ct-painted{background:transparent;border:1px solid #dfb771a8;box-shadow:none;opacity:1!important;border-radius:50%;overflow:hidden}
       .ct-painted .spell-outline{width:65%;height:65%;position:absolute;top:17.5%;left:17.5%;pointer-events:none;opacity:var(--spell-alpha,.72);filter:drop-shadow(0 1px 1px black)}
       .ct-action.held .spell-outline{opacity:1}
+      .eui-copy{position:absolute;pointer-events:auto;z-index:26;bottom:calc(6px + env(safe-area-inset-bottom));left:calc(8px + env(safe-area-inset-left));width:260px;padding:8px;background:#26292bf5;color:#fafafa;border:1px solid #a6abae;border-radius:14px;font:13px/1.35 system-ui;text-align:center}
+      .eui-copy .fg-row{margin-top:6px}
+      .eui-copy button.menu{margin:0;min-width:0;width:auto;height:44px;flex:1;padding:0;touch-action:manipulation;border:1px solid #85898e;border-radius:9px;font:600 17px system-ui;background:#40454b;color:white}
+      .eui-copy button.menu.suggested{background:#f0f2f4;color:#202326}
+      .eui-copy button:active{opacity:.7}
       .forever-guide{pointer-events:auto;position:absolute;z-index:9;top:calc(50px + env(safe-area-inset-top));left:calc(8px + env(safe-area-inset-left));width:min(326px,calc(100% - 16px - env(safe-area-inset-left) - env(safe-area-inset-right)));max-height:calc(100% - 58px - env(safe-area-inset-top) - env(safe-area-inset-bottom));overflow:auto;overscroll-behavior:contain;touch-action:pan-y;background:#171713fa;color:#fff4db;border:1px solid #ab8b52;border-radius:14px;padding:9px;font:14px/1.35 system-ui;overflow-wrap:anywhere;-webkit-text-size-adjust:100%;box-shadow:0 4px 14px #0008}
       @media(min-width:600px){.forever-guide:not(.fg-right){left:calc(9% + env(safe-area-inset-left))}}
       .forever-guide.fg-right{left:auto;right:calc(8px + env(safe-area-inset-right))}
@@ -1626,8 +1678,9 @@ if(!g.claimed){if(Math.hypot(x-g.startX,y-g.startY)<swipeThreshold()||(isWoW()&&
     window.addEventListener('pagehide',()=>{leaving();mirror?.close();});
     window.addEventListener('pageshow',returning);
     bar.append(power,eye,vehicleButton,pip,gear);bar.append(toolbarToggle);sh.append(bar);
-    panel=make('div','panel');panel.hidden=true;const head=make('div','line');head.append(make('h2','','Touch controls · v1.1.215'),iconButton('close','Close settings',()=>{panel.hidden=true;sync();}));panel.append(head);status=make('div','status');panel.append(status);
+    panel=make('div','panel');panel.hidden=true;const head=make('div','line');head.append(make('h2','','Touch controls · v1.1.216'),iconButton('close','Close settings',()=>{panel.hidden=true;sync();}));panel.append(head);status=make('div','status');panel.append(status);
     const profileLabel=make('label','','Game / control profile');const profileSelect=make('select');profileSelect.setAttribute('aria-label','Game / control profile');for(const [value,label] of [['wow','WoW Forever'],['wowretail','WoW Retail'],['cyberpunk','Cyberpunk 2077 — On foot'],['cyberdrive','Cyberpunk 2077 — Driving']]){const o=make('option','',label);o.value=value;profileSelect.append(o);}profileSelect.value=profile;profileLabel.append(profileSelect);panel.append(profileLabel);
+    const euiCopy=createEuiCopy(sh,sync);panel.append(euiCopy.start);
     const foreverGuide=createForeverGuide(sh,changed=>{
       if(changed){
         config=activeConfig();
@@ -1682,7 +1735,7 @@ if(!g.claimed){if(Math.hypot(x-g.startX,y-g.startY)<swipeThreshold()||(isWoW()&&
     visible=true;hud.hidden=false;layout();
 
     const done=iconButton('check','Finish editing',()=>{reset();edit=false;toolbarExpanded=false;hud.classList.remove('editing');layout();sync();});done.classList.add('toolbar-done');done.hidden=true;bar.append(done);
-    function sync(){syncUtilities();controls.ctUtilities.parentElement.hidden=!(profile==='wow'&&settings.ctNative&&settings.ctBar);actionEditor.render();foreverGuide.render();for(const refresh of sliderReadouts.values())refresh();refreshScaleEditor();root.classList.toggle('wow-native-ui',wowNativeUi());root.classList.toggle('cp-fade-extras',isCyber()&&settings.cpFadeExtras);syncToolbar();modeHint.textContent='Native touch · tap eye to resume';root.classList.toggle('settings-open',!panel.hidden);root.classList.toggle('cyber-simple',isCyber());
+    function sync(){euiCopy.render();syncUtilities();controls.ctUtilities.parentElement.hidden=!(profile==='wow'&&settings.ctNative&&settings.ctBar);actionEditor.render();foreverGuide.render();for(const refresh of sliderReadouts.values())refresh();refreshScaleEditor();root.classList.toggle('wow-native-ui',wowNativeUi());root.classList.toggle('cp-fade-extras',isCyber()&&settings.cpFadeExtras);syncToolbar();modeHint.textContent='Native touch · tap eye to resume';root.classList.toggle('settings-open',!panel.hidden);root.classList.toggle('cyber-simple',isCyber());
       const wow=isWoW(),nativeLook=wow&&settings.cameraMode==='native';
       wowSettings.hidden=!wow;foot.hidden=profile!=='cyberpunk';drive.hidden=profile!=='cyberdrive';
       controls.cameraMode.parentElement.hidden=!wow;

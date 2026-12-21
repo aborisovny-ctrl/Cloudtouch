@@ -1,5 +1,8 @@
 # Changelog
 
+## Companion 0.4.26 · Preview 1.1.216
+- Copy the four existing Right-thumb v16 codes directly in the WoW Forever overlay. The overlay and companion each remember the last successful copy on that device. EUI still handles the import.
+
 ## Companion 0.4.25 · Right-thumb v16 · Preview 1.1.215
 - Use graphite and silver for frames and touch controls. Reduce chat and XP width, group quests with a larger minimap and hide both duplicate cooldown rows. Action bar timers remain enabled.
 

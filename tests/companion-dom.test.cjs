@@ -34,14 +34,14 @@ test('mobile companion routes navigation, updates a preset, exports layout and r
   setGlobal('localStorage',{getItem:k=>storage.get(k)||null,setItem:(k,v)=>storage.set(k,v)});
   setGlobal('confirm',()=>true);
   setGlobal('requestAnimationFrame',fn=>{fn();return 1;});
-  setGlobal('fetch',async url=>url.includes('release.json')?{ok:true,json:async()=>({scriptVersion:'1.1.28',previewVersion:'1.1.215',appVersion:'0.4.25',channel:'stable',commit:'a'.repeat(40)})}:{ok:true,text:async()=>src});
+  setGlobal('fetch',async url=>url.includes('release.json')?{ok:true,json:async()=>({scriptVersion:'1.1.28',previewVersion:'1.1.216',appVersion:'0.4.26',channel:'stable',commit:'a'.repeat(40)})}:{ok:true,text:async()=>src});
   const originalURL=globalThis.URL;
   class MockURL extends originalURL{static createObjectURL(blob){downloaded=blob;return 'blob:test';}static revokeObjectURL(){}}
   setGlobal('URL',MockURL);
   setGlobal('setTimeout',()=>1);
   try{
     const core=pathToFileURL(path.resolve(__dirname,'../companion/core.mjs')).href;
-    const source=fs.readFileSync(path.join(__dirname,'../companion/app.mjs'),'utf8').replace("'./core.mjs'",JSON.stringify(core)).replace("import {build} from './build-info.mjs';","const build={appVersion:'0.4.25'};");
+    const source=fs.readFileSync(path.join(__dirname,'../companion/app.mjs'),'utf8').replace("'./core.mjs'",JSON.stringify(core)).replace("import {build} from './build-info.mjs';","const build={appVersion:'0.4.26'};");
     await import('data:text/javascript;base64,'+Buffer.from(source).toString('base64'));
     await Promise.resolve();await Promise.resolve();
     assert.equal(elements.play.hidden,false);assert.equal(elements.controls.hidden,true);
@@ -58,6 +58,7 @@ test('mobile companion routes navigation, updates a preset, exports layout and r
     for(let n=1;n<=4;n++){
       await elements['piece'+n+'Copy'].click();
       assert.equal(copied,fs.readFileSync(path.join(__dirname,'../presets/Forever-Thumb-v16-part'+n+'.txt'),'utf8'));
+      assert.ok(elements.euiProgress.textContent.includes(n+' of 4'));
       elements.verifyPaste.value=copied;await elements.verifyPaste.fire('input');assert.match(elements.pasteResult.textContent,/matches exactly/);
     }
     await elements.thumbPrepare.click();
@@ -85,7 +86,7 @@ test('mobile companion routes navigation, updates a preset, exports layout and r
     const file=await downloaded.text();
     assert.match(file,/const companionLayout = \{"wow":/);
     assert.match(file,/"jump":\{"position":\[90,77\]/);
-    assert.match(file,/@version\s+1\.1\.215/);
+    assert.match(file,/@version\s+1\.1\.216/);
     assert.equal(elements.downloadScript.hidden,false);assert.equal(elements.saveScript.hidden,true);
     assert.equal(elements.warPreview.children.length,12);
     await elements.warChoose.click();assert.equal(elements.warPreview.children.length,0);assert.equal(elements.warPrepare.disabled,true);

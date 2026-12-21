@@ -655,7 +655,7 @@ test('WoW starts in gameplay with a shared native-touch switch',()=>{
  assert.ok(source.includes('Native mouse / touch mode'));
 });
 
-test('Preview version visible and screen recovery removed',()=>{assert.ok(source.includes("Touch controls · v1.1.215"));for(const key of ['recoveryPanel','recoveryPill','createRecoveryBurst','resumeAttemptReady','findResume','navigator.wakeLock','prompt.click()','recoveryCheckSafe','session-blocked'])assert.ok(!source.includes(key),key);for(const profile of names){const {api}=boot(profile,{autoResume:true,keepScreenAwake:true});assert.ok(!('autoResume' in api.settings));assert.ok(!('keepScreenAwake' in api.settings));}});
+test('Preview version visible and screen recovery removed',()=>{assert.ok(source.includes("Touch controls · v1.1.216"));for(const key of ['recoveryPanel','recoveryPill','createRecoveryBurst','resumeAttemptReady','findResume','navigator.wakeLock','prompt.click()','recoveryCheckSafe','session-blocked'])assert.ok(!source.includes(key),key);for(const profile of names){const {api}=boot(profile,{autoResume:true,keepScreenAwake:true});assert.ok(!('autoResume' in api.settings));assert.ok(!('keepScreenAwake' in api.settings));}});
 
 test('WoW Forever, Retail and Cyberpunk modes are selectable; retired selection safely falls back',()=>{for(const p of ['starfield','witcher','standard']){const {api,storage}=boot(p);assert.equal(api.profile,'wow');assert.equal(storage.get('cloud-touch-profile-v110'),'wow');assert.deepEqual(Object.keys(api.configs),names);}assert.ok(source.includes("[['wow','WoW Forever'],['wowretail','WoW Retail'],['cyberpunk','Cyberpunk 2077 — On foot'],['cyberdrive','Cyberpunk 2077 — Driving']]"));});
 
@@ -1310,4 +1310,22 @@ test('Right-thumb utilities send single shortcuts and dismiss on selection, outs
  assert.equal(shade.hidden,true);fire(menu,'click');api.reset();assert.equal(shade.hidden,true);
  fire(byLabel('Touch settings'),'click');const profile=byLabel('Game / control profile');profile.value='wowretail';fire(profile,'change');
  fire(byLabel('Close settings'),'click');assert.equal(bag.hidden,true);
+});
+
+test('EUI dock copies exact mobile codes only on request and supports retries',async()=>{
+ const {window,storage,byLabel,fire}=mountedOverlay({ctNative:true});
+ const dock=byLabel('Right-thumb v16 codes'),start=byLabel('Copy EUI codes');
+ const clicks=[];window.navigator.clipboard={writeText:async v=>{clicks.push(v);}};
+ assert.equal(dock.hidden,true);fire(start,'click');assert.equal(dock.hidden,false);
+ assert.equal(clicks.length,0);
+ for(const n of [1,1,2,3,4]){
+   fire(byLabel('Copy EUI part '+n),'click');await new Promise(resolve=>setImmediate(resolve));
+   assert.equal(clicks.at(-1),fs.readFileSync(path.join(__dirname,'../presets/Forever-Thumb-v16-part'+n+'.txt'),'utf8'));
+   assert.equal(storage.get('cloudtouch.eui.thumb16.lastCopy'),String(n));
+ }
+ window.navigator.clipboard.writeText=async()=>{throw Error('unavailable');};
+ fire(byLabel('Copy EUI part 1'),'click');await new Promise(resolve=>setImmediate(resolve));
+ assert.match(dock.children[0].textContent,/failed/);
+ assert.equal(storage.get('cloudtouch.eui.thumb16.lastCopy'),'4');
+ fire(byLabel('Close EUI codes'),'click');assert.equal(dock.hidden,true);
 });
