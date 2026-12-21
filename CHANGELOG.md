@@ -1,5 +1,8 @@
 # Changelog
 
+## Companion 0.4.23 · Right-thumb v14 import recovery
+- Add four independently compressed module imports, length and suffix checks, and a local paste comparison. Full v14 and the gameplay script are unchanged.
+
 ## Companion 0.4.22 · Right-thumb v14
 - Put up to 12 timed buffs and 16 debuffs on either side of the toolbar. Track Flurry and Enrage beside Utility. Keep gameplay script 1.1.214.
 

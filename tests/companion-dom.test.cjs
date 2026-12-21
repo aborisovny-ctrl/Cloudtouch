@@ -34,14 +34,14 @@ test('mobile companion routes navigation, updates a preset, exports layout and r
   setGlobal('localStorage',{getItem:k=>storage.get(k)||null,setItem:(k,v)=>storage.set(k,v)});
   setGlobal('confirm',()=>true);
   setGlobal('requestAnimationFrame',fn=>{fn();return 1;});
-  setGlobal('fetch',async url=>url.includes('release.json')?{ok:true,json:async()=>({scriptVersion:'1.1.28',previewVersion:'1.1.214',appVersion:'0.4.22',channel:'stable',commit:'a'.repeat(40)})}:{ok:true,text:async()=>src});
+  setGlobal('fetch',async url=>url.includes('release.json')?{ok:true,json:async()=>({scriptVersion:'1.1.28',previewVersion:'1.1.214',appVersion:'0.4.23',channel:'stable',commit:'a'.repeat(40)})}:{ok:true,text:async()=>src});
   const originalURL=globalThis.URL;
   class MockURL extends originalURL{static createObjectURL(blob){downloaded=blob;return 'blob:test';}static revokeObjectURL(){}}
   setGlobal('URL',MockURL);
   setGlobal('setTimeout',()=>1);
   try{
     const core=pathToFileURL(path.resolve(__dirname,'../companion/core.mjs')).href;
-    const source=fs.readFileSync(path.join(__dirname,'../companion/app.mjs'),'utf8').replace("'./core.mjs'",JSON.stringify(core)).replace("import {build} from './build-info.mjs';","const build={appVersion:'0.4.22'};");
+    const source=fs.readFileSync(path.join(__dirname,'../companion/app.mjs'),'utf8').replace("'./core.mjs'",JSON.stringify(core)).replace("import {build} from './build-info.mjs';","const build={appVersion:'0.4.23'};");
     await import('data:text/javascript;base64,'+Buffer.from(source).toString('base64'));
     await Promise.resolve();await Promise.resolve();
     assert.equal(elements.play.hidden,false);assert.equal(elements.controls.hidden,true);
@@ -54,6 +54,12 @@ test('mobile companion routes navigation, updates a preset, exports layout and r
     assert.equal(copied,fs.readFileSync(path.join(__dirname,'../presets/Forever-Thumb-v11.txt'),'utf8'));
     await elements.thumbCopy.click();
     assert.equal(copied,fs.readFileSync(path.join(__dirname,'../presets/Forever-Thumb-v14.txt'),'utf8'));
+    elements.verifyPaste.value=copied.slice(0,-24);await elements.verifyPaste.fire('input');assert.match(elements.pasteResult.textContent,/missing 24/);
+    for(let n=1;n<=4;n++){
+      await elements['piece'+n+'Copy'].click();
+      assert.equal(copied,fs.readFileSync(path.join(__dirname,'../presets/Forever-Thumb-v14-part'+n+'.txt'),'utf8'));
+      elements.verifyPaste.value=copied;await elements.verifyPaste.fire('input');assert.match(elements.pasteResult.textContent,/matches exactly/);
+    }
     await elements.thumbPrepare.click();
     for(let i=0;i<8;i++)await Promise.resolve();
     await elements.downloadScript.click();
@@ -107,7 +113,7 @@ test('All Forever exports include the EUI 10.2.1 profile registry and omit accou
   // EllesmereGaming/EllesmereUI @ 9d2e334e, EllesmereUI_Profiles.lua ADDON_DB_MAP.
   const source=fs.readFileSync(path.join(__dirname,'../companion/app.mjs'),'utf8');
   const codes=source.match(/!EUI_[A-Za-z0-9()]+/g);
-  assert.equal(codes.length,4);
+  assert.equal(codes.length,8);
   for(const [index,code] of codes.entries()){
     const bytes=[];
     let bits=0,count=0;
@@ -118,6 +124,12 @@ test('All Forever exports include the EUI 10.2.1 profile registry and omit accou
     }
     const decoded=require('node:zlib').inflateRawSync(Buffer.from(bytes)).toString();
     assert.ok(decoded.includes('Ks6:clients7:forever'));
+    if(index>=4){
+      assert.ok(code.length<2000);
+      assert.match(decoded,/partialImportT/);
+      assert.equal(code,fs.readFileSync(path.join(__dirname,'../presets/Forever-Thumb-v14-part'+(index-3)+'.txt'),'utf8'));
+      continue;
+    }
     assert.doesNotMatch(decoded,/partialImport|blizzSkinGlobals|fullExport|abSpells|clickCast/);
     for(const suffix of 'ActionBars Nameplates UnitFrames CooldownManager ResourceBars RaidFrames AuraBuffReminders QoL DragonRiding Bags Friends MythicTimer QuestTracker Minimap DamageMeters Chat DataBars Quickdraw'.split(' ')){
       assert.ok(decoded.includes('EllesmereUI'+suffix+'{'),suffix);
