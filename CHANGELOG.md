@@ -1,5 +1,8 @@
 # Changelog
 
+## Companion 0.4.24 · Right-thumb v15
+- Prioritize the four short imports. Anchor the spell and item rows from bottom center, start slot 1 at bottom right, shift the clock below the stream warning, align XP to chat, and separate quests from buffs. Gameplay script unchanged.
+
 ## Companion 0.4.23 · Right-thumb v14 import recovery
 - Add four independently compressed module imports, length and suffix checks, and a local paste comparison. Full v14 and the gameplay script are unchanged.
 

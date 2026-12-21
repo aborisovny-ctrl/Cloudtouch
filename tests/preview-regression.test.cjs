@@ -1248,7 +1248,7 @@ test('EUI controls retain Esc, movement and the saved spell layout without dupli
 });
 test('EUI right-thumb grid clears central frames, quests, bottom menus and right controls',()=>{
  for(const [w,h,inset] of [[1360,640,48],[1376,640,0],[1432,667,48],[1680,720,48]]){
-  const x=w-342,y=h/2+64,width=4*(62+10)+3*4,height=3*(62+10)+2*4;
+  const x=w/2+344,y=h-248,width=4*(62+10)+3*4,height=3*(62+10)+2*4;
   assert.ok(x-width/2>w/2+177);
   assert.ok(y-height/2>202);
   assert.ok(y+height/2<h-108);
@@ -1266,18 +1266,19 @@ test('Right-thumb keeps the central view clear with all lower frames visible',()
   }
   place('center',0,h/2,360,240);
   place('chat',-w/2+286,h-111,380,158);
-  place('xp',-w/2+248,h-241,404,14);
+  place('xp',-w/2+286,h-226,380,12);
   place('meter',-w/2+374,h-292,152,76);
   // EUI adds 8 to each circular icon. Include every row and the toolbar gap.
   place('toolbar',0,h-28,80,56);
-  place('debuffs',-116.5,h-86,145,148);
-  place('buffs',108.5,h-61,129,98);
+  place('debuffs',-116.5,h-100,145,148);
+  place('buffs',108.5,h-75,129,98);
   place('Warrior procs',214,22,63,30);
-  place('quests',w/2-361,h-97,274,174);
+  place('quests',w/2-335,h-97,242,174);
   place('map',w/2-98,h-101,168,168);
-  place('action',w/2-342,h/2-64,300,224);
-  place('bag',w/2-304,82,64,64);place('menu',w/2-228,82,64,64);
-  place('potion',w/2-456,82,64,64);place('food',w/2-380,82,64,64);
+  place('action',344,248,300,224);
+  const scale=Math.min(w/1360,h/640);
+  for(const [id,x] of [['bag',376],['menu',452]])place(id,x*scale,h/2-238*scale,66*scale,66*scale);
+  place('potion',230,84,64,64);place('food',306,84,64,64);
   place('stance',-276,40,160,50);place('pet bar',-254,102,133,52);
   place('focus',-250,151,130,34);
   for(const x of [-94,94]){
