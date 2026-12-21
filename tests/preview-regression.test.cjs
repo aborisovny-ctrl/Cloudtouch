@@ -1274,6 +1274,7 @@ test('Right-thumb keeps the central view clear with all lower frames visible',()
   place('map',w/2-98,h-101,168,168);
   place('action',w/2-342,h/2-64,300,224);
   place('bags',w/2-169,54,338,108);
+  place('potion',w/2-456,82,64,64);place('food',w/2-380,82,64,64);
   place('stance',-276,40,160,50);place('pet bar',-254,102,133,52);
   place('focus',-250,151,130,34);
   for(const x of [-94,94]){
