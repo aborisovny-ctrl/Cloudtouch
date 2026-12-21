@@ -655,7 +655,7 @@ test('WoW starts in gameplay with a shared native-touch switch',()=>{
  assert.ok(source.includes('Native mouse / touch mode'));
 });
 
-test('Preview version visible and screen recovery removed',()=>{assert.ok(source.includes("Touch controls · v1.1.211"));for(const key of ['recoveryPanel','recoveryPill','createRecoveryBurst','resumeAttemptReady','findResume','navigator.wakeLock','prompt.click()','recoveryCheckSafe','session-blocked'])assert.ok(!source.includes(key),key);for(const profile of names){const {api}=boot(profile,{autoResume:true,keepScreenAwake:true});assert.ok(!('autoResume' in api.settings));assert.ok(!('keepScreenAwake' in api.settings));}});
+test('Preview version visible and screen recovery removed',()=>{assert.ok(source.includes("Touch controls · v1.1.212"));for(const key of ['recoveryPanel','recoveryPill','createRecoveryBurst','resumeAttemptReady','findResume','navigator.wakeLock','prompt.click()','recoveryCheckSafe','session-blocked'])assert.ok(!source.includes(key),key);for(const profile of names){const {api}=boot(profile,{autoResume:true,keepScreenAwake:true});assert.ok(!('autoResume' in api.settings));assert.ok(!('keepScreenAwake' in api.settings));}});
 
 test('WoW Forever, Retail and Cyberpunk modes are selectable; retired selection safely falls back',()=>{for(const p of ['starfield','witcher','standard']){const {api,storage}=boot(p);assert.equal(api.profile,'wow');assert.equal(storage.get('cloud-touch-profile-v110'),'wow');assert.deepEqual(Object.keys(api.configs),names);}assert.ok(source.includes("[['wow','WoW Forever'],['wowretail','WoW Retail'],['cyberpunk','Cyberpunk 2077 — On foot'],['cyberdrive','Cyberpunk 2077 — Driving']]"));});
 
@@ -1247,11 +1247,40 @@ test('EUI controls retain Esc, movement and the saved spell layout without dupli
  assert.equal(reloaded.activeConfig().filter(c=>c[0].startsWith('ctslot')).length,11);
 });
 test('EUI right-thumb grid clears central frames, quests, bottom menus and right controls',()=>{
- for(const [w,h,inset] of [[1376,640,0],[1432,667,48],[1680,720,48]]){
+ for(const [w,h,inset] of [[1360,640,48],[1376,640,0],[1432,667,48],[1680,720,48]]){
   const x=w-342,y=h/2+64,width=4*(62+10)+3*4,height=3*(62+10)+2*4;
   assert.ok(x-width/2>w/2+177);
   assert.ok(y-height/2>202);
   assert.ok(y+height/2<h-108);
   assert.ok(x+width/2<inset+(w-2*inset)*.94-48);
+ }
+});
+test('Right-thumb v8 keeps the central view clear with all lower frames visible',()=>{
+ for(const [w,h] of [[1360,640],[1376,640],[1432,667],[1680,720]]){
+  const boxes=[];
+  function place(name,x,y,width,height){
+   const a=x-width/2,b=x+width/2,c=y-height/2,d=y+height/2;
+   assert.ok(c>=0&&d<=h&&a>=-w/2&&b<=w/2,name);
+   for(const [id,l,r,low,high] of boxes)assert.ok(a>=r||b<=l||c>=high||d<=low,name+' overlaps '+id);
+   boxes.push([name,a,b,c,d]);
+  }
+  place('center',0,h/2,360,240);
+  place('chat',-w/2+286,h-111,380,158);
+  place('xp',-w/2+248,h-241,404,14);
+  place('meter',-w/2+374,h-292,152,76);
+  place('debuffs',-121,h-58,154,80);
+  place('buffs',110,h-105,132,186);
+  place('quests',w/2-361,h-97,274,174);
+  place('map',w/2-98,h-101,168,168);
+  place('action',w/2-342,h/2-64,300,224);
+  place('bags',w/2-169,54,338,108);
+  place('stance',-276,40,160,50);place('pet bar',-254,102,133,52);
+  place('focus',-250,151,130,34);
+  for(const x of [-94,94]){
+   place('health',x,130,166,34);place('secondary',x,166,100,24);
+   place('power or cast',x,100,166,17);
+  }
+  place('swing',-94,86,166,5);
+  place('cooldowns',0,60,9*39-3,36);place('utility',0,22,10*35-3,32);
  }
 });
