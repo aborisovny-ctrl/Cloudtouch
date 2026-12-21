@@ -1,5 +1,8 @@
 # Changelog
 
+## Companion 0.4.18 · Right-thumb v10
+- Remove the quest tracker background, border and divider. Show the scrollbar on hover. Lower chat opacity from 69% to 22% and soften the tabs. Retain size 14 and gameplay 1.1.213.
+
 ## Companion 0.4.17 · Right-thumb v9 · Gameplay 1.1.213
 - Match chat and quest tracker at size 14 with translucent slate gradients, soft brass lines and teal accents. Keep v8 geometry and controls. Existing Right-thumb users can import the new EUI profile alone.
 
