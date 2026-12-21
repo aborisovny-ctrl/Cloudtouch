@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         Cloud Touch — WoW / FPS / Action RPG
 // @namespace    local.wow.touch
-// @version      1.1.210
+// @version      1.1.211
 // @description  Manual touch controller for WoW Forever, WoW Retail and Cyberpunk 2077 on GeForce NOW.
 // @match        https://play.geforcenow.com/*
 // @match        https://*.geforcenow.com/*
@@ -579,8 +579,13 @@
   }
   const warriorPreset = null; // CLOUD_TOUCH_WARRIOR
   function applyWarrior(target,preset){
-    if(!preset||!Number.isSafeInteger(preset.revision)||preset.revision<=(target.ctRevision||0)||![0,2,3,4,6].includes(preset.cols)||!Array.isArray(preset.hidden)||preset.hidden.some(i=>!Number.isInteger(i)||i<0||i>=12)||new Set(preset.hidden).size>=12)return false;
-    enableWarrior(target);target.ctRevision=preset.revision;target.ctCols=preset.cols;
+    if(!preset||!Number.isSafeInteger(preset.revision)||preset.revision<=(target.ctRevision||0))return false;
+    if(preset.native===true){
+      enableWarrior(target);target.ctRevision=preset.revision;target.ctNative=true;
+      return true;
+    }
+    if(![0,2,3,4,6].includes(preset.cols)||!Array.isArray(preset.hidden)||preset.hidden.some(i=>!Number.isInteger(i)||i<0||i>=12)||new Set(preset.hidden).size>=12)return false;
+    enableWarrior(target);target.ctNative=false;target.ctRevision=preset.revision;target.ctCols=preset.cols;
     target.ctHidden=Object.fromEntries(preset.hidden.map(i=>[i,true]));if(!Array.isArray(target.ctOrder))target.ctOrder=[];
     reflowSkills(target);
     return true;
@@ -593,7 +598,7 @@
       if(settings.ctBar){
         const backup=settings.ctBackup;
         if(backup){for(const k of ['positions','controlScales','leftHanded','wowInteract','autoRunButton','foreverUndo']){if(backup[k]==null)delete settings[k];else settings[k]=backup[k];}}
-        delete settings.ctBackup;settings.ctBar=false;
+        delete settings.ctBackup;settings.ctBar=false;settings.ctNative=false;
       }else{
         enableWarrior(settings);
       }
@@ -613,6 +618,11 @@
       select.addEventListener('change',()=>changed(select.value));line.append(select);parent.append(line);return select;
     }
     host.append(button,quick,instruction,list,fields,more,hint);fields.append(selected);
+    const nativeBar=action('Use EUI spells',()=>{
+      reset('action-bar');enableWarrior(settings);settings.ctNative=!settings.ctNative;
+      editing=false;refresh();
+    });
+    host.insertBefore(nativeBar,quick);
     const mode=picker('Input',[['key','Keyboard · test first'],['pad','Controller']],v=>{settings.ctPad=v==='pad';refresh();});
     const grid=picker('Arrangement',[[2,'Compact · all active'],[0,'Circular'],[4,'4 columns'],[3,'3 columns'],[6,'6 columns']],v=>{settings.ctCols=Number(v);align();});
     const size=picker('Size',[[.8,'Small'],[1,'Standard'],[1.2,'Large']],v=>{settings.ctSize=Number(v);align();});
@@ -658,9 +668,13 @@
     function render(){
       host.hidden=profile!=='wow';if(host.hidden)return;
       paintOpacity();
-      button.textContent=settings.ctBar?'Disable Warrior bar':'Enable Warrior bar & Esc';
+      const native=settings.ctBar&&settings.ctNative===true;
+      nativeBar.textContent=native?'Use Cloud Touch spells':'Use EUI spells';
+      for(const el of [quick,instruction,list,more])el.hidden=native;
+      hint.textContent=native?'Tap the WoW action bar directly. Your Cloud Touch spell layout is saved.':'Test your keys before hiding the WoW bars.';
+      button.textContent=native?'Disable Warrior controls & Esc':settings.ctBar?'Disable Warrior bar':'Enable Warrior bar & Esc';
       mode.value=settings.ctPad?'pad':'key';grid.value=String(settings.ctCols||0);size.value=String(settings.ctSize||1);
-      key.disabled=!!settings.ctPad;fields.hidden=!editing;toggleEdit.textContent=editing?'Done editing':'Edit keys & order';showAll.disabled=activeSlots().length===12;key.value=slotKey(index);name.value=settings.ctNames?.[index]||'';name.placeholder=warrior[artIndex(index)][0];
+      key.disabled=!!settings.ctPad;fields.hidden=native||!editing;toggleEdit.textContent=editing?'Done editing':'Edit keys & order';showAll.disabled=activeSlots().length===12;key.value=slotKey(index);name.value=settings.ctNames?.[index]||'';name.placeholder=warrior[artIndex(index)][0];
       art.value=String(artIndex(index));
       const ids=activeSlots(),at=ids.indexOf(index);
       earlier.disabled=at<=0;later.disabled=at<0||at===ids.length-1;
@@ -709,7 +723,7 @@
   const wowMenuChords=[mn('shoulders','shoulders','Hold LB + RB',39,91,44,'LB'),mn('triggers','triggers','Hold LT + RT',58,91,44,'RT')];
   const wowShortcuts=[mn('bag','shortcut:1','Backpack',20,32,54,'grid'),mn('quest','shortcut:12','Quest tracker',50,32,54,'flag'),mn('chat','shortcut:13','Chat',80,32,54,'menu'),mn('buffs','shortcut:3','Buffs',20,70,54,'heal'),mn('prevset','shortcut:14','Previous ability set',50,70,54,'left'),mn('nextset','shortcut:15','Next ability set',80,70,54,'right')];
   const essentialIds={wow:['move','look','jump','interact','autorun','ctesc',...slotIDs],wowretail:['move','look','jump','interact','autorun'],cyberpunk:['move','look','cp_aim','cp_jump','cp_use','cp_dash','cp_crouch','cp_sprint','cp_scan','cp_gadget','cp_weapon','cp_heal','cp_menu','cp_view'],cyberdrive:['move','look','cd_combined','cd_handbrake','cd_exit','cd_camera','cd_menu','cd_view']};
-  function activeConfig(){if(menuMode)return [];if(profile==='cyberpunk'&&contextMode==='loot')return [];if(profile==='cyberpunk'&&contextMode==='radial')return cyberpunk.filter(c=>c[0]==='cp_weapon');const rows=(configs[profile]||[]).filter(c=>essentialIds[profile]?.includes(c[0])&&(c[1]!=='act'||settings.ctBar)&&(!slotIDs.includes(c[0])||activeSlots().includes(slotIDs.indexOf(c[0])))).map(c=>c[7]?c.map((v,i)=>i===7?false:v):c);if(profile==='cyberpunk'&&(settings.cpFireAlways||settings.cpDoubleTapFire===false))rows.push(cpFireControl.map((v,i)=>i===7?false:v));return rows;}
+  function activeConfig(){if(menuMode)return [];if(profile==='cyberpunk'&&contextMode==='loot')return [];if(profile==='cyberpunk'&&contextMode==='radial')return cyberpunk.filter(c=>c[0]==='cp_weapon');const rows=(configs[profile]||[]).filter(c=>essentialIds[profile]?.includes(c[0])&&(c[1]!=='act'||settings.ctBar)&&(!slotIDs.includes(c[0])||(!settings.ctNative&&activeSlots().includes(slotIDs.indexOf(c[0]))))).map(c=>c[7]?c.map((v,i)=>i===7?false:v):c);if(profile==='cyberpunk'&&(settings.cpFireAlways||settings.cpDoubleTapFire===false))rows.push(cpFireControl.map((v,i)=>i===7?false:v));return rows;}
   function nativeSurfaceMode(){return !visible||menuMode||contextMode==='loot'||wowNativeUi();}
   const allConfig=[...new Map([...Object.entries(configs).flatMap(([p,rows])=>rows.filter(c=>essentialIds[p].includes(c[0]))),cpFireControl].map(a=>[a[0],a])).values()];
   config=activeConfig();
@@ -1234,6 +1248,10 @@ if(!g.claimed){if(Math.hypot(x-g.startX,y-g.startY)<swipeThreshold()||(isWoW()&&
         i===4?'Jump A · Interact '+labels[interactIndex()]:
         i===5&&settings.ctBar?activeSlots().map(i=>slotLabel(i)).join(' / '):'';
       if(settings.ctBar&&i===2){detail.textContent='Warrior bar active. Use Move controls to position individual buttons. Disable the bar to restore the previous layout.';info.textContent=activeSlots().length+' abilities · right thumb';}
+      if(settings.ctBar&&settings.ctNative&&(i===2||i===5)){
+        detail.textContent='Import Right-thumb v7 in EUI and tap spells on Action Bar 1.';
+        info.textContent='Cloud Touch controls movement and Esc.';
+      }
       info.hidden=mini||!info.textContent;
     }
     return {start,render};
@@ -1558,7 +1576,7 @@ if(!g.claimed){if(Math.hypot(x-g.startX,y-g.startY)<swipeThreshold()||(isWoW()&&
     window.addEventListener('pagehide',()=>{leaving();mirror?.close();});
     window.addEventListener('pageshow',returning);
     bar.append(power,eye,vehicleButton,pip,gear);bar.append(toolbarToggle);sh.append(bar);
-    panel=make('div','panel');panel.hidden=true;const head=make('div','line');head.append(make('h2','','Touch controls · v1.1.210'),iconButton('close','Close settings',()=>{panel.hidden=true;sync();}));panel.append(head);status=make('div','status');panel.append(status);
+    panel=make('div','panel');panel.hidden=true;const head=make('div','line');head.append(make('h2','','Touch controls · v1.1.211'),iconButton('close','Close settings',()=>{panel.hidden=true;sync();}));panel.append(head);status=make('div','status');panel.append(status);
     const profileLabel=make('label','','Game / control profile');const profileSelect=make('select');profileSelect.setAttribute('aria-label','Game / control profile');for(const [value,label] of [['wow','WoW Forever'],['wowretail','WoW Retail'],['cyberpunk','Cyberpunk 2077 — On foot'],['cyberdrive','Cyberpunk 2077 — Driving']]){const o=make('option','',label);o.value=value;profileSelect.append(o);}profileSelect.value=profile;profileLabel.append(profileSelect);panel.append(profileLabel);
     const foreverGuide=createForeverGuide(sh,changed=>{
       if(changed){

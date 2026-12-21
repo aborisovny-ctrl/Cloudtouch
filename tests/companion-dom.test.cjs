@@ -34,14 +34,14 @@ test('mobile companion routes navigation, updates a preset, exports layout and r
   setGlobal('localStorage',{getItem:k=>storage.get(k)||null,setItem:(k,v)=>storage.set(k,v)});
   setGlobal('confirm',()=>true);
   setGlobal('requestAnimationFrame',fn=>{fn();return 1;});
-  setGlobal('fetch',async url=>url.includes('release.json')?{ok:true,json:async()=>({scriptVersion:'1.1.28',previewVersion:'1.1.210',appVersion:'0.4.14',channel:'stable',commit:'a'.repeat(40)})}:{ok:true,text:async()=>src});
+  setGlobal('fetch',async url=>url.includes('release.json')?{ok:true,json:async()=>({scriptVersion:'1.1.28',previewVersion:'1.1.211',appVersion:'0.4.15',channel:'stable',commit:'a'.repeat(40)})}:{ok:true,text:async()=>src});
   const originalURL=globalThis.URL;
   class MockURL extends originalURL{static createObjectURL(blob){downloaded=blob;return 'blob:test';}static revokeObjectURL(){}}
   setGlobal('URL',MockURL);
   setGlobal('setTimeout',()=>1);
   try{
     const core=pathToFileURL(path.resolve(__dirname,'../companion/core.mjs')).href;
-    const source=fs.readFileSync(path.join(__dirname,'../companion/app.mjs'),'utf8').replace("'./core.mjs'",JSON.stringify(core)).replace("import {build} from './build-info.mjs';","const build={appVersion:'0.4.14'};");
+    const source=fs.readFileSync(path.join(__dirname,'../companion/app.mjs'),'utf8').replace("'./core.mjs'",JSON.stringify(core)).replace("import {build} from './build-info.mjs';","const build={appVersion:'0.4.15'};");
     await import('data:text/javascript;base64,'+Buffer.from(source).toString('base64'));
     await Promise.resolve();await Promise.resolve();
     assert.equal(elements.play.hidden,false);assert.equal(elements.controls.hidden,true);
@@ -50,6 +50,12 @@ test('mobile companion routes navigation, updates a preset, exports layout and r
     let copied='';navigator.clipboard={writeText:async v=>{copied=v;}};
     await elements.testCopy.click();assert.match(copied,/^!EUI_/);const testProfile=copied;
     await elements.hideCopy.click();assert.match(copied,/^!EUI_/);assert.notEqual(copied,testProfile);
+    await elements.thumbCopy.click();
+    assert.equal(copied,fs.readFileSync(path.join(__dirname,'../presets/Forever-Thumb-v7.txt'),'utf8'));
+    await elements.thumbPrepare.click();
+    for(let i=0;i<8;i++)await Promise.resolve();
+    await elements.downloadScript.click();
+    assert.match(await downloaded.text(),/const warriorPreset = \{"revision":\d+,"native":true\};/);
     location.hash='#controls';await windowEl.fire('hashchange');
     assert.equal(elements.controls.hidden,false);assert.equal(elements.play.hidden,true);
     assert.equal(elements.layoutProfile.value,'wow');
@@ -71,7 +77,7 @@ test('mobile companion routes navigation, updates a preset, exports layout and r
     const file=await downloaded.text();
     assert.match(file,/const companionLayout = \{"wow":/);
     assert.match(file,/"jump":\{"position":\[90,77\]/);
-    assert.match(file,/@version\s+1\.1\.210/);
+    assert.match(file,/@version\s+1\.1\.211/);
     assert.equal(elements.downloadScript.hidden,false);assert.equal(elements.saveScript.hidden,true);
     assert.equal(elements.warPreview.children.length,12);
     await elements.warChoose.click();assert.equal(elements.warPreview.children.length,0);assert.equal(elements.warPrepare.disabled,true);
@@ -95,11 +101,11 @@ test('mobile companion routes navigation, updates a preset, exports layout and r
   }
 });
 
-test('Both Forever exports include the EUI 10.2.1 profile registry and omit account bundles',()=>{
+test('All Forever exports include the EUI 10.2.1 profile registry and omit account bundles',()=>{
   // EllesmereGaming/EllesmereUI @ 9d2e334e, EllesmereUI_Profiles.lua ADDON_DB_MAP.
   const source=fs.readFileSync(path.join(__dirname,'../companion/app.mjs'),'utf8');
   const codes=source.match(/!EUI_[A-Za-z0-9()]+/g);
-  assert.equal(codes.length,2);
+  assert.equal(codes.length,3);
   for(const [index,code] of codes.entries()){
     const bytes=[];
     let bits=0,count=0;
@@ -122,8 +128,14 @@ test('Both Forever exports include the EUI 10.2.1 profile registry and omit acco
     assert.ok(decoded.includes('xn-94;Ks1:yn-139;'));
     assert.equal((decoded.match(/showPortraitF/g)||[]).length,4);
     for(const value of ['pabEditModeSeededT','showAllBuffsT','showAllDebuffsT','remindersEnabledF','iconsPerRown5;','iconsPerRown6;','customMaxHeightn174;','chatFontSizen20;','idleFadeEnabledF','bgAlphan0.79;','mapSizen168;','bgRn0.145;','bgGn0.21;','bgBn0.23;','styles6:modern','objectiveFontSizen17;','titleFontSizen19;','buttonWidthn44;','xn94;Ks1:yn-108;'])assert.ok(decoded.includes(value),value);
-    const variant=index?'Minimal':'Visible';
-    assert.equal(code,fs.readFileSync(path.join(__dirname,'../presets/Forever-'+variant+'-v6.txt'),'utf8'));
+    const variant=['Visible-v6','Minimal-v6','Thumb-v7'][index];
+    assert.equal(code,fs.readFileSync(path.join(__dirname,'../presets/Forever-'+variant+'.txt'),'utf8'));
+    if(index===2){
+      const main=decoded.split('Ks7:MainBar{')[1].split('Ks4:Bar2{')[0];
+      for(const setting of ['buttonWidthn62;','buttonHeightn62;','buttonPaddingn4;','numRowsn3;','overrideNumRowsn3;','overrideNumIconsn12;','buttonShapes6:circle','clickThroughF','alwaysShowButtonsF','hideKeybindT','hideMacroTextT','cooldownFontSizen22;','iconOrders7:TOPLEFT','barVisibilitys6:always'])assert.ok(main.includes(setting),setting);
+      assert.ok(decoded.includes('MainBar{Ks5:points6:CENTERKs8:relPoints5:RIGHTKs1:xn-342;Ks1:yn-64;'));
+      for(let n=2;n<=10;n++)assert.ok(decoded.split('Ks'+('Bar'+n).length+':Bar'+n+'{')[1].split('}')[0].includes('barVisibilitys5:never'));
+    }
     if(index===0){
       // Reserve Blizzard's bottom strip and keep the stance button off the player.
       for(const [bar,x,y] of [['MainBar',0,78],['Bar2',0,109],['Bar3',0,140],['StanceBar',-258,88],['PetBar',-258,148]]){
@@ -135,6 +147,6 @@ test('Both Forever exports include the EUI 10.2.1 profile registry and omit acco
     assert.ok(decoded.includes('Ks6:cursor{'));
     assert.ok(decoded.includes('Ks14:windowSkinLooks7:forever'));
     assert.ok(decoded.includes('Ks7:MainBar{Ks7:enabledT'));
-    assert.ok(decoded.includes('Ks13:barVisibilitys'+(index?'5:neverKs12:alwaysHiddenT':'6:alwaysKs12:alwaysHiddenF')));
+    assert.ok(decoded.includes('Ks13:barVisibilitys'+(index===1?'5:neverKs12:alwaysHiddenT':'6:alwaysKs12:alwaysHiddenF')));
   }
 });

@@ -655,7 +655,7 @@ test('WoW starts in gameplay with a shared native-touch switch',()=>{
  assert.ok(source.includes('Native mouse / touch mode'));
 });
 
-test('Preview version visible and screen recovery removed',()=>{assert.ok(source.includes("Touch controls · v1.1.210"));for(const key of ['recoveryPanel','recoveryPill','createRecoveryBurst','resumeAttemptReady','findResume','navigator.wakeLock','prompt.click()','recoveryCheckSafe','session-blocked'])assert.ok(!source.includes(key),key);for(const profile of names){const {api}=boot(profile,{autoResume:true,keepScreenAwake:true});assert.ok(!('autoResume' in api.settings));assert.ok(!('keepScreenAwake' in api.settings));}});
+test('Preview version visible and screen recovery removed',()=>{assert.ok(source.includes("Touch controls · v1.1.211"));for(const key of ['recoveryPanel','recoveryPill','createRecoveryBurst','resumeAttemptReady','findResume','navigator.wakeLock','prompt.click()','recoveryCheckSafe','session-blocked'])assert.ok(!source.includes(key),key);for(const profile of names){const {api}=boot(profile,{autoResume:true,keepScreenAwake:true});assert.ok(!('autoResume' in api.settings));assert.ok(!('keepScreenAwake' in api.settings));}});
 
 test('WoW Forever, Retail and Cyberpunk modes are selectable; retired selection safely falls back',()=>{for(const p of ['starfield','witcher','standard']){const {api,storage}=boot(p);assert.equal(api.profile,'wow');assert.equal(storage.get('cloud-touch-profile-v110'),'wow');assert.deepEqual(Object.keys(api.configs),names);}assert.ok(source.includes("[['wow','WoW Forever'],['wowretail','WoW Retail'],['cyberpunk','Cyberpunk 2077 — On foot'],['cyberdrive','Cyberpunk 2077 — Driving']]"));});
 
@@ -994,7 +994,7 @@ test('Grid stays inside right thumb area and clear of itself in landscape',()=>{
 test('Bar opt-in, custom labels, visibility, key, saved state and layout restore',()=>{
  const {api,storage}=guideHarness('wow',{positions:{jump:[66,60]},foreverWheel:false});
  const editor=api.createActionEditor(()=>{});editor.render();
- const [,button,quick,,list,fields,more]=editor.host.children;button.fire();
+ const [,button,,quick,,list,fields,more]=editor.host.children;button.fire();
  const opacity=more.children[4].children[1];assert.equal(opacity.value,"72");opacity.value="49";opacity.fire("input");opacity.fire("change");assert.equal(JSON.parse(storage.get(keys[0])).ctOpacity,49);
  assert.ok(api.activeConfig().some(x=>x[0]==='ctesc'));assert.equal(api.settings.ctBar,true);
  const change=(i,v,type='change')=>{const input=fields.children[i].children[0];input.value=v;input.fire(type);};
@@ -1045,7 +1045,7 @@ test('Forever guide opts into taps above the HUD and fits narrow screens',()=>{
 test('All twelve outline paths match the companion, including when an icon is reassigned',()=>{
  const {api}=guideHarness('wow',{ctArt:{0:3}});
  const editor=api.createActionEditor(()=>{});editor.render();
- const tiles=editor.host.children[4].children;
+ const tiles=editor.host.children[5].children;
  assert.equal(tiles[0].innerHTML,tiles[3].innerHTML);
  const paths=tiles.map(t=>t.innerHTML.match(/<path d="([^"]+)"/)[1]);
  assert.equal(new Set(paths).size,11);
@@ -1228,4 +1228,30 @@ test('Page-level PiP denial leaves the video untouched and calls neither API',as
  webkitSetPresentationMode(){calls++;},requestPictureInPicture(){calls++;}};
  assert.equal(await api.floatGame(v,{pictureInPictureEnabled:false},false,result),false);
  assert.equal(calls,0);assert.equal(result.reason,'SecurityError');
+});
+
+test('EUI controls retain Esc, movement and the saved spell layout without duplicate actions',()=>{
+ const script=source.replace('const warriorPreset = null;', 'const warriorPreset = {revision:444,native:true};');
+ const {api,storage}=boot('wow',{ctBar:true,ctKeys:{2:'F'},ctHidden:{1:true},ctOrder:[2,0],positions:{ctslot2:[77,71]}},script);
+ const saved=JSON.parse(storage.get(keys[0])),ids=api.activeConfig().map(r=>r[0]);
+ for(const id of ['move','jump','interact','autorun','ctesc'])assert.ok(ids.includes(id),id);
+ assert.equal(ids.some(id=>id.startsWith('ctslot')),false);
+ assert.equal(saved.ctNative,true);
+ const h=guideHarness('wow',saved),editor=h.api.createActionEditor(()=>{});editor.render();
+ const swap=editor.host.children[2];assert.equal(swap.textContent,'Use Cloud Touch spells');
+ swap.fire();
+ const reloaded=boot('wow',JSON.parse(h.storage.get(keys[0])),script).api;
+ assert.equal(reloaded.settings.ctNative,false);
+ assert.equal(reloaded.activeSlots()[0],2);assert.equal(reloaded.slotKey(2),'F');
+ assert.deepEqual(plain(reloaded.settings.positions.ctslot2),[77,71]);
+ assert.equal(reloaded.activeConfig().filter(c=>c[0].startsWith('ctslot')).length,11);
+});
+test('EUI right-thumb grid clears central frames, quests, bottom menus and right controls',()=>{
+ for(const [w,h,inset] of [[1376,640,0],[1432,667,48],[1680,720,48]]){
+  const x=w-342,y=h/2+64,width=4*(62+10)+3*4,height=3*(62+10)+2*4;
+  assert.ok(x-width/2>w/2+177);
+  assert.ok(y-height/2>202);
+  assert.ok(y+height/2<h-108);
+  assert.ok(x+width/2<inset+(w-2*inset)*.94-48);
+ }
 });
