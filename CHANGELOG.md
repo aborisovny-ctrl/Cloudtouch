@@ -1,5 +1,8 @@
 # Changelog
 
+## Companion 0.4.22 · Right-thumb v14
+- Put up to 12 timed buffs and 16 debuffs on either side of the toolbar. Track Flurry and Enrage beside Utility. Keep gameplay script 1.1.214.
+
 ## Companion 0.4.21 · Right-thumb v13
 - Match the round minimap and combat meter to the slate and gold touch controls. Keep the v12 layout and gameplay script 1.1.214.
 
