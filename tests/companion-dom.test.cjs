@@ -34,14 +34,14 @@ test('mobile companion routes navigation, updates a preset, exports layout and r
   setGlobal('localStorage',{getItem:k=>storage.get(k)||null,setItem:(k,v)=>storage.set(k,v)});
   setGlobal('confirm',()=>true);
   setGlobal('requestAnimationFrame',fn=>{fn();return 1;});
-  setGlobal('fetch',async url=>url.includes('release.json')?{ok:true,json:async()=>({scriptVersion:'1.1.28',previewVersion:'1.1.213',appVersion:'0.4.19',channel:'stable',commit:'a'.repeat(40)})}:{ok:true,text:async()=>src});
+  setGlobal('fetch',async url=>url.includes('release.json')?{ok:true,json:async()=>({scriptVersion:'1.1.28',previewVersion:'1.1.214',appVersion:'0.4.20',channel:'stable',commit:'a'.repeat(40)})}:{ok:true,text:async()=>src});
   const originalURL=globalThis.URL;
   class MockURL extends originalURL{static createObjectURL(blob){downloaded=blob;return 'blob:test';}static revokeObjectURL(){}}
   setGlobal('URL',MockURL);
   setGlobal('setTimeout',()=>1);
   try{
     const core=pathToFileURL(path.resolve(__dirname,'../companion/core.mjs')).href;
-    const source=fs.readFileSync(path.join(__dirname,'../companion/app.mjs'),'utf8').replace("'./core.mjs'",JSON.stringify(core)).replace("import {build} from './build-info.mjs';","const build={appVersion:'0.4.19'};");
+    const source=fs.readFileSync(path.join(__dirname,'../companion/app.mjs'),'utf8').replace("'./core.mjs'",JSON.stringify(core)).replace("import {build} from './build-info.mjs';","const build={appVersion:'0.4.20'};");
     await import('data:text/javascript;base64,'+Buffer.from(source).toString('base64'));
     await Promise.resolve();await Promise.resolve();
     assert.equal(elements.play.hidden,false);assert.equal(elements.controls.hidden,true);
@@ -50,8 +50,10 @@ test('mobile companion routes navigation, updates a preset, exports layout and r
     let copied='';navigator.clipboard={writeText:async v=>{copied=v;}};
     await elements.testCopy.click();assert.match(copied,/^!EUI_/);const testProfile=copied;
     await elements.hideCopy.click();assert.match(copied,/^!EUI_/);assert.notEqual(copied,testProfile);
-    await elements.thumbCopy.click();
+    await elements.classicCopy.click();
     assert.equal(copied,fs.readFileSync(path.join(__dirname,'../presets/Forever-Thumb-v11.txt'),'utf8'));
+    await elements.thumbCopy.click();
+    assert.equal(copied,fs.readFileSync(path.join(__dirname,'../presets/Forever-Thumb-v12.txt'),'utf8'));
     await elements.thumbPrepare.click();
     for(let i=0;i<8;i++)await Promise.resolve();
     await elements.downloadScript.click();
@@ -77,7 +79,7 @@ test('mobile companion routes navigation, updates a preset, exports layout and r
     const file=await downloaded.text();
     assert.match(file,/const companionLayout = \{"wow":/);
     assert.match(file,/"jump":\{"position":\[90,77\]/);
-    assert.match(file,/@version\s+1\.1\.213/);
+    assert.match(file,/@version\s+1\.1\.214/);
     assert.equal(elements.downloadScript.hidden,false);assert.equal(elements.saveScript.hidden,true);
     assert.equal(elements.warPreview.children.length,12);
     await elements.warChoose.click();assert.equal(elements.warPreview.children.length,0);assert.equal(elements.warPrepare.disabled,true);
@@ -105,7 +107,7 @@ test('All Forever exports include the EUI 10.2.1 profile registry and omit accou
   // EllesmereGaming/EllesmereUI @ 9d2e334e, EllesmereUI_Profiles.lua ADDON_DB_MAP.
   const source=fs.readFileSync(path.join(__dirname,'../companion/app.mjs'),'utf8');
   const codes=source.match(/!EUI_[A-Za-z0-9()]+/g);
-  assert.equal(codes.length,3);
+  assert.equal(codes.length,4);
   for(const [index,code] of codes.entries()){
     const bytes=[];
     let bits=0,count=0;
@@ -124,13 +126,17 @@ test('All Forever exports include the EUI 10.2.1 profile registry and omit accou
     assert.doesNotMatch(decoded,/showKeybindT|hideKeybindF/);
     if(index)for(const size of [36,32])assert.ok(decoded.includes('enabledTKs8:iconSizen'+size+';'));
     assert.ok(decoded.includes('visibilitys9:in_combat'));
-    if(index!==2)assert.ok(decoded.includes('xn-94;Ks1:yn-108;'));
-    if(index!==2)assert.ok(decoded.includes('xn-94;Ks1:yn-139;'));
+    if(index<2)assert.ok(decoded.includes('xn-94;Ks1:yn-108;'));
+    if(index<2)assert.ok(decoded.includes('xn-94;Ks1:yn-139;'));
     assert.equal((decoded.match(/showPortraitF/g)||[]).length,4);
-    for(const value of ['pabEditModeSeededT','showAllBuffsT','showAllDebuffsT','remindersEnabledF','iconsPerRown5;','iconsPerRown6;','customMaxHeightn174;','idleFadeEnabledF','mapSizen168;','bgRn0.145;','bgGn0.21;','bgBn0.23;','styles6:modern',...(index===2?['chatFontSizen14;','tabFontSizen14;','editBoxFontSizen14;','objectiveFontSizen14;','titleFontSizen14;','customZoneFontSizen14;','headerFontSizen14;','lineAlphan0;','showTopLineF']:['chatFontSizen20;','bgAlphan0.79;','objectiveFontSizen17;','titleFontSizen19;']),...(index===2?['buttonWidthn40;','healthBarOpacityn84;','iconShapes6:circle','customFillColor{']:['buttonWidthn44;','xn94;Ks1:yn-108;'])])assert.ok(decoded.includes(value),value);
-    const variant=['Visible-v6','Minimal-v6','Thumb-v11'][index];
+    for(const value of ['pabEditModeSeededT','showAllBuffsT','showAllDebuffsT','remindersEnabledF','iconsPerRown5;','iconsPerRown6;','customMaxHeightn174;','idleFadeEnabledF','mapSizen168;','bgRn0.145;','bgGn0.21;','bgBn0.23;','styles6:modern',...(index>=2?['chatFontSizen14;','tabFontSizen14;','editBoxFontSizen14;','objectiveFontSizen14;','titleFontSizen14;','customZoneFontSizen14;','headerFontSizen14;','lineAlphan0;','showTopLineF']:['chatFontSizen20;','bgAlphan0.79;','objectiveFontSizen17;','titleFontSizen19;']),...(index>=2?['buttonWidthn40;','healthBarOpacityn84;','iconShapes6:circle','customFillColor{']:['buttonWidthn44;','xn94;Ks1:yn-108;'])])assert.ok(decoded.includes(value),value);
+    const variant=['Visible-v6','Minimal-v6','Thumb-v12','Thumb-v11'][index];
     assert.equal(code,fs.readFileSync(path.join(__dirname,'../presets/Forever-'+variant+'.txt'),'utf8'));
-    if(index===2){
+    if(index===2)for(const bar of ['BagBar','MicroBar']){
+      const fields=decoded.split(':'+bar+'{')[1].split('}')[0];
+      for(const field of ['barVisibilitys5:never','alwaysHiddenT','clickThroughT','mouseoverEnabledF'])assert.ok(fields.includes(field));
+    }
+    if(index>=2){
       for(const mod of ['Chat','QuestTracker']){
         const panel=decoded.split('EllesmereUI'+mod+'{')[1].split('EllesmereUI')[0];
         for(const prop of ['bgRn0.13;','bgGn0.19;','bgBn0.2;','bgGradientEnabledF',...(mod==='Chat'?['bgAlphan0.22;','panelBorderOpacityn0;','idleFadeEnabledF']:['bgAlphan0;','bgBorderSizen0;','showTopLineF','customScrollbars5:hover'])])assert.ok(panel.includes(prop),mod+' '+prop);

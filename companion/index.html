@@ -79,7 +79,7 @@
     <p id="fileInstallStatus" role="status" class="muted">Includes saved layout edits and keeps your in-game ability selection.</p>
     <details><summary>Replace the script</summary><p>Back up the old file outside Userscripts. Save Cloud-Touch.user.js in your Userscripts folder, replacing the existing copy. Reload GeForce NOW in Safari and check the version under the gear.</p></details>
     <details><summary>Compare installed version</summary><label for="installed">Current version in Safari (optional)</label>
-    <input id="installed" placeholder="1.1.213" maxlength="32" inputmode="decimal" autocomplete="off"></details>
+    <input id="installed" placeholder="1.1.214" maxlength="32" inputmode="decimal" autocomplete="off"></details>
   </section>
   <section>
     <details><summary>First installation</summary>
@@ -96,12 +96,16 @@
   <section>
     <h2 id="forever-preset" style="scroll-margin-top:76px">EllesmereUI · Forever Warrior</h2>
     <p class="eyebrow">1360 × 640 · RIGHT THUMB · 4 × 3</p>
-    <p>Two consumable slots sit below the spell grid, left of the bags.</p>
-    <button id="thumbCopy" class="primary">Copy Right-thumb v11</button>
-    <p>Back up EUI and import with layout enabled. In WoW, drag a health potion to the left slot of Action Bar 2 and food to the right. Check existing slots before replacing anything. Keep your current Right-thumb script.</p>
+    <p>Health potion · Food · Backpack · Menu</p>
     <button id="thumbPrepare">Prepare matching Cloud Touch script</button>
-    <p class="muted">Keeps movement, auto-run, Jump, Interact and Esc. To switch back, use Warrior action bars &amp; Esc in the game settings and import Minimal.</p>
+    <p>Replace the script in Userscripts and reload GeForce NOW. Connect Cloud Touch and test the shortcuts before hiding the original bars.</p>
+    <details><summary>Check WoW key bindings</summary>
+    <p>Bind B to Toggle All Bags. The top row uses Character (C), Spellbook (P), Talents (N) and Inventory (B). The bottom row uses Quest Log (L), Map (M), Social (O) and Game Menu (Esc).</p></details>
+    <button id="thumbCopy" class="primary">Copy Right-thumb v12</button>
+    <p>Back up EUI and import as a new profile with layout enabled. This hides the bag bar and micro menu. Check Action Bar 2 before placing a potion in slot 1 and food in slot 2.</p>
     <details><summary>Other EUI layouts</summary>
+    <p>To restore both bars, switch back to your saved profile or import v11 as a new profile. Turn off Backpack and menu in WoW controls.</p>
+    <button id="classicCopy">Copy Right-thumb v11 · original menus</button>
     <button id="hideCopy">Copy Minimal v6 · hide bars 1–10</button>
     <button id="testCopy">Copy Visible bars v6</button></details>
     <p id="copyResult" role="status"></p>
