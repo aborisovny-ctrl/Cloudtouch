@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         Cloud Touch — WoW / FPS / Action RPG
 // @namespace    local.wow.touch
-// @version      1.1.211
+// @version      1.1.212
 // @description  Manual touch controller for WoW Forever, WoW Retail and Cyberpunk 2077 on GeForce NOW.
 // @match        https://play.geforcenow.com/*
 // @match        https://*.geforcenow.com/*
@@ -1211,7 +1211,7 @@ if(!g.claimed){if(Math.hypot(x-g.startX,y-g.startY)<swipeThreshold()||(isWoW()&&
     card.hidden=true;card.setAttribute('aria-label','WoW Forever setup');
     let lastStep=-1;
     const row=make('div','fg-row'),nav=make('div','fg-row');
-    const start=action('WoW Forever setup · 1376 × 640',()=>{
+    const start=action('WoW Forever setup · 1360 × 640',()=>{
       if(profile!=='wow'||edit)return;
       reset('forever-guide');open=true;mini=false;lastStep=-1;panel.hidden=true;onLayout(false);render();
     });
@@ -1241,7 +1241,7 @@ if(!g.claimed){if(Math.hypot(x-g.startX,y-g.startY)<swipeThreshold()||(isWoW()&&
       for(const el of [move,close,select,title,detail,nav])el.hidden=mini;
       select.value=String(i);title.textContent='Step '+(i+1)+' of '+foreverSteps.length;
       detail.textContent=step[1];prev.disabled=i===0;next.textContent=i===foreverSteps.length-1?'Finish':'Next';
-      apply.hidden=mini||i!==2||!!settings.ctBar;apply.textContent=settings.foreverUndo?'Undo preset':'Apply 1376 × 640 preset';
+      apply.hidden=mini||i!==2||!!settings.ctBar;apply.textContent=settings.foreverUndo?'Undo preset':'Apply 1360 × 640 preset';
       const labels=['A','B','X','Y','LB','RB','LT','RT','View','Menu','LS','RS','↑','↓','←','→'];
       info.textContent=i===1?(enabled?'Virtual controller connected':'Virtual controller disconnected')+(visible?' · HUD visible':' · HUD hidden'):
         i===2?(settings.foreverUndo?'Preset applied · undo available':'Cloud Touch overlay only'):
@@ -1249,7 +1249,7 @@ if(!g.claimed){if(Math.hypot(x-g.startX,y-g.startY)<swipeThreshold()||(isWoW()&&
         i===5&&settings.ctBar?activeSlots().map(i=>slotLabel(i)).join(' / '):'';
       if(settings.ctBar&&i===2){detail.textContent='Warrior bar active. Use Move controls to position individual buttons. Disable the bar to restore the previous layout.';info.textContent=activeSlots().length+' abilities · right thumb';}
       if(settings.ctBar&&settings.ctNative&&(i===2||i===5)){
-        detail.textContent='Import Right-thumb v7 in EUI and tap spells on Action Bar 1.';
+        detail.textContent='Import Right-thumb v8 in EUI and tap spells on Action Bar 1.';
         info.textContent='Cloud Touch controls movement and Esc.';
       }
       info.hidden=mini||!info.textContent;
@@ -1576,7 +1576,7 @@ if(!g.claimed){if(Math.hypot(x-g.startX,y-g.startY)<swipeThreshold()||(isWoW()&&
     window.addEventListener('pagehide',()=>{leaving();mirror?.close();});
     window.addEventListener('pageshow',returning);
     bar.append(power,eye,vehicleButton,pip,gear);bar.append(toolbarToggle);sh.append(bar);
-    panel=make('div','panel');panel.hidden=true;const head=make('div','line');head.append(make('h2','','Touch controls · v1.1.211'),iconButton('close','Close settings',()=>{panel.hidden=true;sync();}));panel.append(head);status=make('div','status');panel.append(status);
+    panel=make('div','panel');panel.hidden=true;const head=make('div','line');head.append(make('h2','','Touch controls · v1.1.212'),iconButton('close','Close settings',()=>{panel.hidden=true;sync();}));panel.append(head);status=make('div','status');panel.append(status);
     const profileLabel=make('label','','Game / control profile');const profileSelect=make('select');profileSelect.setAttribute('aria-label','Game / control profile');for(const [value,label] of [['wow','WoW Forever'],['wowretail','WoW Retail'],['cyberpunk','Cyberpunk 2077 — On foot'],['cyberdrive','Cyberpunk 2077 — Driving']]){const o=make('option','',label);o.value=value;profileSelect.append(o);}profileSelect.value=profile;profileLabel.append(profileSelect);panel.append(profileLabel);
     const foreverGuide=createForeverGuide(sh,changed=>{
       if(changed){

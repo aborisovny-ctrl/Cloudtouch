@@ -62,9 +62,9 @@ test('browser hub has working navigation targets, explicit extension setup and n
   assert.doesNotMatch(html,/id="(?:diagnostics|notes|recordedVersion)"|All 20 modules/);
   assert.match(html,/id="saveScript"[^>]+hidden/);
 });
-test('1376 × 640 Forever preset keeps basic controls clear and Retail independent',async()=>{
+test('1360 × 640 Forever preset keeps basic controls clear and Retail independent',async()=>{
  const c=await core,layout=c.applyWowPreset({},'wow','111').wow.controls;
  assert.equal(layout.spellwheel,undefined);
- assert.deepEqual(c.previewOverlaps(c.previewGeometry(c.layoutCatalog.wow,layout,1376/640)),[]);
+ assert.deepEqual(c.previewOverlaps(c.previewGeometry(c.layoutCatalog.wow,layout,1360/640)),[]);
  assert.equal(c.applyWowPreset({},'wowretail','112').wowretail.controls.spellwheel,undefined);
 });

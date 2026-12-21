@@ -1,5 +1,8 @@
 # Changelog
 
+## Companion 0.4.16 · Right-thumb v8 · Gameplay 1.1.212
+- Anchor health, secondary frames, resources and cooldown rows near the bottom. Move stances down and left. Match circular icons with soft brass trim and a translucent teal player bar. Keep native action slots and v7 script compatibility.
+
 ## Companion 0.4.15 · Forever Right-thumb v7 · Gameplay 1.1.211
 - Add a 4 × 3 native EUI main bar with round spell icons, brass outlines and cooldown text. The matching script keeps Esc and movement while hiding duplicate spell buttons. Switch back in the Warrior editor without losing bindings or spell choices. Both v6 presets remain available.
 
