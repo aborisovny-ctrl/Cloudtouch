@@ -1,5 +1,8 @@
 # Changelog
 
+## Companion 0.4.21 · Right-thumb v13
+- Match the round minimap and combat meter to the slate and gold touch controls. Keep the v12 layout and gameplay script 1.1.214.
+
 ## Companion 0.4.20 · Right-thumb v12 · Preview 1.1.214
 - Pair the potion and food slots with a backpack and eight icon shortcuts in WoW Forever. Bind B to Toggle All Bags and test the script before hiding both Blizzard bars. Right-thumb v11 remains available under Other EUI layouts.
 
