@@ -1268,12 +1268,15 @@ test('Right-thumb keeps the central view clear with all lower frames visible',()
   place('chat',-w/2+286,h-111,380,158);
   place('xp',-w/2+248,h-241,404,14);
   place('meter',-w/2+374,h-292,152,76);
-  place('debuffs',-121,h-58,154,80);
-  place('buffs',110,h-105,132,186);
+  // EUI adds 8 to each circular icon. Include every row and the toolbar gap.
+  place('toolbar',0,h-28,80,56);
+  place('debuffs',-116.5,h-86,145,148);
+  place('buffs',108.5,h-61,129,98);
+  place('Warrior procs',214,22,63,30);
   place('quests',w/2-361,h-97,274,174);
   place('map',w/2-98,h-101,168,168);
   place('action',w/2-342,h/2-64,300,224);
-  place('bags',w/2-169,54,338,108);
+  place('bag',w/2-304,82,64,64);place('menu',w/2-228,82,64,64);
   place('potion',w/2-456,82,64,64);place('food',w/2-380,82,64,64);
   place('stance',-276,40,160,50);place('pet bar',-254,102,133,52);
   place('focus',-250,151,130,34);
