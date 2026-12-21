@@ -1,5 +1,8 @@
 # Changelog
 
+## Companion 0.4.20 · Right-thumb v12 · Preview 1.1.214
+- Pair the potion and food slots with a backpack and eight icon shortcuts in WoW Forever. Bind B to Toggle All Bags and test the script before hiding both Blizzard bars. Right-thumb v11 remains available under Other EUI layouts.
+
 ## Companion 0.4.19 · Right-thumb v11
 - Add two visible consumable slots on Action Bar 2 beneath the left half of the spell grid. Place a health potion on the left and food on the right in WoW. Existing item assignments are untouched. Gameplay remains 1.1.213.
 
