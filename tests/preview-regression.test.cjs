@@ -655,7 +655,7 @@ test('WoW starts in gameplay with a shared native-touch switch',()=>{
  assert.ok(source.includes('Native mouse / touch mode'));
 });
 
-test('Preview version visible and screen recovery removed',()=>{assert.ok(source.includes("Touch controls · v1.1.214"));for(const key of ['recoveryPanel','recoveryPill','createRecoveryBurst','resumeAttemptReady','findResume','navigator.wakeLock','prompt.click()','recoveryCheckSafe','session-blocked'])assert.ok(!source.includes(key),key);for(const profile of names){const {api}=boot(profile,{autoResume:true,keepScreenAwake:true});assert.ok(!('autoResume' in api.settings));assert.ok(!('keepScreenAwake' in api.settings));}});
+test('Preview version visible and screen recovery removed',()=>{assert.ok(source.includes("Touch controls · v1.1.215"));for(const key of ['recoveryPanel','recoveryPill','createRecoveryBurst','resumeAttemptReady','findResume','navigator.wakeLock','prompt.click()','recoveryCheckSafe','session-blocked'])assert.ok(!source.includes(key),key);for(const profile of names){const {api}=boot(profile,{autoResume:true,keepScreenAwake:true});assert.ok(!('autoResume' in api.settings));assert.ok(!('keepScreenAwake' in api.settings));}});
 
 test('WoW Forever, Retail and Cyberpunk modes are selectable; retired selection safely falls back',()=>{for(const p of ['starfield','witcher','standard']){const {api,storage}=boot(p);assert.equal(api.profile,'wow');assert.equal(storage.get('cloud-touch-profile-v110'),'wow');assert.deepEqual(Object.keys(api.configs),names);}assert.ok(source.includes("[['wow','WoW Forever'],['wowretail','WoW Retail'],['cyberpunk','Cyberpunk 2077 — On foot'],['cyberdrive','Cyberpunk 2077 — Driving']]"));});
 
@@ -1265,16 +1265,16 @@ test('Right-thumb keeps the central view clear with all lower frames visible',()
    boxes.push([name,a,b,c,d]);
   }
   place('center',0,h/2,360,240);
-  place('chat',-w/2+286,h-111,380,158);
-  place('xp',-w/2+286,h-226,380,12);
+  place('chat',-w/2+268,h-103,344,142);
+  place('xp',-w/2+268,h-210,344,12);
   place('meter',-w/2+374,h-292,152,76);
   // EUI adds 8 to each circular icon. Include every row and the toolbar gap.
   place('toolbar',0,h-28,80,56);
   place('debuffs',-116.5,h-100,145,148);
   place('buffs',108.5,h-75,129,98);
   place('Warrior procs',214,22,63,30);
-  place('quests',w/2-335,h-97,242,174);
-  place('map',w/2-98,h-101,168,168);
+  place('quests',w/2-308,h-97,212,174);
+  place('map',w/2-102,h-106,188,188);
   place('action',344,248,300,224);
   const scale=Math.min(w/1360,h/640);
   for(const [id,x] of [['bag',376],['menu',452]])place(id,x*scale,h/2-238*scale,66*scale,66*scale);
@@ -1286,7 +1286,7 @@ test('Right-thumb keeps the central view clear with all lower frames visible',()
    place('power or cast',x,100,166,17);
   }
   place('swing',-94,86,166,5);
-  place('cooldowns',0,60,9*39-3,36);place('utility',0,22,10*35-3,32);
+  place('clear below health',0,40,350,80);
  }
 });
 

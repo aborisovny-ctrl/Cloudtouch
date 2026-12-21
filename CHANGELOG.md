@@ -1,5 +1,8 @@
 # Changelog
 
+## Companion 0.4.25 · Right-thumb v16 · Preview 1.1.215
+- Use graphite and silver for frames and touch controls. Reduce chat and XP width, group quests with a larger minimap and hide both duplicate cooldown rows. Action bar timers remain enabled.
+
 ## Companion 0.4.24 · Right-thumb v15
 - Prioritize the four short imports. Anchor the spell and item rows from bottom center, start slot 1 at bottom right, shift the clock below the stream warning, align XP to chat, and separate quests from buffs. Gameplay script unchanged.
 

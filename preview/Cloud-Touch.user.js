@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         Cloud Touch — WoW / FPS / Action RPG
 // @namespace    local.wow.touch
-// @version      1.1.214
+// @version      1.1.215
 // @description  Manual touch controller for WoW Forever, WoW Retail and Cyberpunk 2077 on GeForce NOW.
 // @match        https://play.geforcenow.com/*
 // @match        https://*.geforcenow.com/*
@@ -566,7 +566,7 @@
     else{
       e.classList.add('ct-painted');
       e.classList.add('ct-back');
-      e.innerHTML=spellOutline(['','#f5d9a0','M13 4 3 13 13 22M4 13H22Q27 13 27 18V22Q27 27 22 27H16']);
+      e.innerHTML=spellOutline(['','#f5f5f2','M13 4 3 13 13 22M4 13H22Q27 13 27 18V22Q27 27 22 27H16']);
       e.setAttribute('aria-label',settings.ctPad?'Menu':'Escape');
     }
   }
@@ -1406,11 +1406,11 @@ if(!g.claimed){if(Math.hypot(x-g.startX,y-g.startY)<swipeThreshold()||(isWoW()&&
     const sh=root.attachShadow({mode:'open'});const css=make('style');css.textContent=`
       *{box-sizing:border-box;-webkit-user-select:none;user-select:none;-webkit-touch-callout:none;font-family:system-ui,sans-serif}button{-webkit-tap-highlight-color:transparent;touch-action:none;cursor:pointer}button svg{width:62%;height:62%;pointer-events:none;filter:drop-shadow(0 1px 1px #000)}
 .utility,.utility-shade,.utility-grid{position:absolute;pointer-events:auto}
-      .utility{padding:0;display:grid;place-items:center;border-radius:50%;border:1px solid #ebce93a6;background:#20383d99;transform:translate(-50%,-50%)}
-      .utility:active,.utility[aria-expanded=true]{background:#486769de;border-color:#ffe2ae}
+      .utility{padding:0;display:grid;place-items:center;border-radius:50%;border:1px solid #cfd2d5a6;background:#26292b99;transform:translate(-50%,-50%)}
+      .utility:active,.utility[aria-expanded=true]{background:#606970de;border-color:#ffffff}
       .utility-shade{inset:0;touch-action:none;z-index:20}
-      .utility-grid{display:grid;grid-template-columns:repeat(4,1fr);gap:5px;padding:7px;border-radius:20px;background:#243c40ed;box-shadow:0 2px 9px #14242655}
-      .utility-grid button{position:static;transform:none;width:var(--cell);height:var(--cell);background-color:#3b535780}
+      .utility-grid{display:grid;grid-template-columns:repeat(4,1fr);gap:5px;padding:7px;border-radius:20px;background:#26292bed;box-shadow:0 2px 9px #1b1c1d55}
+      .utility-grid button{position:static;transform:none;width:var(--cell);height:var(--cell);background-color:#42474c80}
       .utility[hidden],.utility-shade[hidden]{display:none!important}
 .hud{position:absolute;inset:env(safe-area-inset-top) env(safe-area-inset-right) env(safe-area-inset-bottom) env(safe-area-inset-left);pointer-events:none}
       .ctrl,.rune{pointer-events:auto;display:grid;place-items:center;padding:0;color:#f4d99a;border:2px solid #b38a45;border-radius:12px;background:radial-gradient(ellipse at 40% 25%,#4c4032,#211914 60%,#0b0907);box-shadow:inset 0 0 0 1px #2a1d0d,inset 0 0 0 3px #72502c,0 2px 5px #0009}
@@ -1453,18 +1453,18 @@ if(!g.claimed){if(Math.hypot(x-g.startX,y-g.startY)<swipeThreshold()||(isWoW()&&
       .ct-tile[aria-pressed=false]{opacity:.32;filter:grayscale(1)}
       :host(.wow-simple) .ctrl.ct-action.held{border-color:white;box-shadow:inset 0 0 14px #ffe189,0 0 5px #ff9c42}
       .round-wow{border-radius:50%}.chatnotice{position:absolute;top:54px;left:50%;transform:translateX(-50%);width:min(430px,85vw);background:#211910ed;border:1px solid #b38a45;border-radius:7px;padding:10px;min-height:44px;color:#f4e0bd;font-size:14px;pointer-events:auto;z-index:5;line-height:1.35}.chatnotice button{background:#30251b;border:1px solid #b38a45;border-radius:5px;color:#f4d99a;padding:6px;margin:3px;touch-action:manipulation}.runes{z-index:7}:host(.wow-simple) .rune{width:38px;height:38px;opacity:.86}:host(.wow-simple) .runes{gap:6px}:host(.wow-simple) .panel{top:49px;width:min(365px,92vw);max-height:calc(100% - 57px);font-size:13px}:host(.wow-simple) .panel .menu{min-height:34px}:host(.wow-simple) .panel summary{padding:5px 0}.cameraGuide{position:fixed;pointer-events:none;border:2px dashed #e5ca89;background:#d5ad4320;color:#fff0c5;display:grid;place-items:center;font-size:14px;text-shadow:0 1px 3px black;z-index:3;border-radius:8px}
-      :host(.wow-simple) .ctrl,:host(.wow-simple) .rune{background:#25363b;border:1.5px solid #deb875;box-shadow:none;border-radius:50%;color:#f6dfa9}
-      :host(.wow-simple) .ctrl.held,:host(.wow-simple) .rune.on{background:#526666;border-color:#ffe3a0;color:#fff5d6;opacity:1!important;box-shadow:none}
-      :host(.wow-simple) .stick{background:#25363b88;border:1.5px solid #deb875}
-      :host(.wow-simple) .knob{background:#987e51;border:1px solid #dfc595;will-change:auto}
+      :host(.wow-simple) .ctrl,:host(.wow-simple) .rune{background:#26292b;border:1.5px solid #cfd2d5;box-shadow:none;border-radius:50%;color:#f5f5f2}
+      :host(.wow-simple) .ctrl.held,:host(.wow-simple) .rune.on{background:#5e676e;border-color:#ffffff;color:#ffffff;opacity:1!important;box-shadow:none}
+      :host(.wow-simple) .stick{background:#26292b88;border:1.5px solid #cfd2d5}
+      :host(.wow-simple) .knob{background:#606970;border:1px solid #cfd2d5;will-change:auto}
       :host(.wow-simple) button svg{filter:none}
       :host(.wow-simple) .runes>.rune{width:40px;height:40px;opacity:.78}
-      :host(.wow-simple) .panel{top:52px;width:min(440px,92vw);max-height:calc(100% - 60px);background:#25363b;border:1px solid #998155;box-shadow:none}
+      :host(.wow-simple) .panel{top:52px;width:min(440px,92vw);max-height:calc(100% - 60px);background:#26292b;border:1px solid #a6abae;box-shadow:none}
       :host(.wow-simple) .panel .menu{min-height:40px}
-      :host(.wow-simple) .panel .menu:not(.ct-tile),:host(.wow-simple) .panel :is(input,select,textarea),:host(.wow-simple) .forever-guide button,:host(.wow-simple) .forever-guide select{background:#32484e;color:#fff1d3;border-color:#998155}
-      :host(.wow-simple) .rune.toolbar-toggle::before,:host(.wow-simple) .forever-guide,:host(.wow-simple) .chatnotice{background:#25363be0;border-color:#deb87588;color:#fff1d3}
-      :host(.wow-simple) .ctrl.ct-action.held{background:#53696b;border-color:#ffe3a0;box-shadow:inset 0 0 8px #deb87566}
-      :host(.wow-simple) .ctrl.ct-action .spell-outline{filter:drop-shadow(0 1px 1px #132328)}
+      :host(.wow-simple) .panel .menu:not(.ct-tile),:host(.wow-simple) .panel :is(input,select,textarea),:host(.wow-simple) .forever-guide button,:host(.wow-simple) .forever-guide select{background:#393e42;color:#f5f5f2;border-color:#a6abae}
+      :host(.wow-simple) .rune.toolbar-toggle::before,:host(.wow-simple) .forever-guide,:host(.wow-simple) .chatnotice{background:#26292be0;border-color:#cfd2d588;color:#f5f5f2}
+      :host(.wow-simple) .ctrl.ct-action.held{background:#606970;border-color:#ffffff;box-shadow:inset 0 0 8px #cfd2d566}
+      :host(.wow-simple) .ctrl.ct-action .spell-outline{filter:drop-shadow(0 1px 1px #1b1c1d)}
       :host(.cyber-simple) .ctrl,:host(.cyber-simple) .rune{background:#0c1722;border:1px solid #8bc0ca;box-shadow:none;border-radius:50%;color:#e3f6fc}
       
       :host(.cyber-simple) .ctrl.held,:host(.cyber-simple) .rune.on{background:#203e4c;border-color:#d4f8ff;opacity:1!important;box-shadow:none}
@@ -1514,7 +1514,7 @@ if(!g.claimed){if(Math.hypot(x-g.startX,y-g.startY)<swipeThreshold()||(isWoW()&&
     const packPath='M11 8V6Q16 1 21 6V8M7 27V12Q7 8 12 8H20Q25 8 25 12V27Q16 30 7 27ZM7 13Q16 19 25 13M14 15V19H18V15M11 23H21V28M7 17H4V25H7M25 17H28V25H25';
     function utility(label,path,run){
       const button=iconButton('grid',label,()=>{if(canControl()&&!edit&&!bag.hidden)run();});
-      button.className='utility';button.innerHTML=spellOutline(['','#ffe2ab',path]);return button;
+      button.className='utility';button.innerHTML=spellOutline(['','#f5f5f2',path]);return button;
     }
     function shortcut(key){closeUtilities();keyPress(key)(true);}
     const bag=utility('Toggle all bags',packPath,()=>shortcut('B'));
@@ -1626,7 +1626,7 @@ if(!g.claimed){if(Math.hypot(x-g.startX,y-g.startY)<swipeThreshold()||(isWoW()&&
     window.addEventListener('pagehide',()=>{leaving();mirror?.close();});
     window.addEventListener('pageshow',returning);
     bar.append(power,eye,vehicleButton,pip,gear);bar.append(toolbarToggle);sh.append(bar);
-    panel=make('div','panel');panel.hidden=true;const head=make('div','line');head.append(make('h2','','Touch controls · v1.1.214'),iconButton('close','Close settings',()=>{panel.hidden=true;sync();}));panel.append(head);status=make('div','status');panel.append(status);
+    panel=make('div','panel');panel.hidden=true;const head=make('div','line');head.append(make('h2','','Touch controls · v1.1.215'),iconButton('close','Close settings',()=>{panel.hidden=true;sync();}));panel.append(head);status=make('div','status');panel.append(status);
     const profileLabel=make('label','','Game / control profile');const profileSelect=make('select');profileSelect.setAttribute('aria-label','Game / control profile');for(const [value,label] of [['wow','WoW Forever'],['wowretail','WoW Retail'],['cyberpunk','Cyberpunk 2077 — On foot'],['cyberdrive','Cyberpunk 2077 — Driving']]){const o=make('option','',label);o.value=value;profileSelect.append(o);}profileSelect.value=profile;profileLabel.append(profileSelect);panel.append(profileLabel);
     const foreverGuide=createForeverGuide(sh,changed=>{
       if(changed){
