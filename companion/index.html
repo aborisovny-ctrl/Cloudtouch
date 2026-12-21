@@ -79,7 +79,7 @@
     <p id="fileInstallStatus" role="status" class="muted">Includes saved layout edits and keeps your in-game ability selection.</p>
     <details><summary>Replace the script</summary><p>Back up the old file outside Userscripts. Save Cloud-Touch.user.js in your Userscripts folder, replacing the existing copy. Reload GeForce NOW in Safari and check the version under the gear.</p></details>
     <details><summary>Compare installed version</summary><label for="installed">Current version in Safari (optional)</label>
-    <input id="installed" placeholder="1.1.210" maxlength="32" inputmode="decimal" autocomplete="off"></details>
+    <input id="installed" placeholder="1.1.211" maxlength="32" inputmode="decimal" autocomplete="off"></details>
   </section>
   <section>
     <details><summary>First installation</summary>
@@ -95,17 +95,23 @@
 <div data-page="eui" id="eui">
   <section>
     <h2 id="forever-preset" style="scroll-margin-top:76px">EllesmereUI · Forever Warrior</h2>
-    <p>Back up EUI, then import with layout enabled. Test bindings with Visible bars before switching to Minimal.</p>
-    <button id="hideCopy" class="primary">Copy Minimal v6 · hide bars 1–10</button>
-    <button id="testCopy">Copy Visible bars v6</button>
+    <p class="eyebrow">RIGHT THUMB · 4 × 3</p>
+    <p>Tap WoW spells directly. Round buttons show cooldowns and charges. Empty slots and key labels stay hidden.</p>
+    <button id="thumbCopy" class="primary">Copy Right-thumb v7</button>
+    <p>Back up EUI. Import as a new Forever profile with layout enabled. Fill Action Bar 1 from the top left, four spells per row.</p>
+    <button id="thumbPrepare">Prepare matching Cloud Touch script</button>
+    <p class="muted">Keeps movement, auto-run, Jump, Interact and Esc. To switch back, use Warrior action bars &amp; Esc in the game settings and import Minimal.</p>
+    <details><summary>Other EUI layouts</summary>
+    <button id="hideCopy">Copy Minimal v6 · hide bars 1–10</button>
+    <button id="testCopy">Copy Visible bars v6</button></details>
     <p id="copyResult" role="status"></p>
     <textarea id="profileCode" aria-label="EUI import code" readonly hidden></textarea>
     <p class="muted">For live timers, add learned spells to Cooldowns and Utility in EUI. Stances and buffs stay visible.</p>
   </section>
   <section>
     <p class="eyebrow">WOW FOREVER · 1376 × 640</p>
-    <h2>Right-thumb Warrior bar</h2>
-    <p>Tap an icon to hide it or a name to bring it back.</p>
+    <h2>Cloud Touch spell overlay</h2>
+    <p>Use with Minimal v6. Tap an icon to hide it or a name to bring it back.</p>
 
     <label for="warShape">Arrangement</label>
     <select id="warShape"><option value="2" selected>Compact · all active</option><option value="0">Circular</option><option value="4">Grid · 4 columns</option><option value="3">Grid · 3 columns</option><option value="6">Grid · 6 columns</option></select>
