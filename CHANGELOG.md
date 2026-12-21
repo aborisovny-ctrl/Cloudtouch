@@ -1,5 +1,8 @@
 # Changelog
 
+## Companion 0.4.17 · Right-thumb v9 · Gameplay 1.1.213
+- Match chat and quest tracker at size 14 with translucent slate gradients, soft brass lines and teal accents. Keep v8 geometry and controls. Existing Right-thumb users can import the new EUI profile alone.
+
 ## Companion 0.4.16 · Right-thumb v8 · Gameplay 1.1.212
 - Anchor health, secondary frames, resources and cooldown rows near the bottom. Move stances down and left. Match circular icons with soft brass trim and a translucent teal player bar. Keep native action slots and v7 script compatibility.
 
