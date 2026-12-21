@@ -34,14 +34,14 @@ test('mobile companion routes navigation, updates a preset, exports layout and r
   setGlobal('localStorage',{getItem:k=>storage.get(k)||null,setItem:(k,v)=>storage.set(k,v)});
   setGlobal('confirm',()=>true);
   setGlobal('requestAnimationFrame',fn=>{fn();return 1;});
-  setGlobal('fetch',async url=>url.includes('release.json')?{ok:true,json:async()=>({scriptVersion:'1.1.28',previewVersion:'1.1.212',appVersion:'0.4.16',channel:'stable',commit:'a'.repeat(40)})}:{ok:true,text:async()=>src});
+  setGlobal('fetch',async url=>url.includes('release.json')?{ok:true,json:async()=>({scriptVersion:'1.1.28',previewVersion:'1.1.213',appVersion:'0.4.17',channel:'stable',commit:'a'.repeat(40)})}:{ok:true,text:async()=>src});
   const originalURL=globalThis.URL;
   class MockURL extends originalURL{static createObjectURL(blob){downloaded=blob;return 'blob:test';}static revokeObjectURL(){}}
   setGlobal('URL',MockURL);
   setGlobal('setTimeout',()=>1);
   try{
     const core=pathToFileURL(path.resolve(__dirname,'../companion/core.mjs')).href;
-    const source=fs.readFileSync(path.join(__dirname,'../companion/app.mjs'),'utf8').replace("'./core.mjs'",JSON.stringify(core)).replace("import {build} from './build-info.mjs';","const build={appVersion:'0.4.16'};");
+    const source=fs.readFileSync(path.join(__dirname,'../companion/app.mjs'),'utf8').replace("'./core.mjs'",JSON.stringify(core)).replace("import {build} from './build-info.mjs';","const build={appVersion:'0.4.17'};");
     await import('data:text/javascript;base64,'+Buffer.from(source).toString('base64'));
     await Promise.resolve();await Promise.resolve();
     assert.equal(elements.play.hidden,false);assert.equal(elements.controls.hidden,true);
@@ -51,7 +51,7 @@ test('mobile companion routes navigation, updates a preset, exports layout and r
     await elements.testCopy.click();assert.match(copied,/^!EUI_/);const testProfile=copied;
     await elements.hideCopy.click();assert.match(copied,/^!EUI_/);assert.notEqual(copied,testProfile);
     await elements.thumbCopy.click();
-    assert.equal(copied,fs.readFileSync(path.join(__dirname,'../presets/Forever-Thumb-v8.txt'),'utf8'));
+    assert.equal(copied,fs.readFileSync(path.join(__dirname,'../presets/Forever-Thumb-v9.txt'),'utf8'));
     await elements.thumbPrepare.click();
     for(let i=0;i<8;i++)await Promise.resolve();
     await elements.downloadScript.click();
@@ -77,7 +77,7 @@ test('mobile companion routes navigation, updates a preset, exports layout and r
     const file=await downloaded.text();
     assert.match(file,/const companionLayout = \{"wow":/);
     assert.match(file,/"jump":\{"position":\[90,77\]/);
-    assert.match(file,/@version\s+1\.1\.212/);
+    assert.match(file,/@version\s+1\.1\.213/);
     assert.equal(elements.downloadScript.hidden,false);assert.equal(elements.saveScript.hidden,true);
     assert.equal(elements.warPreview.children.length,12);
     await elements.warChoose.click();assert.equal(elements.warPreview.children.length,0);assert.equal(elements.warPrepare.disabled,true);
@@ -127,10 +127,14 @@ test('All Forever exports include the EUI 10.2.1 profile registry and omit accou
     if(index!==2)assert.ok(decoded.includes('xn-94;Ks1:yn-108;'));
     if(index!==2)assert.ok(decoded.includes('xn-94;Ks1:yn-139;'));
     assert.equal((decoded.match(/showPortraitF/g)||[]).length,4);
-    for(const value of ['pabEditModeSeededT','showAllBuffsT','showAllDebuffsT','remindersEnabledF','iconsPerRown5;','iconsPerRown6;','customMaxHeightn174;','chatFontSizen20;','idleFadeEnabledF','bgAlphan0.79;','mapSizen168;','bgRn0.145;','bgGn0.21;','bgBn0.23;','styles6:modern','objectiveFontSizen17;','titleFontSizen19;',...(index===2?['buttonWidthn40;','healthBarOpacityn84;','iconShapes6:circle','customFillColor{']:['buttonWidthn44;','xn94;Ks1:yn-108;'])])assert.ok(decoded.includes(value),value);
-    const variant=['Visible-v6','Minimal-v6','Thumb-v8'][index];
+    for(const value of ['pabEditModeSeededT','showAllBuffsT','showAllDebuffsT','remindersEnabledF','iconsPerRown5;','iconsPerRown6;','customMaxHeightn174;','idleFadeEnabledF','mapSizen168;','bgRn0.145;','bgGn0.21;','bgBn0.23;','styles6:modern',...(index===2?['chatFontSizen14;','tabFontSizen14;','editBoxFontSizen14;','objectiveFontSizen14;','titleFontSizen14;','customZoneFontSizen14;','headerFontSizen14;','lineAlphan54;','topLinePoss5:below']:['chatFontSizen20;','bgAlphan0.79;','objectiveFontSizen17;','titleFontSizen19;']),...(index===2?['buttonWidthn40;','healthBarOpacityn84;','iconShapes6:circle','customFillColor{']:['buttonWidthn44;','xn94;Ks1:yn-108;'])])assert.ok(decoded.includes(value),value);
+    const variant=['Visible-v6','Minimal-v6','Thumb-v9'][index];
     assert.equal(code,fs.readFileSync(path.join(__dirname,'../presets/Forever-'+variant+'.txt'),'utf8'));
     if(index===2){
+      for(const mod of ['Chat','QuestTracker']){
+        const panel=decoded.split('EllesmereUI'+mod+'{')[1].split('EllesmereUI')[0];
+        for(const prop of ['bgAlphan0.69;','bgRn0.13;','bgGn0.19;','bgBn0.2;','bgGradientEnabledT'])assert.ok(panel.includes(prop),mod+' '+prop);
+      }
       for(const [name,x,y] of [['player',-94,130],['target',94,130],['targettarget',94,166],['pet',-94,166],['focus',-250,151],['StanceBar',-276,40],['PetBar',-254,102],['cooldowns',0,60],['utility',0,22],['unlockPos',-94,100],['unlockPos',94,100],['unlockPos',-94,86]]){
         assert.ok(decoded.includes(name+'{Ks5:points6:CENTERKs8:relPoints6:BOTTOMKs1:xn'+x+';Ks1:yn'+y+';'),name);
       }
