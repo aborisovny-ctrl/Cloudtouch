@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         Cloud Touch — WoW / FPS / Action RPG
 // @namespace    local.wow.touch
-// @version      1.1.220
+// @version      1.1.221
 // @description  Manual touch controller for WoW Forever, WoW Retail and Cyberpunk 2077 on GeForce NOW.
 // @match        https://play.geforcenow.com/*
 // @match        https://*.geforcenow.com/*
@@ -232,7 +232,7 @@
   }
   const rtcProbe=installRtcProbe(window);
   const key = 'wow-touch-settings-v7';
-  const defaults = {thumbMs:500,thumbTravel:36,thumbX:0,thumbY:0,thumbScale:1,ctUtilities:true,size:1,opacity:.55,axisMode:'snapshot',positions:{},appearance:{},cameraMode:'screen',cameraOrigin:'floating',moveOrigin:'floating',sensitivity:2.2,swipeGain:2.2,swipeStop:50,swipeJitter:.7,deadzone:.06,curve:'linear',moveCurve:'linear',moveTravel:.34,invertX:false,invertY:false,isolateSticks:true,adaptiveCamera:true,lightweight:false,autoRunButton:true,leftHanded:false,fadeControls:false,verticalRatio:.8,wowSwipeThreshold:4,wowHoldMs:650,wowHoldEnabled:true,wowTargetControls:false,wowAbilityModifiers:false,wowModifierToggle:false,wowHoldTravel:12,wowMouseSlop:8,wowMoveSize:1,wowJumpSize:1,wowSteerRun:false,wowPrecision:true,wowHorizontalAssist:true,wowStrictCamera:false,wowInteract:true,wowInteractBinding:"2",wowLayoutPreset:"original",cpPrecision:true,cpStrict:true,cpThreshold:3,cpStop:45,cpAimScale:.70,cpTurnBoost:1.2,cpAimToggle:true,cpScanToggle:true,cpDragLook:true,cpSprintBoundary:true,cpDoubleTap:260,cpDoubleTapFire:true,cpMoveZone:.43,cpTapDistance:100,cpRadialTravel:65,cpFireAlways:false,minimumTapMs:0,cpSteering:1.65,cpSteerTravel:0.65,cpSteerDead:0.035,cpSteerComp:0,cpSteerAdaptive:true,cpWheelFilter:false,cpWheelResponse:.10,cpWheelOuterBoost:0,cpWheelReturnMs:120,cpWheelOpacity:0,cpWheelVisualScale:1,cpCombinedDead:.08,cpCombinedHeight:1,cpCombinedWidth:1,cpPedalCurve:1,cpBrakeCurve:.8,cpBrakeTravel:.75,cpBrakeDead:.04,cpHipGain:.85,cpHorizontalAssist:true,cpHipStop:25,cpHudQuiet:false,cpFadeExtras:false,cpExitSwitch:false,cpDriveStickSize:2,cpPromptLabels:true};
+  const defaults = {screenTurnGain:1.65,thumbX:0,thumbY:0,thumbScale:1,ctUtilities:true,size:1,opacity:.55,axisMode:'snapshot',positions:{},appearance:{},cameraMode:'screen',cameraOrigin:'floating',moveOrigin:'floating',sensitivity:2.2,swipeGain:2.2,swipeStop:50,swipeJitter:.7,deadzone:.06,curve:'linear',moveCurve:'linear',moveTravel:.34,invertX:false,invertY:false,isolateSticks:true,adaptiveCamera:true,lightweight:false,autoRunButton:true,leftHanded:false,fadeControls:false,verticalRatio:.8,wowSwipeThreshold:4,wowHoldMs:650,wowHoldEnabled:true,wowTargetControls:false,wowAbilityModifiers:false,wowModifierToggle:false,wowHoldTravel:12,wowMouseSlop:8,wowMoveSize:1,wowJumpSize:1,wowSteerRun:false,wowPrecision:true,wowHorizontalAssist:true,wowStrictCamera:false,wowInteract:true,wowInteractBinding:"2",wowLayoutPreset:"original",cpPrecision:true,cpStrict:true,cpThreshold:3,cpStop:45,cpAimScale:.70,cpTurnBoost:1.2,cpAimToggle:true,cpScanToggle:true,cpDragLook:true,cpSprintBoundary:true,cpDoubleTap:260,cpDoubleTapFire:true,cpMoveZone:.43,cpTapDistance:100,cpRadialTravel:65,cpFireAlways:false,minimumTapMs:0,cpSteering:1.65,cpSteerTravel:0.65,cpSteerDead:0.035,cpSteerComp:0,cpSteerAdaptive:true,cpWheelFilter:false,cpWheelResponse:.10,cpWheelOuterBoost:0,cpWheelReturnMs:120,cpWheelOpacity:0,cpWheelVisualScale:1,cpCombinedDead:.08,cpCombinedHeight:1,cpCombinedWidth:1,cpPedalCurve:1,cpBrakeCurve:.8,cpBrakeTravel:.75,cpBrakeDead:.04,cpHipGain:.85,cpHorizontalAssist:true,cpHipStop:25,cpHudQuiet:false,cpFadeExtras:false,cpExitSwitch:false,cpDriveStickSize:2,cpPromptLabels:true};
   let settings={...defaults};
   try {
     const old=JSON.parse(localStorage.getItem('wow-touch-settings-v6')||localStorage.getItem('wow-touch-settings-v5')||'{}');
@@ -277,7 +277,7 @@
     return next;
   }
   function sanitizePositions(next){if(!next.controlScales||typeof next.controlScales!=='object'||Array.isArray(next.controlScales))next.controlScales={};else next.controlScales=Object.fromEntries(Object.entries(next.controlScales).filter(([id,v])=>typeof v==='number'&&Number.isFinite(v)&&v>=.6&&v<=1.6));next.opacity=typeof next.opacity==='number'&&Number.isFinite(next.opacity)?Math.max(.2,Math.min(1,next.opacity)):.55;next.size=typeof next.size==='number'&&Number.isFinite(next.size)?Math.max(.65,Math.min(1.4,next.size)):1;if(!next.positions||typeof next.positions!=='object'||Array.isArray(next.positions))next.positions={};else next.positions=Object.fromEntries(Object.entries(next.positions).filter(([id,v])=>Array.isArray(v)&&v.length===2&&v.every(Number.isFinite)));return next;}
-  function upgradeWoW(next){
+  function upgradeWoW(next,game="wow"){
     sanitizePositions(next);
     // Native left-drag must reach the streamed game; retain explicitly selected pads.
     if(!next.wowNativeLeftDrag190){if(next.cameraMode==='screen')next.cameraMode='native';next.wowNativeLeftDrag190=true;}
@@ -291,6 +291,10 @@
     // Restore motion-only swipe capture used before full-lifecycle isolation.
     // Preserve the user's ability to opt back into strict mode after migration.
     if(!next.wowLegacySwipe124){next.wowStrictCamera=false;next.wowLegacySwipe124=true;}
+    if(game==='wow'&&(next.thumbCamera||next.ctNative)&&!next.screenSwipe221){
+      next.cameraMode='screen';next.screenSwipe221=true;
+    }
+    delete next.thumbCamera;delete next.thumbTravel;delete next.thumbMs;
     if(!next.noZones125){next.wowStrictCamera=false;if(Number(next.wowSwipeThreshold)===6)next.wowSwipeThreshold=4;next.noZones125=true;}
     return next;
   }
@@ -375,7 +379,7 @@
     if(p==='cyberdrive'&&!next.cpGameTune153)applyGameSteering(next);
     if(p==='cyberdrive'&&!next.cpRefine156){Object.assign(next,{cpPedalCurve:1.45,cpBrakeCurve:.8,cpBrakeTravel:.75,cpBrakeDead:.04,cpWheelOpacity:.35,cpRefine156:true});}if(p==='cyberdrive')delete next.positions.cd_direction;
     if(p==='cyberdrive'){if(!next.cpLarge154){next.cpDriveStickSize=Math.max(2,Number(next.cpDriveStickSize)||0);next.cpWheelVisualScale=1;next.cpCombinedHeight=Math.max(1,Number(next.cpCombinedHeight)||0);next.cpLarge154=true;}for(const k of ['cpCombinedPedal','cpAnalogPedals','cpDrivePedalSize'])delete next[k];}
-    delete next.autoResume;delete next.keepScreenAwake;sanitizePositions(next);if(p==='cyberdrive'&&!Number.isFinite(next.cpSteerReferenceSize))next.cpSteerReferenceSize=next.size;return isWowProfile(p)?upgradeWoW(next):removeZones(next);}
+    delete next.autoResume;delete next.keepScreenAwake;sanitizePositions(next);if(p==='cyberdrive'&&!Number.isFinite(next.cpSteerReferenceSize))next.cpSteerReferenceSize=next.size;return isWowProfile(p)?upgradeWoW(next,p):removeZones(next);}
   try{localStorage.setItem(key,JSON.stringify(initialWoW));}catch(_){}
   if(profile!=='wow')settings=loadProfile(profile);
   const save = () => {try { localStorage.setItem(profileStore(profile), JSON.stringify(settings));localStorage.setItem(profileKey,profile); } catch (_) {}};
@@ -430,8 +434,8 @@
   function clearCpTap(){clearTimeout(cpTapTimer);cpTapTimer=null;cpTapCandidate=null;cpGestureFire=false;if(profile==='cyberpunk'){if(!nodes.get('cp_fire')?.dataset.hold)btn(7,0);root?.classList.remove('cp-firing');}}
   function beginCpFire(){clearCpTap();cpFireAt=performance.now();cpGestureFire=true;btn(7,1);root?.classList.add('cp-firing');}
   function releaseCpFire(normal){clearTimeout(cpTapTimer);cpTapTimer=null;if(!normal){clearCpTap();return;}const remain=Math.max(0,110-(performance.now()-cpFireAt));if(remain>0)cpTapTimer=setTimeout(clearCpTap,remain);else clearCpTap();}
-  let stopThumb=()=>{},closeUtilities=()=>{},syncUtilities=()=>{};
-  function reset(reason='manual'){stopThumb();closeUtilities();for(const up of [...keyOwners.values()])up(); for(const id of latchedModifiers.keys())unlatchModifier(id);for(const timer of pendingChordReleases)clearTimeout(timer);pendingChordReleases.clear();for(const i of pendingDigitalReleases.keys())cancelDigitalRelease(i);wowHoldBridge.cancel();clearWowGuard(); clearCpTap(); clearDialoguePulse(); clearCpAim(); clearCpScan();  clearTimeout(sprintTimer);sprintTimer=null;clearScreenGesture(); stopAuto(); for(const release of active.values()) release(); active.clear(); modifierOwners.clear();  axes.fill(0); for(let i=0;i<17;i++)btn(i,0); change(); }
+  let closeUtilities=()=>{},syncUtilities=()=>{};
+  function reset(reason='manual'){closeUtilities();for(const up of [...keyOwners.values()])up(); for(const id of latchedModifiers.keys())unlatchModifier(id);for(const timer of pendingChordReleases)clearTimeout(timer);pendingChordReleases.clear();for(const i of pendingDigitalReleases.keys())cancelDigitalRelease(i);wowHoldBridge.cancel();clearWowGuard(); clearCpTap(); clearDialoguePulse(); clearCpAim(); clearCpScan();  clearTimeout(sprintTimer);sprintTimer=null;clearScreenGesture(); stopAuto(); for(const release of active.values()) release(); active.clear(); modifierOwners.clear();  axes.fill(0); for(let i=0;i<17;i++)btn(i,0); change(); }
   function stopAuto(){if(!autoRunning)return;nodes.get('move')?.classList?.remove('run-locked');autoRunning=false;axes[0]=axes[1]=0;change();if(autoNode){autoNode.classList.remove('held');setIcon(autoNode,'run','Auto-run');}}
   function toggleAuto(){if(!canControl()||edit||!visible)return;if(autoRunning){stopAuto();return;} // stop any held movement, not camera or jump
     for(const [k,release] of active){if(release.isMove)release();}
@@ -582,7 +586,7 @@
   function applyWarrior(target,preset){
     if(!preset||!Number.isSafeInteger(preset.revision)||preset.revision<=(target.ctRevision||0))return false;
     if(preset.native===true){
-      enableWarrior(target);target.ctRevision=preset.revision;target.ctNative=true;target.wowHoldEnabled=true;target.autoRunButton=true;
+      enableWarrior(target);target.ctRevision=preset.revision;target.ctNative=true;target.cameraMode="screen";target.screenSwipe221=true;target.wowHoldEnabled=true;target.autoRunButton=true;
       return true;
     }
     if(![0,2,3,4,6].includes(preset.cols)||!Array.isArray(preset.hidden)||preset.hidden.some(i=>!Number.isInteger(i)||i<0||i>=12)||new Set(preset.hidden).size>=12)return false;
@@ -895,6 +899,11 @@
   },{capture:true,passive:true});
   function gamePoint(ev,x,y){if(!screenActive())return false;const path=ev.composedPath();if(path.includes(root)||path.some(el=>el instanceof Element&&(el.matches('button,a,input,textarea,select,[contenteditable=true],[role=button],[role=dialog]'))))return false;const r=hitStream();return !!r&&x>=r.left&&x<=r.right&&y>=r.top&&y<=r.bottom;}
   // WoW uses the original native game-surface touch lifecycle.
+  function screenAxis(x,y){
+    // Increase horizontal response without modifying vertical motion or other profiles.
+    if(profile==='wow')x=clamp(x*wowNum('screenTurnGain',1.65,1,2.5),-1,1);
+    cameraAxis(x,y);
+  }
   function cameraAxis(x,y){x=Number.isFinite(x)?clamp(x,-1,1):0;y=Number.isFinite(y)?clamp(y,-1,1):0;[x,y]=wowCamera(x,y);if(axes[2]===x&&axes[3]===y)return;axes[2]=x;axes[3]=y;change();}
   function stopScreen(reason='end'){clearTimeout(screenTimer);screenTimer=null;cameraAxis(0,0);}
   function armScreenStop(delay){
@@ -911,11 +920,11 @@
       if(!first&&mag<(profile==='cyberpunk'&&(buttons[6].pressed||buttons[7].pressed)?Math.min(.35,wowNum('swipeJitter',.7,.2,3)):wowNum('swipeJitter',.7,.2,3)))return true;
       if(first){g.claimed=true;}
       const [ax,ay]=(profile==='witcher'?witcherCamera:isCyber()?cyberVector:precisionVector)(first?x-g.startX:dx,first?y-g.startY:dy,first?elapsed:now-g.at);
-      cameraAxis(ax,ay);g.x=x;g.y=y;g.at=now;g.lastMotionAt=now;wake();armScreenStop(profile==='witcher'?wtStopDelay():isCyber()?cyberStopDelay():wowNum('swipeStop',35,25,100));return true;
+      screenAxis(ax,ay);g.x=x;g.y=y;g.at=now;g.lastMotionAt=now;wake();armScreenStop(profile==='witcher'?wtStopDelay():isCyber()?cyberStopDelay():wowNum('swipeStop',35,25,100));return true;
     }
 if(!g.claimed){if(Math.hypot(x-g.startX,y-g.startY)<swipeThreshold()||(isWoW()&&wowHoldBridge.protectCamera(x,y)))return false;g.claimed=true;g.x=x;g.y=y;g.at=now; // use initial direction, not a jump from the joystick center
-      const d=Math.hypot(x-g.startX,y-g.startY);const v=Math.min(.85,d/24*settings.swipeGain);cameraAxis((x-g.startX)/d*v*(settings.invertX?-1:1),(y-g.startY)/d*v*(settings.invertY?-1:1));
-    }else if(mag>=(isWoW()?Math.max(.7,Number(settings.swipeJitter)||.7):.7)){const dt=Math.max(8,Math.min(80,now-g.at)),speed=mag/dt;const strength=Math.min(1,speed*settings.swipeGain*(!isWoW()||settings.adaptiveCamera?(.75+.65*Math.min(1,speed/1.2)):1));cameraAxis(dx/mag*strength*(settings.invertX?-1:1),dy/mag*strength*(settings.invertY?-1:1));g.x=x;g.y=y;g.at=now;}else return true;
+      const d=Math.hypot(x-g.startX,y-g.startY);const v=Math.min(.85,d/24*settings.swipeGain);screenAxis((x-g.startX)/d*v*(settings.invertX?-1:1),(y-g.startY)/d*v*(settings.invertY?-1:1));
+    }else if(mag>=(isWoW()?Math.max(.7,Number(settings.swipeJitter)||.7):.7)){const dt=Math.max(8,Math.min(80,now-g.at)),speed=mag/dt;const strength=Math.min(1,speed*settings.swipeGain*(!isWoW()||settings.adaptiveCamera?(.75+.65*Math.min(1,speed/1.2)):1));screenAxis(dx/mag*strength*(settings.invertX?-1:1),dy/mag*strength*(settings.invertY?-1:1));g.x=x;g.y=y;g.at=now;}else return true;
     wake();g.lastMotionAt=now;armScreenStop(isWoW()?wowNum('swipeStop',35,25,100):isCyber()?cyberStopDelay():50);return true;}
   // Strict isolation for Cyberpunk; WoW native secondary touches remain native until release.
   // Ownership survives reset until end/cancel, preventing an orphan native release.
@@ -1472,65 +1481,32 @@ if(!g.claimed){if(Math.hypot(x-g.startX,y-g.startY)<swipeThreshold()||(isWoW()&&
   }
   function createThumbZones(host){
     const zones=[],keys='1234567890-=ABCDEFGHIJKLMNOPQRSTUVWXYZ';
-    let drag=null,timer;
     const binding=i=>keys.includes(settings.thumbKeys?.[i])&&settings.thumbKeys[i].length===1?settings.thumbKeys[i]:(i<12?keys[i]:i===12?'F':'G');
-    function stop(){
-      clearTimeout(timer);
-      if(drag)cameraAxis(0,0);
-      drag=null;
-    }
-    stopThumb=stop;
-    function drive(){
-      if(!drag)return;
-      const now=performance.now();
-      drag.left-=Math.max(0,now-drag.at)*Math.hypot(drag.vx,drag.vy);
-      drag.at=now;clearTimeout(timer);
-      if(drag.left<=0||!canControl()){stop();return;}
-      const dx=drag.x-drag.startX,dy=drag.y-drag.startY;
-      const dist=Math.hypot(dx,dy),radius=wowNum('thumbTravel',36,18,80);
-      const gain=dist>4?Math.min(1,(dist-4)/(radius-4))/dist:0;
-      drag.vx=dx*gain*(settings.invertX?-1:1);
-      drag.vy=dy*gain*(settings.invertY?-1:1);
-      cameraAxis(drag.vx,drag.vy);
-      const speed=Math.hypot(drag.vx,drag.vy);
-      if(speed)timer=setTimeout(stop,drag.left/speed);
-    }
     function zone(i,x,y,w,h){
-      const el=make('div','thumb-zone'),camera=i<0;
-      el.setAttribute('aria-label',camera?'Center right camera':'Direct slot '+(i+1));
+      const el=make('div','thumb-zone');
+      el.setAttribute('aria-label','Direct slot '+(i+1));
       el.addEventListener('pointerdown',e=>{
         e.preventDefault();e.stopPropagation();
         if(!canControl()||edit||e.button!==0)return;
-        if(!camera){keyPress(binding(i))(true);return;}
-        if(drag)return;
-        el.setPointerCapture(e.pointerId);
-        drag={id:e.pointerId,startX:e.clientX,startY:e.clientY,vx:0,vy:0,at:performance.now(),left:wowNum('thumbMs',500,150,1500)};
+        keyPress(binding(i))(true);
       });
-      if(camera){
-        el.addEventListener('pointermove',e=>{
-          if(drag&&drag.id===e.pointerId){drag.x=e.clientX;drag.y=e.clientY;drive();}
-        });
-        for(const t of ['pointerup','pointercancel','lostpointercapture'])el.addEventListener(t,e=>{if(drag?.id===e.pointerId)stop();});
-      }
       for(const t of ['touchstart','touchmove','touchend','click','contextmenu'])el.addEventListener(t,e=>{if(e.cancelable)e.preventDefault();e.stopPropagation();},{passive:false});
       host.append(el);zones.push({el,i,x,y,w,h});
     }
-    zone(-1,252,312,344,232);
     for(let i=0;i<12;i++)zone(i,410+(2.5-i%6)*76,118+(Math.floor(i/6)-.5)*76,70,70);
     zone(12,470,341,62,62);zone(13,470,265,62,62);
     function render(){
       const active=profile==='wow'&&settings.ctNative&&settings.ctBar&&!edit&&enabled&&visible&&panel?.hidden&&!nativeSurfaceMode();
       const rect=host.getBoundingClientRect(),s=Math.min(innerWidth/1360,innerHeight/640);
       for(const {el,i,x,y,w,h} of zones){
-        const cam=i<0;
-        el.hidden=!active||!(cam?settings.thumbCamera:settings.thumbDirect)||(!cam&&settings.thumbOff?.[i]);
-        if(el.hidden){if(cam)stop();continue;}
+        el.hidden=!active||!settings.thumbDirect||settings.thumbOff?.[i]===true;
+        if(el.hidden)continue;
         const scale=s*wowNum('thumbScale',1,.8,1.2);
         const cx=innerWidth/2-(rect.left||0)+(x+wowNum('thumbX',0,-100,100))*scale;
         const cy=innerHeight/2-(rect.top||0)+320*s-(y+wowNum('thumbY',0,-100,100))*scale;
-        Object.assign(el.style,{left:cx+'px',top:cy+'px',width:w*scale+'px',height:h*scale+'px',borderRadius:cam?'10px':'50%'});
+        Object.assign(el.style,{left:cx+'px',top:cy+'px',width:w*scale+'px',height:h*scale+'px',borderRadius:'50%'});
         el.classList.toggle('guide',!!settings.thumbGuide);
-        el.textContent=settings.thumbGuide?(cam?'Camera':binding(i)):'';
+        el.textContent=settings.thumbGuide?binding(i):'';
       }
     }
     function editor(container){
@@ -1799,7 +1775,7 @@ if(!g.claimed){if(Math.hypot(x-g.startX,y-g.startY)<swipeThreshold()||(isWoW()&&
     window.addEventListener('pagehide',()=>{leaving();mirror?.close();});
     window.addEventListener('pageshow',returning);
     bar.append(power,eye,vehicleButton,pip,gear);bar.append(toolbarToggle);sh.append(bar);
-    panel=make('div','panel');panel.hidden=true;const head=make('div','line');head.append(make('h2','','Touch controls · v1.1.220'),iconButton('close','Close settings',()=>{panel.hidden=true;sync();}));panel.append(head);status=make('div','status');panel.append(status);
+    panel=make('div','panel');panel.hidden=true;const head=make('div','line');head.append(make('h2','','Touch controls · v1.1.221'),iconButton('close','Close settings',()=>{panel.hidden=true;sync();}));panel.append(head);status=make('div','status');panel.append(status);
     const profileLabel=make('label','','Game / control profile');const profileSelect=make('select');profileSelect.setAttribute('aria-label','Game / control profile');for(const [value,label] of [['wow','WoW Forever'],['wowretail','WoW Retail'],['cyberpunk','Cyberpunk 2077 — On foot'],['cyberdrive','Cyberpunk 2077 — Driving']]){const o=make('option','',label);o.value=value;profileSelect.append(o);}profileSelect.value=profile;profileLabel.append(profileSelect);panel.append(profileLabel);
     const euiCopy=createEuiCopy(sh,sync);panel.append(euiCopy.start);
     const foreverGuide=createForeverGuide(sh,changed=>{
@@ -1825,15 +1801,15 @@ if(!g.claimed){if(Math.hypot(x-g.startX,y-g.startY)<swipeThreshold()||(isWoW()&&
     const thumbGroup=group('Right thumb v18');
     thumbGroup.append(make('p','','Enable after importing v18. Match the keys in WoW. Items default to F and G. Use Off for empty slots. Close settings to see guides.'));
     check('Direct keys','thumbDirect',thumbGroup);
-    check('Center-right camera','thumbCamera',thumbGroup);
     check('Alignment guides','thumbGuide',thumbGroup);
     thumb.editor(thumbGroup);
-    for(const [name,k,value,min,max,step] of [['Half-turn time (ms)','thumbMs',500,150,1500,25],['Swipe distance (px)','thumbTravel',36,18,80,1],['Horizontal offset','thumbX',0,-100,100,1],['Vertical offset','thumbY',0,-100,100,1],['Grid scale','thumbScale',1,.8,1.2,.01]]){
+    for(const [name,k,value,min,max,step] of [['Horizontal offset','thumbX',0,-100,100,1],['Vertical offset','thumbY',0,-100,100,1],['Grid scale','thumbScale',1,.8,1.2,.01]]){
       if(settings[k]==null)settings[k]=value;
       slider(name,k,min,max,step,thumbGroup);
     }
     const touch=group('Touch and camera');
     select('Camera mode','cameraMode',[['native','Native touch'],['screen','Screen swipe'],['swipe','Swipe pad'],['joystick','Camera stick']],touch);
+    slider('Horizontal swipe gain','screenTurnGain',1,2.5,.05,touch);
     slider('Camera sensitivity','swipeGain',.4,4,.1,touch);
     check('Invert vertical look','invertY',touch);
     slider('Movement stick travel','moveTravel',.22,.55,.01,touch);
@@ -1872,6 +1848,7 @@ if(!g.claimed){if(Math.hypot(x-g.startX,y-g.startY)<swipeThreshold()||(isWoW()&&
       const wow=isWoW(),nativeLook=wow&&settings.cameraMode==='native';
       thumbGroup.hidden=!(profile==='wow'&&settings.ctNative&&settings.ctBar);wowSettings.hidden=!wow;foot.hidden=profile!=='cyberpunk';drive.hidden=profile!=='cyberdrive';
       controls.cameraMode.parentElement.hidden=!wow;
+      controls.screenTurnGain.parentElement.hidden=profile!=='wow'||settings.cameraMode!=='screen';
       controls.swipeGain.parentElement.hidden=controls.invertY.parentElement.hidden=nativeLook;
       controls.moveTravel.parentElement.hidden=!drive.hidden;
       controls.wowHoldEnabled.parentElement.hidden=!wow;
