@@ -82,6 +82,17 @@ h3{font-size:14px;color:#c9d6db;margin:10px 0}
 <p>Copy in order. Check Imported only after activating that part in WoW. Save your existing profile before importing.</p>
 </div>
 </section>
+<details><summary>Finish v22 · Quest text and tooltips</summary>
+<p>After activating the preset, use these two commands outside combat. Each button copies one command for WoW chat. Review it before pressing Enter. Run <b>/reload</b> once after both.</p>
+<h3>Quest text</h3>
+<p>Apply a thick outline only to Quest Tracker in EUI’s shared font settings. Other profiles using those settings will see it too.</p>
+<button id="questEdge">Copy quest outline</button>
+<h3>World tooltips</h3>
+<p>Move the fixed tooltip above the action rows in the active profile at 1360 × 640. Requires EUI custom tooltips with Anchor to Cursor off. Use Unlock Mode to fine-tune the position.</p>
+<button id="worldTip">Copy tooltip position</button>
+<p id="finishStatus" role="status"></p>
+<textarea id="finishText" hidden readonly rows="5" aria-label="WoW chat command"></textarea>
+</details>
 <details id="builder"><summary>Compare and edit layout</summary>
 <p>Drag a frame or select it and adjust its position. The diagrams show supported frames at 1360 × 640. Coordinates are measured from the top left to the frame center.</p>
 <div id="editor" hidden>

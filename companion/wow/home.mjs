@@ -8,6 +8,19 @@ function save(){
   catch{$('storage').textContent='Storage unavailable. Changes will last for this session only.';}
 }
 let releases=[],current,serial=0,downloadId=0,url,file,model,codes=[],all=false,draft={},applied={},busy=false;
+// EUI replaces the entire font table on import and omits the fixed tooltip anchor.
+const finishCommands={
+  questEdge:'/run local e=EllesmereUI local d=e.GetFontsDB() local m=d.moduleFonts or {} d.moduleFonts=m local q=e.GetModuleFontEntry("questTracker") if not q then q={folder="EllesmereUIQuestTracker"} m[#m+1]=q end q.outline="thick"',
+  worldTip:'/run local p=EllesmereUI.GetActiveProfileData() if p then p.tooltipFixedPos={centerX=280,centerY=-34} end'
+};
+for(const [id,command] of Object.entries(finishCommands)){
+  $(id).onclick=async()=>{
+    const field=$('finishText'),status=$('finishStatus');
+    field.value=command;field.hidden=false;
+    try{await navigator.clipboard.writeText(command);status.textContent='Copied. Paste into WoW chat.';}
+    catch{status.textContent='Select and copy the command below.';field.select();}
+  };
+}
 function versionInfo(){
   $('known').textContent=state.version||'Unknown';
   if(!current)return;
