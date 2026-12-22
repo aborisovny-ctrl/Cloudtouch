@@ -6,7 +6,7 @@ const read=file=>fs.readFileSync(path.join(dir,file),'utf8');
 const hash=s=>createHash('sha256').update(s).digest('hex');
 const source=read('Cloud-Touch-WoW.user.js');
 const info=(file,version,eui)=>({file,version,eui,sha256:hash(read(file))});
-const current=info('Cloud-Touch-WoW.user.js','1.1.225','v21');
+const current=info('Cloud-Touch-WoW.user.js','1.1.226','v22');
 const previous=info('releases/1.1.223.txt','1.1.223','v19');
 // Older Node CI versions need a raw DEFLATE adapter.
 try{new CompressionStream('deflate-raw');}catch{
@@ -63,8 +63,8 @@ async function boot(store={},corrupt=false){
 }
 test('WoW companion verifies, shares, rolls back and remembers only confirmed versions',async()=>{
  const store={},h=await boot(store),n=h.nodes;
- assert.equal(n.latest.textContent,'1.1.225');assert.equal(n.known.textContent,'Unknown');
- assert.equal(n.preset.textContent,'v21');assert.equal(n.codes.children.length,4);
+ assert.equal(n.latest.textContent,'1.1.226');assert.equal(n.known.textContent,'Unknown');
+ assert.equal(n.preset.textContent,'v22');assert.equal(n.codes.children.length,4);
  n.token.value='Cloud Touch WoW 1.1.223';n.confirm.onclick();assert.match(n.installed.textContent,/Update available/);
  await n.share.onclick();assert.equal(await h.shared().text(),source);assert.equal(n.after.hidden,false);
  assert.equal(n.known.textContent,'1.1.223');
@@ -94,7 +94,7 @@ test('WoW copy, confirmation, reload and edits retain only applicable progress',
 });
 test('v21 changes only XP, chat and the always-visible party meter in parts 2 and 3',async()=>{
  const {preset,unpack}=await layout;
- const before=await preset(read('releases/1.1.224.txt')),after=await preset(source);
+ const before=await preset(read('releases/1.1.224.txt')),after=await preset(read('releases/1.1.225.txt'));
  assert.equal(before.grouping,after.grouping);
  assert.deepEqual(after.codes.map((v,i)=>v!==before.codes[i]),[false,true,true,false]);
  const mods=async m=>Object.assign({},...(await Promise.all(m.codes.map(unpack))).map(p=>p.data.addons));
@@ -109,4 +109,28 @@ test('v21 changes only XP, chat and the always-visible party meter in parts 2 an
  assert.equal(chat.chatPosition.x,32);assert.equal(next.EllesmereUIDataBars.bars[1].savedPos.x,32);
  assert.equal(chat.chatPosition.x+chat.chatSize.w,win.position.x+win.width);
  assert.ok(win.position.x>=160&&-win.position.y>185);
+});
+
+test('Mulgore v22 keeps part 2, timestamps, bindings and other frame settings',async()=>{
+ const {preset,unpack}=await layout;
+ const a=await preset(read('releases/1.1.225.txt')),b=await preset(source);
+ assert.equal(a.grouping,b.grouping);
+ assert.deepEqual(b.codes.map((v,i)=>v!==a.codes[i]),[true,false,true,true]);
+ const decode=m=>Promise.all(m.codes.map(unpack));
+ const expected=await decode(a);
+ const mods=Object.assign({},...expected.map(p=>p.data.addons));
+ Object.assign(mods.EllesmereUIActionBars.bars.Bar2,{countOffsetX:-9,countOffsetY:8});
+ mods.EllesmereUIChat.chat.tabFontSize=11;
+ const u=mods.EllesmereUIUnitFrames;
+ u.player.leftTextNameFormat='first';
+ Object.assign(u.playerAuraBars.buffsPos,{x:82,y:-18});
+ assert.deepEqual(JSON.parse(JSON.stringify(await decode(b))),JSON.parse(JSON.stringify(expected)));
+ assert.ok(source.includes('M5 7H27M5 16H27M5 25H27'));
+ assert.ok(source.includes('calc(50% - min(8.1vw,17.2vh)));width:44px;height:44px'));
+ const h=await boot();
+ for(const [id,field] of [['questEdge','q.outline="thick"'],['worldTip','tooltipFixedPos']]){
+   await h.nodes[id].onclick();
+   assert.ok(h.copied().startsWith('/run ')&&h.copied().length<=255&&h.copied().includes(field));
+   assert.equal(h.nodes.finishText.value,h.copied());
+ }
 });
