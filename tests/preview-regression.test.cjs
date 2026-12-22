@@ -655,7 +655,7 @@ test('WoW starts in gameplay with a shared native-touch switch',()=>{
  assert.ok(source.includes('Native mouse / touch mode'));
 });
 
-test('Preview version visible and screen recovery removed',()=>{assert.ok(source.includes("Touch controls · v1.1.218"));for(const key of ['recoveryPanel','recoveryPill','createRecoveryBurst','resumeAttemptReady','findResume','navigator.wakeLock','prompt.click()','recoveryCheckSafe','session-blocked'])assert.ok(!source.includes(key),key);for(const profile of names){const {api}=boot(profile,{autoResume:true,keepScreenAwake:true});assert.ok(!('autoResume' in api.settings));assert.ok(!('keepScreenAwake' in api.settings));}});
+test('Preview version visible and screen recovery removed',()=>{assert.ok(source.includes("Touch controls · v1.1.219"));for(const key of ['recoveryPanel','recoveryPill','createRecoveryBurst','resumeAttemptReady','findResume','navigator.wakeLock','prompt.click()','recoveryCheckSafe','session-blocked'])assert.ok(!source.includes(key),key);for(const profile of names){const {api}=boot(profile,{autoResume:true,keepScreenAwake:true});assert.ok(!('autoResume' in api.settings));assert.ok(!('keepScreenAwake' in api.settings));}});
 
 test('WoW Forever, Retail and Cyberpunk modes are selectable; retired selection safely falls back',()=>{for(const p of ['starfield','witcher','standard']){const {api,storage}=boot(p);assert.equal(api.profile,'wow');assert.equal(storage.get('cloud-touch-profile-v110'),'wow');assert.deepEqual(Object.keys(api.configs),names);}assert.ok(source.includes("[['wow','WoW Forever'],['wowretail','WoW Retail'],['cyberpunk','Cyberpunk 2077 — On foot'],['cyberdrive','Cyberpunk 2077 — Driving']]"));});
 
@@ -844,7 +844,7 @@ test('V281 slider values are displayed and synchronized on profile change',()=>{
 
 test('V284 malformed geometry is skipped rather than producing false overlaps',()=>{const {api}=boot();const rows=[{id:'a',x:20,y:20,w:30,h:30},{id:'invalid',x:20,y:20,w:Infinity,h:30},{id:'b',x:25,y:20,w:20,h:20}];assert.deepEqual(plain(api.controlOverlaps(rows)),[['a','b']]);});
 
-test('V187A exact essential WoW set ignores previously saved extra-controller preferences',()=>{const {api}=boot('wow',{wowTargetControls:true,wowAbilityModifiers:true,wowModifierToggle:true});api.setExtras(true);assert.deepEqual(plain(api.activeConfig().map(x=>x[0])),['move','look','jump','interact','autorun']);});
+test('V187A exact essential WoW set ignores previously saved extra-controller preferences',()=>{const {api}=boot('wow',{wowTargetControls:true,wowAbilityModifiers:true,wowModifierToggle:true});api.setExtras(true);assert.deepEqual(plain(api.activeConfig().map(x=>x[0])),['move','look','jump','interact']);});
 test('V187B no full Xbox controller, shortcut panel or extra toolbar controls in any profile',()=>{for(const p of names){const {api}=boot(p);api.activate();api.setExtras(true);assert.ok(api.activeConfig().every(c=>!/^mn_|^menu_|^wow_(friend|enemy|mod)/.test(c[0])));api.setMenu('inventory');assert.equal(api.activeConfig().length,0);}assert.ok(!source.includes('const menuButton='));assert.ok(!source.includes('const extraButton='));assert.ok(!source.includes('const contextButton='));assert.ok(!source.includes('const compactButton='));});
 test('V187C essential driving profile retains steering pedals handbrake exit and camera',()=>{const {api}=boot('cyberdrive');const ids=api.activeConfig().map(c=>c[0]);assert.deepEqual(plain(ids),['move','look','cd_combined','cd_handbrake','cd_exit','cd_view','cd_menu','cd_camera']);assert.ok(!ids.includes('cd_horn')&&!ids.includes('cd_radio'));});
 test('V187D essential Cyberpunk retains combat and menus, excludes generic D-pad extras',()=>{const {api}=boot('cyberpunk');const ids=api.activeConfig().map(c=>c[0]);assert.ok(['cp_aim','cp_jump','cp_use','cp_dash','cp_crouch','cp_sprint','cp_scan','cp_gadget','cp_weapon','cp_heal','cp_menu','cp_view'].every(x=>ids.includes(x)));assert.ok(!ids.some(x=>['cp_up','cp_down','cp_left','cp_right'].includes(x)));});
@@ -1232,11 +1232,11 @@ test('Page-level PiP denial leaves the video untouched and calls neither API',as
 
 test('EUI controls retain Esc, movement and the saved spell layout without duplicate actions',()=>{
  const script=source.replace('const warriorPreset = null;', 'const warriorPreset = {revision:444,native:true};');
- const {api,storage}=boot('wow',{ctBar:true,ctKeys:{2:'F'},ctHidden:{1:true},ctOrder:[2,0],positions:{ctslot2:[77,71]}},script);
+ const {api,storage}=boot('wow',{wowHoldEnabled:false,ctBar:true,ctKeys:{2:'F'},ctHidden:{1:true},ctOrder:[2,0],positions:{ctslot2:[77,71]}},script);
  const saved=JSON.parse(storage.get(keys[0])),ids=api.activeConfig().map(r=>r[0]);
- for(const id of ['move','jump','interact','autorun','ctesc'])assert.ok(ids.includes(id),id);
+ for(const id of ['move','jump','interact','ctesc'])assert.ok(ids.includes(id),id);
  assert.equal(ids.some(id=>id.startsWith('ctslot')),false);
- assert.equal(saved.ctNative,true);
+ assert.equal(saved.ctNative,true);assert.equal(saved.wowHoldEnabled,true);
  const h=guideHarness('wow',saved),editor=h.api.createActionEditor(()=>{});editor.render();
  const swap=editor.host.children[2];assert.equal(swap.textContent,'Use Cloud Touch spells');
  swap.fire();
@@ -1360,4 +1360,18 @@ test('Right thumb v18 keeps jump and interact above camera and honors moved cont
  assert.deepEqual(plain(api.displayPosition('interact',94,59)),[94,44]);
  api.settings.positions.jump=[80,32];
  assert.deepEqual(plain(api.displayPosition('jump',94,77)),[80,32]);
+});
+
+test('Forever joystick requires a deliberate pull, releases to run and stops safely',()=>{
+ const {api,byLabel,fire,advance}=mountedOverlay({ctNative:true});
+ fire(byLabel('Close settings'),'click');
+ if(byLabel('Connect controller'))fire(byLabel('Connect controller'),'click');
+ const stick=byLabel('Movement'),axis=()=>api.read().find(Boolean).axes[1];
+ const send=(type,y)=>stick.events['pointer'+type].forEach(fn=>fn({pointerType:'mouse',pointerId:77,clientX:380,clientY:y,stopPropagation(){},preventDefault(){}}));
+ assert.equal(api.activeConfig().some(c=>c[0]==='autorun'),false);
+ for(const [y,d,end,expected] of [[188,500,'up',0],[152,200,'up',0],[152,400,'cancel',0],[152,400,'up',-1]]){
+   send('down',210);send('move',y);advance(d);send(end,y);assert.equal(axis(),expected);
+ }
+ send('down',210);assert.equal(axis(),0);send('up',210);
+ send('down',210);send('move',152);advance(350);send('up',152);assert.equal(axis(),-1);api.reset();assert.equal(axis(),0);
 });

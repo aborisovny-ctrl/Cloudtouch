@@ -1,5 +1,8 @@
 # Changelog
 
+## Companion 0.4.29 · Preview 1.1.219
+- WoW Forever integrates auto-run into the movement stick. Refresh Escape, Use and Jump icons and enable hold to right-click on matching preset setup. No EUI import needed for v18 users.
+
 ## Companion 0.4.28 · Preview 1.1.218 · Right-thumb v18
 - Add four out-of-combat slots on Bar 3. Hide empty items, group bag and menu under health, move jump and interact up and place camera above the two combat rows. Use faint touch glyphs.
 
