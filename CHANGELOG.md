@@ -1,5 +1,8 @@
 # Changelog
 
+## Companion 0.4.27 · Preview 1.1.217 · Right-thumb v17
+- Raise combat grid above the optional lower-right camera. Add bounded turns, direct keyboard zones and calibration. Keep stance position unchanged.
+
 ## Companion 0.4.26 · Preview 1.1.216
 - Copy the four existing Right-thumb v16 codes directly in the WoW Forever overlay. The overlay and companion each remember the last successful copy on that device. EUI still handles the import.
 

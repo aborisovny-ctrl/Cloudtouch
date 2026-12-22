@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         Cloud Touch — WoW / FPS / Action RPG
 // @namespace    local.wow.touch
-// @version      1.1.216
+// @version      1.1.217
 // @description  Manual touch controller for WoW Forever, WoW Retail and Cyberpunk 2077 on GeForce NOW.
 // @match        https://play.geforcenow.com/*
 // @match        https://*.geforcenow.com/*
@@ -232,7 +232,7 @@
   }
   const rtcProbe=installRtcProbe(window);
   const key = 'wow-touch-settings-v7';
-  const defaults = {ctUtilities:true,size:1,opacity:.55,axisMode:'snapshot',positions:{},appearance:{},cameraMode:'screen',cameraOrigin:'floating',moveOrigin:'floating',sensitivity:2.2,swipeGain:2.2,swipeStop:50,swipeJitter:.7,deadzone:.06,curve:'linear',moveCurve:'linear',moveTravel:.34,invertX:false,invertY:false,isolateSticks:true,adaptiveCamera:true,lightweight:false,autoRunButton:true,leftHanded:false,fadeControls:false,verticalRatio:.8,wowSwipeThreshold:4,wowHoldMs:650,wowHoldEnabled:true,wowTargetControls:false,wowAbilityModifiers:false,wowModifierToggle:false,wowHoldTravel:12,wowMouseSlop:8,wowMoveSize:1,wowJumpSize:1,wowSteerRun:false,wowPrecision:true,wowHorizontalAssist:true,wowStrictCamera:false,wowInteract:true,wowInteractBinding:"2",wowLayoutPreset:"original",cpPrecision:true,cpStrict:true,cpThreshold:3,cpStop:45,cpAimScale:.70,cpTurnBoost:1.2,cpAimToggle:true,cpScanToggle:true,cpDragLook:true,cpSprintBoundary:true,cpDoubleTap:260,cpDoubleTapFire:true,cpMoveZone:.43,cpTapDistance:100,cpRadialTravel:65,cpFireAlways:false,minimumTapMs:0,cpSteering:1.65,cpSteerTravel:0.65,cpSteerDead:0.035,cpSteerComp:0,cpSteerAdaptive:true,cpWheelFilter:false,cpWheelResponse:.10,cpWheelOuterBoost:0,cpWheelReturnMs:120,cpWheelOpacity:0,cpWheelVisualScale:1,cpCombinedDead:.08,cpCombinedHeight:1,cpCombinedWidth:1,cpPedalCurve:1,cpBrakeCurve:.8,cpBrakeTravel:.75,cpBrakeDead:.04,cpHipGain:.85,cpHorizontalAssist:true,cpHipStop:25,cpHudQuiet:false,cpFadeExtras:false,cpExitSwitch:false,cpDriveStickSize:2,cpPromptLabels:true};
+  const defaults = {thumbMs:500,thumbTravel:36,thumbX:0,thumbY:0,thumbScale:1,ctUtilities:true,size:1,opacity:.55,axisMode:'snapshot',positions:{},appearance:{},cameraMode:'screen',cameraOrigin:'floating',moveOrigin:'floating',sensitivity:2.2,swipeGain:2.2,swipeStop:50,swipeJitter:.7,deadzone:.06,curve:'linear',moveCurve:'linear',moveTravel:.34,invertX:false,invertY:false,isolateSticks:true,adaptiveCamera:true,lightweight:false,autoRunButton:true,leftHanded:false,fadeControls:false,verticalRatio:.8,wowSwipeThreshold:4,wowHoldMs:650,wowHoldEnabled:true,wowTargetControls:false,wowAbilityModifiers:false,wowModifierToggle:false,wowHoldTravel:12,wowMouseSlop:8,wowMoveSize:1,wowJumpSize:1,wowSteerRun:false,wowPrecision:true,wowHorizontalAssist:true,wowStrictCamera:false,wowInteract:true,wowInteractBinding:"2",wowLayoutPreset:"original",cpPrecision:true,cpStrict:true,cpThreshold:3,cpStop:45,cpAimScale:.70,cpTurnBoost:1.2,cpAimToggle:true,cpScanToggle:true,cpDragLook:true,cpSprintBoundary:true,cpDoubleTap:260,cpDoubleTapFire:true,cpMoveZone:.43,cpTapDistance:100,cpRadialTravel:65,cpFireAlways:false,minimumTapMs:0,cpSteering:1.65,cpSteerTravel:0.65,cpSteerDead:0.035,cpSteerComp:0,cpSteerAdaptive:true,cpWheelFilter:false,cpWheelResponse:.10,cpWheelOuterBoost:0,cpWheelReturnMs:120,cpWheelOpacity:0,cpWheelVisualScale:1,cpCombinedDead:.08,cpCombinedHeight:1,cpCombinedWidth:1,cpPedalCurve:1,cpBrakeCurve:.8,cpBrakeTravel:.75,cpBrakeDead:.04,cpHipGain:.85,cpHorizontalAssist:true,cpHipStop:25,cpHudQuiet:false,cpFadeExtras:false,cpExitSwitch:false,cpDriveStickSize:2,cpPromptLabels:true};
   let settings={...defaults};
   try {
     const old=JSON.parse(localStorage.getItem('wow-touch-settings-v6')||localStorage.getItem('wow-touch-settings-v5')||'{}');
@@ -430,8 +430,8 @@
   function clearCpTap(){clearTimeout(cpTapTimer);cpTapTimer=null;cpTapCandidate=null;cpGestureFire=false;if(profile==='cyberpunk'){if(!nodes.get('cp_fire')?.dataset.hold)btn(7,0);root?.classList.remove('cp-firing');}}
   function beginCpFire(){clearCpTap();cpFireAt=performance.now();cpGestureFire=true;btn(7,1);root?.classList.add('cp-firing');}
   function releaseCpFire(normal){clearTimeout(cpTapTimer);cpTapTimer=null;if(!normal){clearCpTap();return;}const remain=Math.max(0,110-(performance.now()-cpFireAt));if(remain>0)cpTapTimer=setTimeout(clearCpTap,remain);else clearCpTap();}
-  let closeUtilities=()=>{},syncUtilities=()=>{};
-  function reset(reason='manual'){closeUtilities();for(const up of [...keyOwners.values()])up(); for(const id of latchedModifiers.keys())unlatchModifier(id);for(const timer of pendingChordReleases)clearTimeout(timer);pendingChordReleases.clear();for(const i of pendingDigitalReleases.keys())cancelDigitalRelease(i);wowHoldBridge.cancel();clearWowGuard(); clearCpTap(); clearDialoguePulse(); clearCpAim(); clearCpScan();  clearTimeout(sprintTimer);sprintTimer=null;clearScreenGesture(); stopAuto(); for(const release of active.values()) release(); active.clear(); modifierOwners.clear();  axes.fill(0); for(let i=0;i<17;i++)btn(i,0); change(); }
+  let stopThumb=()=>{},closeUtilities=()=>{},syncUtilities=()=>{};
+  function reset(reason='manual'){stopThumb();closeUtilities();for(const up of [...keyOwners.values()])up(); for(const id of latchedModifiers.keys())unlatchModifier(id);for(const timer of pendingChordReleases)clearTimeout(timer);pendingChordReleases.clear();for(const i of pendingDigitalReleases.keys())cancelDigitalRelease(i);wowHoldBridge.cancel();clearWowGuard(); clearCpTap(); clearDialoguePulse(); clearCpAim(); clearCpScan();  clearTimeout(sprintTimer);sprintTimer=null;clearScreenGesture(); stopAuto(); for(const release of active.values()) release(); active.clear(); modifierOwners.clear();  axes.fill(0); for(let i=0;i<17;i++)btn(i,0); change(); }
   function stopAuto(){if(!autoRunning)return;autoRunning=false;axes[0]=axes[1]=0;change();if(autoNode){autoNode.classList.remove('held');setIcon(autoNode,'run','Auto-run');}}
   function toggleAuto(){if(!canControl()||edit||!visible)return;if(autoRunning){stopAuto();return;} // stop any held movement, not camera or jump
     for(const [k,release] of active){if(release.isMove)release();}
@@ -1208,14 +1208,14 @@ if(!g.claimed){if(Math.hypot(x-g.startX,y-g.startY)<swipeThreshold()||(isWoW()&&
   }
   // Keep the four known-good mobile imports available during a stream.
   function createEuiCopy(host,onOpen){
-    const parts=["!EUI_TJvuZjUnq4)k9pq6GngBJ4PqcoxMCjKH4BsBFPJWwG1Ccjxjrbog(V3vs2GXK7Ai31PZ0MNaVsAL2VD)wTR2ENkc9NePIk48UdUtfG0BkjWpZwYyMpZXA827uEribmpjnNOgToJTmNKNENkeHZZfCfmdFp0igJOwqKKpD7N4uDIeVGygQpQuOOAQBIHOsgEdrc)ThmaLRbrxn6H0rtUtfJKe2JvchoonD89WMJwZVOFWaZ)2W962zWoJA0y5CI(8utBT45xPMVpLfgAuwxu55QIlARJEOzISLQZul(96uRMEEd2zmSq0sfziJ(LVGL5pP3WijG0EgPxXWkfnBVWGkpYLlL4HyPzZJr0mb)j6xiCF)bw1LdJA8HPK1A7aE2JExKsJZ(8bP2PhHkXthLt13lYjpriUWLyKQqSYm10Ju5J1HhnT1PlNntbJ0akIqPJF8JJsspcl6AK6aIGA08c)WbMyeiCLoNN6805Kz4Lm9qJI3AI8jC8uw1jRL96zfOEKiNiwXnQncTaVg(qzjkXMVsfAmZzXgdopNYNBh1Rdskw9ujoZiPcNMdIUMkjzwtThAYT38Hulwz2QNL4YdJgGUE8ZpCwi256I8TQ(sgZIhjgAQfdkWqcGqugvMXiwtzQqMtKULAnvNGl5D(54iNQQ35NmNwBivTKRemHCcm1(gps7bU5RnWqZa9gyov2dFTIRSL92p4OCmHA00ZnHwBBtP38Is3VH1MNzXX(neywxC3gcmljoWPOcS66A03cAkHuFprxiYnFnADj1nQZgGbp4SdrpiKlWmJXoLbhigvb5ra)uFiPqQ5pXXDgKA51DGW4xGAeBibvyWlZnU4BrocQjhx7u(3GEe(3rpcArpcFl0JaKJN)Vf7iOMDubiPVZpEj(rql(r34w8JUNYpsCEdQQKWSQ(E8CAMPidKCpJcnVwBEOPo9SR96UAPurEDRlU56UMQi4x7kJAUsGuPe83WrDidUd8vSohxekaqlwyYlBVo(8URY)iYO3XKX3VQ69RQArfFJxv5JO5wmoaXn15dt9zm0GGq(tLsrMYwoS4mlK13R(okBKDZROIqZOmn0QYwBX)gMftTT6oYQBi3zpXahymNT5j3m2z4u9rCiIcit3Mdua30Qiu77sPUVK0d9wKwvtF6(6YtpPLbNJ0oOtqIbsMkuQ0Dh1SdaTZm71Z0CDHTCFRUkiyMU4de68cnVBhlDvFmPWdaWvez1CcoWiEe8nsm1SLGbvL1yUngzFUgVE7Z1yVj2LRXlAGlvZ052UbSRbad7U5czownHhuty0E1e2Vk7A1sAPQt4JaX3zVGRySjLJEd3fw2ZzJnLBP(XvlOTQ7vzUjug74tA3O9N0aV9N0axY1gDn(U)4S9hh1FAl8ZcvVz87)OOv9lc0cR68syLVxlSY7uSQ7)RI1o9XzEhhpFCeuUF3MVn3eIsSuMrQEQhOCqjDbwUPvzM9qRAKz0SPwOZbaDS4BIPwatVNzlH)SUS8yGVRTMOLCMWwf0B(LX6yVzVpkhl)CAbzH5rRcrtXYHZNu7DQ((MAxu13dD(P9FBkemYwFEekdRmLe8kn7iB1uyEwHq(lUN(R(ZFf6O2VZ3JX(pUToNWjsmBBtB4Ix2iGGxHKs4ASRQ1oOpmEYT)24hsV8J7CiIj6RjSL4Eyc1kOfIu6csBm9BTN2ge)kGEvr1f2(ta84hs4uC4pCe2qXIBsXSVKk0RYeYckpNuXZm9dcvdU1YHL1dnQcdp9vw6HuzywDNmRhd9(qGirRxkcTP6B)W4dzZsfcMMwQsA2pwYX0Yg9mw32xpNgaAmuU)Lq(2SIelibzgZp59sTflpf0(sT9XJ8qRkaZovy68XLLwus4)(kHKLBMH7O8CbX26muHUgMV6EQsbBUljh9YfvFx9EusYFSKO0J5xXOzFoXwgpSuioqtXSBxuc5TDvyNXmrRMgeGCM)jrU7Vaa", "!EUI_TF12YTTnq0VO0HxejLGEswrY2JTItTOJN2xYarclHgiavaOyR4X)7Dxasis56zs6KotFOpjHdawSxp7YNVYuq(ktB4kPmD8vMbe7HDm4Nh2le4YAQL(8vM4cIcoNMxZmZEQsSVMvxELjNqRRvsdCIKCYmHGz2Y0S7UCQsjQvpkxqL01mnkHmsv92ZO6pQmCl3FPrKQMdIRYi7uCPfK60zFOC2Txzgs0mXhBap7MYYBwasI8KmAm(7bzE04xqByVLl42d)ZessY4xCsXRGOQuqys6kHZiJtiBa7(mb)BFJQrKbKv4XGZLs(c7qxZa3us3YaSPhXkWluIE2Ehn8kZrTKxPKl5FJjtZhJ7j3V9w1JgzSBLzhTIlx7Isdjuz1gLUuHVMsYaLmfFIpXn8vopb4hKmiIb7KtmBup2QnLSNSOrf7qlbulF38aWvSdR4suHsIcQkENqylNuXKwNKtW38S1ZcgbyNkDntFRm6xgMm(iW5iqAhGZqGbDaMaafyajQbW5kqBhSS1OaJZAwGcloVzbkO4IMfOqYgogtSCEZnuWLdkmxxjyVeIxH8Lq0QGCxlYXyvNJ9wrQK)ps9VAKkJSA)dpCSQkJCMF9XOu4iVrmkj6)cXOU(78St835fN4VZhDI)Ey2pdhEHNOlEaXyrpvJ6zkFLcJhljTlJ(VUNzSLAA1x805jK)SpspkZiYxp68GUeIhPhmORExtYzhM6HKYB(4TxE(fL94Q7cJS1VljkPHW(DXoA)CYggF9gRmUOj)C9eXUnu0SDhnLy5wbBUsA9Um8yyRSv)bRYY)6j7aCZ7nw1wOa6NH6bUuV8UNxB3it86uwd4c6tx0v7bhQFJZ1QhVZLd1E0LvALqGTCYiBu(0WbGTtHuHtSTCYEtOt1s7bW4DccqNkOgdVkaoSr6)oKX3xkFNzvXOd)CnTMdSmhzwIt7a)EUg8uFA2TLxoDY1ov54MtvcLlxIOBFTyY623kMSY)sV4y48M7sS2dne3D92MFN7mSjviFNRyZJHgXiFZupW5NcGgZi8HZ9PkHB0S(8twhoF8OoUVUVDiQJBeyx7HgOy7Hg4zdKj7UMlDHQiI1VaYmr(oMaQurhTG3)XZCiHx1Vm8C(LH3zKBztfJpdeIUhjyCyWOoRNQ0sWzcbT9ga91CdVNUfMYBbd614gfKuV95tjbaEE5NRuBxrTot8rGMb5r3lTnCYEe3yv)T8efyf31ZM3VoSdkwgMmAyBvys2am3jdemw)fNLmUdNrrUNl0ZNFbww1H(UWHUChtiAqnE4n16fkOAcp)LqlgJRzZdH6NKV)6NU8vjjE(Dq8NT(7VUO9gTIzWWFqsGuq11yNnFChAaAe8Tozacg7U1l3oPfTVk6tXDQOpV2PIdh0Wcc3zEphKh7Y2o0XnATpb40mWEn9I8LEOrRSqHZPh213EjBhvtTkTlMnW3WUhPHB6b3QUM3WaAWYslcw2G4GLnWBzUHQMZfIw3)WyxgMBuRqcqZ6qoqZ6J0OrEGqmmZxlkypypXTLs0yU7RqXJ(6OYO8GUp6yIdWE5hbWjQFSBnc10MUwjrTZs0Dib11p7cVpSZGIUJwoaXq67RvvuXILZ7IDVslQxSS0LMwVxFpvlpE)c)9BW)TBGP9yaPHpzhAJ5ivMiy6oDHsJiggKGvt1hwAPwZKvRGeDo1YUMceOg3xVwTxBu6x)9ECjmGKSIDJuCWROk4F3VHjVGxxZKEsz)d3EM0q9vBAwkW18e8kZNplA0e8rSGnTxZqpKgg)8ZsLElvGCugWPWWuihpn1LlmkYTWQPCHtCRRQ7QRZ9mavuJDQBU5(B6cpd7gEMRH2U1(VV9Ho))OTFurgnUFTJJSZhGQcg5hWzYl7tLnAGpPgVPV8S8ni0FJprVfS7NOJjBo7jLa12wovC52DkTT0ngyLahNankpz2l)f", "!EUI_TA12snooq0VOzkFlxW5jsizGfMbQeZqTpQyRyRfhjxsYdKHI)9T7wYoMaBvmvTpz5tl1Q7tFr9lxBMK(lU2iusz8SRnjP2dnC4ZU26A83cML9Y1MWjPkyFArb3S85862cEr21MXPSIcL0G7yA6Y6AUzpxZV)QVlKI9SMxq9VFWAUKTTMokGZA2i(nxgoDkCZttBugHfmeyJJGFeslO)fl)r2Y1OynV(ocCAA2T3T(QVDjOLW0NLFjmiAgU8aUC8SxjJzVQ1WrBE5ZwnBUvAwHxQPs90Q72aRddOFwOu6cuwyuATkNHwW3vGBoovinG)csg3l5oVncs3QSw1EqACV0n5SAWF(AYOzK(Zbbp2bgtGXoWE9eNAvnaEyAoziD7M8Oepy)UNG7(g(oli8mW(SCnl3Iuk4GezgLmJ02w4CC9cvTsJbNuTm4RtD0ujUmMwUfxMqmwG)UiFFuQKduh56anoVw87FZ0fBShQ5ivncrxuZmgrEh4iGozniVLl051CYz3P0OIMtwZqrbEl0LbmddnoGZrtAg5FoG793e5lRiT2Ekus6wRCol)XsTQvsHZZCe9jHsinUHLlShKHbbZOGoTTB3TZWT)T8la)96RKhoiBErfZ(cwnK7wmmpg8KFjmITIAqRybr9tSdgNMHDF37tQNG5V3SCv2BYQhGIj1NnUlLooIIpqQl4bBz6F(r3gWELNx3uXa2lkIkN2PKwh7sPeJsffqCIvWx2B7tjte3eLJ8KmoH2BAfCi31g3FSl41Sd(8RX9OBSAUS0wjJdCP38cHDU65l5IYkRmA6SEQy1PgKFRNGhMcj0Vdt1ARfsofoN09hjbxSbdQYskrkgOI1aneoY)Z3WFg7)zo(ZKzeHcI0ScbxA9uIl76i8fcnWr)C56SRwC(nKnFu4BRTOBZvBfoUV2cUjx3iWLoME(jpjUeJNbjhvcYl0Xpp3k(fVxj(0LYJlrLC2iVscjnmoTHj51Z)tBnmD45U1x)e4ZdKYUY7pPg7DRUo18NTCzX8Y58kHSiJT1aPMrjFaNDIthpP)ksc7VIKJxrOlho6nm3N3cpBMRtaJUwWWC(5QbG3lbamd0zYNas3NVduERHEUik4d31N3QgtbfqndckzvI8hLCJb6rjvso2clkCylSFW2ZBQzwo9w9h1)()OvFCQS7OubzSR2TIZQTvZzAFHUl1fEDJzSdqN4l)bu0cCL0Xh3AMyF3Barou6n5ojz0P7GUkxjZ(O3oGAzltxYTVprmSNnNCSUio0tHUtDjyR1O923bnE27iW1mrXkn4debgKUdx)GOaA9noW1JIG6A85XY511d7obUdMq30H5PtcBT6P3ah6G)Mw9KTcEqJM55IBF4hKb0kfwVOKupAC3jefe5KqVeyuAlLfMKU(2BwIqY(GrOZaAyA7Hvh9PWqFJ(Jc8EwCIJXjbBGqZdvC5gGYxDC)iCgXT0KvtDO3b2HMjSuULptLE8MKEV0py0F6tLHJ6FRmAevCCgqo)pPS3nlWCwjQ0PPBzL(H18tCb)xRCVALe4gFRdByunarHu029sdmfs)gVqyGQSd(avjecDp4WkpxMxPGSAT018HURZBTk8Uw1TRfmOMXwpSgBS7QALdE7ffefHcUeMNy5(g7b4K8sLwWXgVoLHbW)Qv(4cGJYELoXWP7pyHgouf6jtdbdbsCIBgUZOsxYQCAg)9IwzjxjX2bzKZGGNVBN4zU54y5xWzqIDgro4)3U9F4uBtZXEclL89hGMnhritYJmMqURU1K9KIe4sf7rR0CUdhDW4Ho4fAwPsUwuarTtN3lkTciURKlu73cuUFcqG)6sRHz0mD((MgU7uoVydhAHv8a(mNBKoQ8rGpduUPfQxO5OFYvbo13cXG6ORHAKRC184bnzDE8P04nLSgzKVVtfw(TbF6C1RUb5WQmbR(Q9nqDiguHhLQXjza)ZpN(R)l", "!EUI_TJv32jUnq4xL9fy3d2ydbXvHSqtojzdn42D7LcBHToXirTKxcHtE37mJmedXK2K0K2E2Ef2JfJM5B(MFKwFUPl77IcJuRuT7FUjGzxTqa)mRmphFnHB5Rp341LPH1viteMH3gNxMisIo30HXts0kdScFp2W8CHzUOq8lNDCSfu5aEb(jppM53l5fIZIH1c)nVoSsJyqU8U74fjtSRYfJaPHO0tY5gJmERWoS5AqmU7tY0lpopFeAxtDQUl7sUe3h6zHIpnNmmylNwATA1xLj2mvhFW388RKDQqMMzRe2Us4yWtKQuvai8iMQCozSkpCrDX3VwV0qyeOBDHuOSC0hnETyzW73Pbb5Kctl0l)SSqqyaIH6Lk3oXl(vProvMlTRqWlFjFLHSm3JNktseQ9C7HoVcLg8G0JZxKXvEo)koxgFtuwHUmnBefTC6drSbK7zgrgEgeapxSAQurOui7g3lJaRFI8oHZFbtfx4L84cDK4wBejkwxQSpSWo9jZmwRZrhC7h897xd)NKXb(eSmzrCUWHc6IKTELZkCIIYaVqjmgKgMjrmRfettoHV4cXmRZdCVFngbrbhX0L2RMDnxLkorNdbcvQtNjsdUdrG9zLliAxalLpxSGNa4SainoOkwpFk3IIQH0BeJiynXD2Mg8LDyiW(v7dBPk9ysynxHohA7dUkk6QlV(SF60iY0ni4m4XWrn5eK21b11etUkMAXkuT(0rKjWsXhjgkBk(ya9ihESB)7jn4WzkfJ0Wi0eNMwZb9zZ0fcWva4zq6OQ9vVCmpfq2JlaQnsL89zlQj5RzYCbSKhWohPajp7AQ96S1uREen1EHKb674yxnBMry)M6JD6VVWFtrRmGbMN)tNZhg0qoVt4(58uiSws)U58E)NnNp6DlNV1pw58hiL3BVu(USORgFXWr)F2(RpBV9tNT3Uvdz7oH7NT7)KD4Fbz7(SYfnKRhYui0(Ou9OxvQE07u79WdKQ7f84u9aMsR(HQ5UhYldzFBSB0Zq2sIf67JWwhwMJ)1T)RNwSH)hSUX)XtP99Pn7Yp2O4W3kf35TsXDFRu8rVvkU3BGIdrf716nqZ9ytSCvSOHJv93W8m7w3oOP62bnw3o8X1PBUf8lR89bkQ2qn0dma2(LFR1JPD)MlV0(jhB6jkD2qH2dnGXRFsIdoIYlzaJg690uxgAN7WglSVhSqQS9(SqNWMME4bw4bAp4)Vfw49in8sja2)fGXN)alhOr6E1yOi5aE6)KMGBGtyZgRnscW372Jczl0sLfS0tg(LOHxJaxHiFCLq3r3X8IBvTdCziRu(bhTZXrFgkXVZrvkbY3QpK7ZqhTQ0GhuWCV5rC6O2bqQPK6hlb0s1K5RuF0RhPNDR))mSNp63DJUCwuTe4NLAc3aWET87tXUE1VXWpZTC8Ufh5(sT7DCZxwJEHcQVaVCwc1vO6odXRQKj3isbJmIJoEsUUm5dr6Y4Sp8TXpo5LDknVAUqLAZUuNq1Plnw9C0jDIR4f9WA0U61vJp2IzK3b1oO)xaJxA14YMHPYXC4p71cJKHWFumxqyLbV(tdY4HcSkeReLs3zcA9PoHUYlUpUBjD3C7ujDVhoXLx3TL0Hc9eG2I99MkGcDr4FxKazjVCAKFlIrdwifbY1X3ufdarZK551fbDrW32pWqxdDi72ffIfOHWZLPQAKNa2TWzePmGa2QnpcwVWAbOgT(acGQa87VNkfAu8fdts3CKfsQFR6mOFUecEjf8L1lvnIIY8vWXrmTzhF9j47f8ezPrDK7gJXt9tfMPHxGY4fXtwWvQ2DCXwJls7a)a48ckOH3KBKQl06BG1x1NKAKxD6MVUDngQZksbIJbs5ACd3Cx5KT54I)5n2RQdwQqm)cYHi)es3HUtM1oMbDyMl524S1U4O78mpiPndzIWooao0yc83QeYlSsE(zZxOlSUY(qvybXvQ8V7)d"];
-    const key='cloudtouch.eui.thumb16.lastCopy';
+    const parts=["!EUI_TJvuZjUnq4)k9pq6GngBJ4PqcKKjxczi(M02x6iSfynNqYvsCaHH)7DLKnymj3fYDDA7m5jWRKwP9B3Vv7Qn3QIqFLivubN3U3TQaKEDbb(z6cgZ8zgwJ3CRYlcjG5jPze1GvPSfzKSKBvHiCwMGRGz47HgWye1CIK85B(mNQhkXZjMH6IkekQM6MyiQGHxtKWF7adq5Aq0fdUpzW4BvXijH9qPW(JssgDhS5Ov8Z6g0Z8V1CV2T6T1OgnwoJOpn10ulE(LQ5htzHHgL1gvCQQ4SM6OdAQiDH6e1IFNwvQPJxVTgdleTqr6ZOp)mwM9OEnJmeK2Xi9cgwPOP7egu6roFHe3hlnBEmIMk4psFMW997zvxgmQXhMqwPTd4zp6Trkno9l7LANEeQapzqgvFNiJ8iH4cxIrQCXsZutoqLpufEu3wNSy6ufmsnOicLm6HpnyyYbyrBJuhqeuHMNzpgWoqu0z8eNNoJmfVGP7Bu8gtKpHJNWkpznSxpRa1de5yXsUrTrO54vWhklrj28vIqJzol2yWzzu(m7OETqsXYhlWPgjL40mq0Lujj1AQDqJV5QRtSyLzREsIl2pAa6YrpD)jHyNQlY3Q6ZzmlEm0qtTyqogsaeIsPYugXAkteYmI0TuRP6eCoV1Vgh5uv1o)O50AdPQKCHGjKJHP2nS3XdC1RnqFZaD6zov2dFLIlTLD2p4OCmHk00ZnHgBBDPx9Is3THvMNzXX(1eywxC7AcmljoWPOCS6Yk03cAkHuFhrNlYmFnyvb1nQZgGb37Sdr3lKZXmJXoHbhigvb5ra)uxiPqI5pXXT6Ly51TGW4xGAeBibLyWlZnoBp5WpSj5iOICCPt5Fd6r43JEe0GEe(EOhbihp)Fl2rqf7Oeqs(GF8s8JGg8J2Xn4hTpMFm05nOQccZQ67WZOPMImqYDmk0SkT5HM40Z2MR7Ifsf5TTU46R7sQIGFRRmQ(kbsLsWFhh1(m4oW3W6CCrOaaTyUjVS964t7Uk)diJEhsg)4QQpUQQbv8DEvLpIMzX4ae3uNpm1NWqdcc5VuifPkB5WItSqwFVQ7O8Bw)weAkLPHwv2yl(3WSyQnL3rwEd5w7jg4aJ4S1p6MXwdNQlIdruaz6MmGc4MwjHAxxkv9LKSV3IKYA6t2vxEYrTm4CK2bDcgAGKjcLkz7bn7aq7uZE9entNBl33QRCcMPZVMqNLR5TBzPR6DH)DCUScXsISCob7zepa(gjMA2sWGkZAmZgJSlxJtf2Cn2BID5A8I65s1mzMTBa7AaWWUBUqMdvt4E1egTtnHDlZUwUKgQ6a(ylxBeo7fCfJmPC0R5UWYooBSUCl1pUCbnvDNsZDiLXo8K2oA3jnWB3jnWLCTwxJF4poz)Xb9N2a)Sq13f)cEf87)8OL37cTQErGgyvRxcR89AGvEhJvT)FAS27d9o(Xz(ahpDCeuUF76Vn3yIsSqMskFQhOCqjDowUUrzMDqlRLz0SPwOZbaTS47qtTaMEptxa)zvrXHaFBBnrl4mHTkO39lJ1YEZExugw(LKCYCZJwfIMGL9NnUY7u(9vvUOYV778t7(2uiyKT(8iukwzkj4nA2r2QPW80CH83Cp9x1N)o0rTFRFeJ9FCBDgHtKy2M62WzVSrabVcjLW1yxvRTqxpA8n)XO7to)tBDiIj6RoSn09WeQLqlej05KMy63ApTni(kGEzr152(ta84Ns4uC4pDe2qXIRtXSVKk0RYyYCkpJuYZm9dcvdUXYHLvdnOedp(vw6GuPywvNmRgb9(qGirRxkcTU8B)W49zZsecMMwOgwVFSHhslR1ZyvBFDCAaOXq5(Nd5BtZhAbjiZy2rVxQTy5jG2xOTpEKhAzoy2jctNpUS0Icc)pxkKSmZmChLNYj2wNHk01W8v3rvkyZDj5ONpV87Y3Jss(RfeLEe)cgn9ldTLXdlfId0um7M5fqEBxf2Pmt0QPbbiN5xjYT)na", "!EUI_TF1wZPXnu4FrPZEb2fepbeW2JnXPM1Xt7lze7ka1iKOsIyt84)79CK2vSlUEMKoPZ0h6tG(K0rNRFNZ(81MCYxzAdxjLPJU20JypUNb)S(GqGlROw6ZxBIZjk4CAEfZm7PsXHkwvX1MmcTQsjnWjsYiZecMzhtZU)QPkLOs9OCbvs3W0Oe6tkR2nHQ)OYWTC)LgskRpiUQpzVIlTGuNo7dfZU7AZaIMj(yn4KBlkUDbijYtYOr4VhLzrJEbTHdwUGBp(ptijjJEXjfVcIQsoHjPReoJmoHSfS7jc(3(gvJi9iRWJbNlL8f2X2MbUPKUJbytpHLJxOa9SDoA4vMJAjVujxY)gtMMnc3tEy3DQhnYy3kZEAjxUXfLgqOYYTkDHcFnLKbkzk(eFIB4RCEcWpizqed2jJy2QESrBkypzrJk2HwaOw((5bGRzhxXLOcLefuv8oHWwgPKjTojNGV5KnZcgbyNkDftFNm6xgKm6eWfiqAlGjiqVwaJbGCmGevd4CfOTdw2guGX9RxGcloREbkO486fOq6pyeMy58MBPGlhuyUUuWEjeVc5lHOvo5(gKtXQwh7TIuj)FK6F1ivFYQdRxFQQQpzIF9POu4iVrmkj6)cXO2(7S(N5VZYpZFNn8m)9G()mC45EIU4EeJf9u1QNP4vkmESK02m6)6bMXwOPLFXtNNq(ZUiDOmJiF9KZd6siEKE0GU691jNTyQhqkU9J3D1fxw0HRUnmYw)UKOKAc73f7O9ZiBz8nBTY4868ZnJf73srZ2D0uILBfS5kP17YWJHTYw9hSsl)RNTdWnFWyv7GcOFgQh4s9Y7bELDRmjft3X2GoWf0NUST2dou)gxOvpEVlhQ5Oll1kHaB50NSv5td7b2ofsfoZ2YihmHovlThbJ3jiaDQGAm8Ya4GAP)7qgFxP8DMvfJo8l00koWYCIzjoTf875AWt9Pz3vC10X34uLtBovjuUCjIU51IjBAERyYk)l9IJHZBUlXAp0qC31BB(DU3WgxI8DUInpgAed9nt9axCoaAmdXhoZNQeUr96loBD48XdB5(A)2HOoUrGDTdAGITdAGNnqMS)gU0fQIiw)ciZe57ycOsfD0cE3hVVdj8Q(LHNZVm8odDlRRy8zGq09ebJddg1zZuLwcotiODWaOVMB490DWuElyqVg3OGKQDpFojaWZl)CPA3kQ1zIpc0mip6bPTMt2J4gR6VLNihR4Uz28U1HTqXYWKbdAQctIhG5o9bbJ1FX9tg1IZipZZf65ZVelRArFN7qxUNje1Ogp82k9cfunHN)kOfJXPnRd1pjF)1pT5Rss887G4NS57VUO5gnIjk7hKeifuDn2zZh3HgGgbFNtgGGXUBDYTtAq7QI(uCNk6ZRDQiKK5zbH7mVJdYJDvth64bET2NaCEgyNMEr(sp0OvwOW58d76BVKTNQPwL2fZ65By3H0Wn9GBvBZBqanyzP5blRxCWY65Tm3qvZ5crJ7FqSldZnQvibOEDihOE9jA0ipqJq613xlkyRTN52sjAm39vO4rFDuzywq3hEkXbyV8Ja4e1p2TgIAADxRKOMzjApKG6MNDH317nOOBPL9qmK((gvjvSy582ypO0IQfllCPPvh0pq1Yt3p3F)A8F7wyApgqA0ZL2aTXCKkJfmDRUqPreddsWQO6JlTuRz8QvqIoNAz3qbcuJ7RxlpOnk9R)EpUegqswYUvko6vuf8Vh2YKxYRQyspPS)HBotAO(Qjnlf4AEcEL5ZNfnCm(iwWMoOzOhsdJF(zPsVJkqokd4uyykKJNM6Yfgg5wy1uUWjUnLvT115EgGsQXo1n3C3nDHNbTdpZ1qB3k)33UU1)pz7NuKHJ6w70q2HtLemYpGZKx0LkBypFsnEtF5zXBqO)gFIEdy7prht2C2tkbQTTCQ4QD7vABHBmWsboobAuEYSx(la", "!EUI_TA12snooq0VOzkFlxW5jsizGfMbQeZqTpQyRyRfhjxsYdKHI)9T7wYoMaBvmvTpz5tl1Q7tFr9lxBMK(lU2iusz8SRnjP2dnC4ZU26A83cML9Y1MWjPkyFArb3S85862cEr21MXPSIcL0G7yA6Y6AUzpxZV)QVlKI9SMxq9VFWAUKTTMokGZA2i(nxgoDkCZttBugHfmeyJJGFeslO)fl)r2Y1OynV(ocCAA2T3T(QVDjOLW0NLFjmiAgU8aUC8SxjJzVQ1WrBE5ZwnBUvAwHxQPs90Q72aRddOFwOu6cuwyuATkNHwW3vGBoovinG)csg3l5oVncs3QSw1EqACV0n5SAWF(AYOzK(Zbbp2bgtGXoWE9eNAvnaEyAoziD7M8Oepy)UNG7(g(oli8mW(SCnl3Iuk4GezgLmJ02w4CC9cvTsJbNuTm4RtD0ujUmMwUfxMqmwG)UiFFuQKduh56anoVw87FZ0fBShQ5ivncrxuZmgrEh4iGozniVLl051CYz3P0OIMtwZqrbEl0LbmddnoGZrtAg5FoG793e5lRiT2Ekus6wRCol)XsTQvsHZZCe9jHsinUHLlShKHbbZOGoTTB3TZWT)T8la)96RKhoiBErfZ(cwnK7wmmpg8KFjmITIAqRybr9tSdgNMHDF37tQNG5V3SCv2BYQhGIj1NnUlLooIIpqQl4bBz6F(r3gWELNx3uXa2lkIkN2PKwh7sPeJsffqCIvWx2B7tjte3eLJ8KmoH2BAfCi31g3FSl41Sd(8RX9OBSAUS0wjJdCP38cHDU65l5IYkRmA6SEQy1PgKFRNGhMcj0Vdt1ARfsofoN09hjbxSbdQYskrkgOI1aneoY)Z3WFg7)zo(ZKzeHcI0ScbxA9uIl76i8fcnWr)C56SRwC(nKnFu4BRTOBZvBfoUV2cUjx3iWLoME(jpjUeJNbjhvcYl0Xpp3k(fVxj(0LYJlrLC2iVscjnmoTHj51Z)tBnmD45U1x)e4ZdKYUY7pPg7DRUo18NTCzX8Y58kHSiJT1aPMrjFaNDIthpP)ksc7VIKJxrOlho6nm3N3cpBMRtaJUwWWC(5QbG3lbamd0zYNas3NVduERHEUik4d31N3QgtbfqndckzvI8hLCJb6rjvso2clkCylSFW2ZBQzwo9w9h1)()OvFCQS7OubzSR2TIZQTvZzAFHUl1fEDJzSdqN4l)bu0cCL0Xh3AMyF3Barou6n5ojz0P7GUkxjZ(O3oGAzltxYTVprmSNnNCSUio0tHUtDjyR1O923bnE27iW1mrXkn4debgKUdx)GOaA9noW1JIG6A85XY511d7obUdMq30H5PtcBT6P3ah6G)Mw9KTcEqJM55IBF4hKb0kfwVOKupAC3jefe5KqVeyuAlLfMKU(2BwIqY(GrOZaAyA7Hvh9PWqFJ(Jc8EwCIJXjbBGqZdvC5gGYxDC)iCgXT0KvtDO3b2HMjSuULptLE8MKEV0py0F6tLHJ6FRmAevCCgqo)pPS3nlWCwjQ0PPBzL(H18tCb)xRCVALe4gFRdByunarHu029sdmfs)gVqyGQSd(avjecDp4WkpxMxPGSAT018HURZBTk8Uw1TRfmOMXwpSgBS7QALdE7ffefHcUeMNy5(g7b4K8sLwWXgVoLHbW)Qv(4cGJYELoXWP7pyHgouf6jtdbdbsCIBgUZOsxYQCAg)9IwzjxjX2bzKZGGNVBN4zU54y5xWzqIDgro4)3U9F4uBtZXEclL89hGMnhritYJmMqURU1K9KIe4sf7rR0CUdhDW4Ho4fAwPsUwuarTtN3lkTciURKlu73cuUFcqG)6sRHz0mD((MgU7uoVydhAHv8a(mNBKoQ8rGpduUPfQxO5OFYvbo13cXG6ORHAKRC184bnzDE8P04nLSgzKVVtfw(TbF6C1RUb5WQmbR(Q9nqDiguHhLQXjza)ZpN(R)l", "!EUI_TJv0wnUnq0FL9hy3tSJTdr5jclPWbyjfC7U9rfBfBDWrk1sEdHC4FVZmYj4eCOfOqBpBFk2JvgnZv35QrA1zMESVlknsTs1DWzMaMD5Cb8Z0QIc81uULV6mJxpMggxPmvyo(2KIQurA8zMigpnvRmWi89yhxuimZeLIF50dtSGlhYlXp55Xm)EfVuCAcmw4V5fXQmIHfY7UJxMETDzHyeyneTEub3yKjBmgXMPbZ4SFDUEXHffJW4AIZ19yxWL48qplu8jfuGbt5KkRvR(Qm1MRI8HCZZV22jczwUT2y3AJJHmrQYubGXdyQQzuWQ8Wb1dF)k9cdHrGV1LsHYYXC041HLdVFNgmuqomRuV4ZYsbHbigQxOCZeV8xLg5ezH0UebVIf8LgkYCpEImnvO2jTp2LvO1GhSEyX8CUYZLxjfYKBIZl1vz5JOvlN)qeBiLEMruGNdlGNjworQiukKDJ7Lrq0FT8oHlFHqfh4f8KsDS4wBmzkrxPSpmWObuyMO1fycU5d((dAG)xNZb(emmzzsHWHc6Y0nzLlkCMIZHSqjmgKgMlrmRdSMMEeF(5IPwxg4E)kCfenCatxzVC6vCvM4iDbSqOYC(mvAWzigIpRCor7cyz8zI58uaNfaPXbvj6zt4w0udKETzebByoAtzWx2IHaZxJpSHQ0NjHXCjMCySp8Y44lV4Qt)PtIPq3GGZWhdhnStqAphu3WmLQyPfRu15thqHaldFKyOSj4Jb0JC4XEdUN8GdNPsmYdJWqCswJe0NnvxkGubGNHzJQNx9IX8mazpSeO2ivY3NnVHLVMlleWqEa7CKcK8SDO2pAtOw)igQ9dPa03XXUC6uJW(n1hJgSRXFtrJmGbHN)txZhg0snVZ4U180syJI(TR59(pBnF87wnFNFSQ53tjV3oL89yXxo(8Jh9)v7V(Q9UpD1E3oTuT7mUB1U)tUd)lOA3NvnVLA9qMcH2hvQh)Qk1JFN2EpCpL6EbpUupGP0QFO2C3d5LHSVn216ziBbXc99rylIL74F9g86PfR5)bRA9F8uEFxAZ28J1oo8TYXrVvoU3BLJp4TYX9FdCCi6yVoVbEUp7AlxLiA5yv)n0pZ262bTPBh0QUD4J1PBFl4xM89EevBrdDpnGTR8BJ9y6oOD5LUpzBtpH0zlcT7RbJxFNe7TfLxsdgTS3tB7YqZCeBSW(EWcjz7DzHoJT19WdSW9S9G))wyH3J0WlKay)xagF(nSSNns3rJHwjhYZ(NmeCnCct2yTrsa(o3EuiBUwQSqKE0XFj(4RqGRuumU2O7O7yDXTQUbUkKLQU(rBDC0NHt8JoO2jq9wZMCFg(OtTh8abZD6hX5JghaPHtAESeWl1DMVu9rV(KF2w))zepF0V3AF5IOgfWpl3eUgG964pGw7638gd)m3YX7wCK7lnU3X1FzfMfkqFbE50uAxH67meVQsMCTjf0Yi264rf6Q0peRRsY)W3g)4Ix2ju)QfcvMn)cDkPtxzS6zys6mxZl6JA0o9ANozhMrEhiDq)TagVYQXrnfRKt4W)9ae0cH)MyMGqkdE5NgKVdYRkePevs3jc68POqN4I7JBlO76ANe09E48wE92iOdY8eC2H992KpH9q4FxKc1iVCsKFhIpdriH)f6KBQxbattLffnnb7HGVT7YcDj0HSBNxkMJbcVqMPAqDcy3cNqK4)bSLRFeIEH1cing9beavJ33FpjeAu85hNMT(alKv)on5p)CfS0LwYx0uOAeTgZxchgX0LD4vhHVxYtLvg1bU7lgpZpjltTUaI4LjxpNRuDJ6qRTgAH2Zb(bWPfuW2DxFJuDUwFdm(6DjPTXRpBZx3mgdTVksbssak5kCcxFt5uS5yI)5BRxRcwPqm)CkHO8ek2H9MmRCmd6OmxWTj5RCRJUtZ8GLUmKjcZ4q4iJPWFR2iV0k5fNoBUU06e9bnybXvQZV7)d"];
+    const key='cloudtouch.eui.thumb17.lastCopy';
     const dock=make('section','eui-copy'),note=make('div'),row=make('div','fg-row');
-    dock.hidden=true;dock.setAttribute('aria-label','Right-thumb v16 codes');
+    dock.hidden=true;dock.setAttribute('aria-label','Right-thumb v17 codes');
     note.setAttribute('role','status');
     let last=0,busy=false;
     try{const n=Number(localStorage.getItem(key));if(Number.isInteger(n)&&n>=1&&n<=4)last=n;}catch{}
-    const start=action('Copy EUI codes · v16',()=>{
+    const start=action('Copy EUI codes · v17',()=>{
       if(profile!=='wow'||edit)return;
       reset('eui-copy');panel.hidden=true;onOpen();dock.hidden=false;
     });
@@ -1246,7 +1246,7 @@ if(!g.claimed){if(Math.hypot(x-g.startX,y-g.startY)<swipeThreshold()||(isWoW()&&
       buttons.forEach((b,i)=>b.classList.toggle('suggested',i===last));
     }
     highlight();
-    note.textContent=last?'Last copied '+last+'/4 · Tap a part to copy':'EUI v16 · Tap a part to copy';
+    note.textContent=last?'Last copied '+last+'/4 · Tap a part to copy':'EUI v17 · Tap a part to copy';
     function render(){
       start.hidden=profile!=='wow';start.disabled=edit;
       if(start.hidden||edit||!panel.hidden)dock.hidden=true;
@@ -1447,12 +1447,96 @@ if(!g.claimed){if(Math.hypot(x-g.startX,y-g.startY)<swipeThreshold()||(isWoW()&&
   function canReplay(last){
     return !!last&&liveGame(last.video)&&last.video.srcObject===last.stream&&last.video.paused;
   }
+  function createThumbZones(host){
+    const zones=[],keys='1234567890-=ABCDEFGHIJKLMNOPQRSTUVWXYZ';
+    let drag=null,timer;
+    const binding=i=>keys.includes(settings.thumbKeys?.[i])&&settings.thumbKeys[i].length===1?settings.thumbKeys[i]:(i<12?keys[i]:i===12?'F':'G');
+    function stop(){
+      clearTimeout(timer);
+      if(drag)cameraAxis(0,0);
+      drag=null;
+    }
+    stopThumb=stop;
+    function drive(){
+      if(!drag)return;
+      const now=performance.now();
+      drag.left-=Math.max(0,now-drag.at)*Math.hypot(drag.vx,drag.vy);
+      drag.at=now;clearTimeout(timer);
+      if(drag.left<=0||!canControl()){stop();return;}
+      const dx=drag.x-drag.startX,dy=drag.y-drag.startY;
+      const dist=Math.hypot(dx,dy),radius=wowNum('thumbTravel',36,18,80);
+      const gain=dist>4?Math.min(1,(dist-4)/(radius-4))/dist:0;
+      drag.vx=dx*gain*(settings.invertX?-1:1);
+      drag.vy=dy*gain*(settings.invertY?-1:1);
+      cameraAxis(drag.vx,drag.vy);
+      const speed=Math.hypot(drag.vx,drag.vy);
+      if(speed)timer=setTimeout(stop,drag.left/speed);
+    }
+    function zone(i,x,y,w,h){
+      const el=make('div','thumb-zone'),camera=i<0;
+      el.setAttribute('aria-label',camera?'Lower right camera':'Direct slot '+(i+1));
+      el.addEventListener('pointerdown',e=>{
+        e.preventDefault();e.stopPropagation();
+        if(!canControl()||edit||e.button!==0)return;
+        if(!camera){keyPress(binding(i))(true);return;}
+        if(drag)return;
+        el.setPointerCapture(e.pointerId);
+        drag={id:e.pointerId,startX:e.clientX,startY:e.clientY,vx:0,vy:0,at:performance.now(),left:wowNum('thumbMs',500,150,1500)};
+      });
+      if(camera){
+        el.addEventListener('pointermove',e=>{
+          if(drag&&drag.id===e.pointerId){drag.x=e.clientX;drag.y=e.clientY;drive();}
+        });
+        for(const t of ['pointerup','pointercancel','lostpointercapture'])el.addEventListener(t,e=>{if(drag?.id===e.pointerId)stop();});
+      }
+      for(const t of ['touchstart','touchmove','touchend','click','contextmenu'])el.addEventListener(t,e=>{if(e.cancelable)e.preventDefault();e.stopPropagation();},{passive:false});
+      host.append(el);zones.push({el,i,x,y,w,h});
+    }
+    zone(-1,345,171,310,78);
+    for(let i=0;i<12;i++)zone(i,344+(1.5-i%4)*76,326+(Math.floor(i/4)-1)*76,70,70);
+    zone(12,230,84,62,62);zone(13,306,84,62,62);
+    function render(){
+      const active=profile==='wow'&&settings.ctNative&&settings.ctBar&&!edit&&enabled&&visible&&panel?.hidden&&!nativeSurfaceMode();
+      const rect=host.getBoundingClientRect(),s=Math.min(innerWidth/1360,innerHeight/640);
+      for(const {el,i,x,y,w,h} of zones){
+        const cam=i<0;
+        el.hidden=!active||!(cam?settings.thumbCamera:settings.thumbDirect)||(!cam&&settings.thumbOff?.[i]);
+        if(el.hidden){if(cam)stop();continue;}
+        const scale=s*wowNum('thumbScale',1,.8,1.2);
+        const cx=innerWidth/2-(rect.left||0)+(x+wowNum('thumbX',0,-100,100))*scale;
+        const cy=innerHeight/2-(rect.top||0)+320*s-(y+wowNum('thumbY',0,-100,100))*scale;
+        Object.assign(el.style,{left:cx+'px',top:cy+'px',width:w*scale+'px',height:h*scale+'px',borderRadius:cam?'10px':'50%'});
+        el.classList.toggle('guide',!!settings.thumbGuide);
+        el.textContent=settings.thumbGuide?(cam?'Camera':binding(i)):'';
+      }
+    }
+    function editor(container){
+      const slot=make('select'),key=make('select');
+      for(let i=0;i<14;i++){
+        const o=make('option','',i<12?'Main '+(i+1):'Items '+(i-11));o.value=String(i);slot.append(o);
+      }
+      for(const k of ['Off',...keys]){const o=make('option','',k);o.value=k;key.append(o);}
+      slot.setAttribute('aria-label','Direct slot');key.setAttribute('aria-label','Direct key');
+      const refresh=()=>{const i=Number(slot.value);key.value=settings.thumbOff?.[i]?'Off':binding(i);};
+      slot.value='0';refresh();slot.addEventListener('change',refresh);
+      key.addEventListener('change',()=>{
+        const i=Number(slot.value);
+        settings.thumbOff={...settings.thumbOff,[i]:key.value==='Off'};
+        if(key.value!=='Off')settings.thumbKeys={...settings.thumbKeys,[i]:key.value};
+        save();render();
+      });
+      container.append(slot,key);
+    }
+    return {render,editor};
+  }
   function mount(){
     if(root||!document.body)return;
     root=make('div');root.id='wow-touch-host';root.style.cssText='position:fixed;inset:0;z-index:2147483647;pointer-events:none;';
     const sh=root.attachShadow({mode:'open'});const css=make('style');css.textContent=`
       *{box-sizing:border-box;-webkit-user-select:none;user-select:none;-webkit-touch-callout:none;font-family:system-ui,sans-serif}button{-webkit-tap-highlight-color:transparent;touch-action:none;cursor:pointer}button svg{width:62%;height:62%;pointer-events:none;filter:drop-shadow(0 1px 1px #000)}
 .utility,.utility-shade,.utility-grid{position:absolute;pointer-events:auto}
+      .thumb-zone{position:absolute;transform:translate(-50%,-50%);pointer-events:auto;touch-action:none;display:grid;place-items:center;z-index:2}
+      .thumb-zone.guide{background:#24465099;border:1px dashed white;color:white;font:600 13px system-ui}
       .utility{padding:0;display:grid;place-items:center;border-radius:50%;border:1px solid #cfd2d5a6;background:#26292b99;transform:translate(-50%,-50%)}
       .utility:active,.utility[aria-expanded=true]{background:#606970de;border-color:#ffffff}
       .utility-shade{inset:0;touch-action:none;z-index:20}
@@ -1505,7 +1589,7 @@ if(!g.claimed){if(Math.hypot(x-g.startX,y-g.startY)<swipeThreshold()||(isWoW()&&
       .ct-tile[aria-pressed=false]{opacity:.32;filter:grayscale(1)}
       :host(.wow-simple) .ctrl.ct-action.held{border-color:white;box-shadow:inset 0 0 14px #ffe189,0 0 5px #ff9c42}
       .round-wow{border-radius:50%}.chatnotice{position:absolute;top:54px;left:50%;transform:translateX(-50%);width:min(430px,85vw);background:#211910ed;border:1px solid #b38a45;border-radius:7px;padding:10px;min-height:44px;color:#f4e0bd;font-size:14px;pointer-events:auto;z-index:5;line-height:1.35}.chatnotice button{background:#30251b;border:1px solid #b38a45;border-radius:5px;color:#f4d99a;padding:6px;margin:3px;touch-action:manipulation}.runes{z-index:7}:host(.wow-simple) .rune{width:38px;height:38px;opacity:.86}:host(.wow-simple) .runes{gap:6px}:host(.wow-simple) .panel{top:49px;width:min(365px,92vw);max-height:calc(100% - 57px);font-size:13px}:host(.wow-simple) .panel .menu{min-height:34px}:host(.wow-simple) .panel summary{padding:5px 0}.cameraGuide{position:fixed;pointer-events:none;border:2px dashed #e5ca89;background:#d5ad4320;color:#fff0c5;display:grid;place-items:center;font-size:14px;text-shadow:0 1px 3px black;z-index:3;border-radius:8px}
-      :host(.wow-simple) .ctrl,:host(.wow-simple) .rune{background:#26292b;border:1.5px solid #cfd2d5;box-shadow:none;border-radius:50%;color:#f5f5f2}
+      :host(.wow-simple) .ctrl,:host(.wow-simple) .rune{background:#26292b;border:1.5px solid #e4e6e8;box-shadow:none;border-radius:50%;color:#fff}
       :host(.wow-simple) .ctrl.held,:host(.wow-simple) .rune.on{background:#5e676e;border-color:#ffffff;color:#ffffff;opacity:1!important;box-shadow:none}
       :host(.wow-simple) .stick{background:#26292b88;border:1.5px solid #cfd2d5}
       :host(.wow-simple) .knob{background:#606970;border:1px solid #cfd2d5;will-change:auto}
@@ -1590,7 +1674,9 @@ if(!g.claimed){if(Math.hypot(x-g.startX,y-g.startY)<swipeThreshold()||(isWoW()&&
       if(ev.target!==shade)return;
       ev.preventDefault();ev.stopPropagation();closeUtilities();
     },{passive:false});
+    const thumb=createThumbZones(hud);
     syncUtilities=()=>{
+      thumb.render();
       bag.hidden=menu.hidden=!(profile==='wow'&&settings.ctNative&&settings.ctBar&&settings.ctUtilities&&enabled&&visible&&!edit&&panel?.hidden);
       if(bag.hidden){closeUtilities();return;}
       const r=hud.getBoundingClientRect(),scale=Math.min(innerWidth/1360,innerHeight/640);
@@ -1678,7 +1764,7 @@ if(!g.claimed){if(Math.hypot(x-g.startX,y-g.startY)<swipeThreshold()||(isWoW()&&
     window.addEventListener('pagehide',()=>{leaving();mirror?.close();});
     window.addEventListener('pageshow',returning);
     bar.append(power,eye,vehicleButton,pip,gear);bar.append(toolbarToggle);sh.append(bar);
-    panel=make('div','panel');panel.hidden=true;const head=make('div','line');head.append(make('h2','','Touch controls · v1.1.216'),iconButton('close','Close settings',()=>{panel.hidden=true;sync();}));panel.append(head);status=make('div','status');panel.append(status);
+    panel=make('div','panel');panel.hidden=true;const head=make('div','line');head.append(make('h2','','Touch controls · v1.1.217'),iconButton('close','Close settings',()=>{panel.hidden=true;sync();}));panel.append(head);status=make('div','status');panel.append(status);
     const profileLabel=make('label','','Game / control profile');const profileSelect=make('select');profileSelect.setAttribute('aria-label','Game / control profile');for(const [value,label] of [['wow','WoW Forever'],['wowretail','WoW Retail'],['cyberpunk','Cyberpunk 2077 — On foot'],['cyberdrive','Cyberpunk 2077 — Driving']]){const o=make('option','',label);o.value=value;profileSelect.append(o);}profileSelect.value=profile;profileLabel.append(profileSelect);panel.append(profileLabel);
     const euiCopy=createEuiCopy(sh,sync);panel.append(euiCopy.start);
     const foreverGuide=createForeverGuide(sh,changed=>{
@@ -1700,6 +1786,16 @@ if(!g.claimed){if(Math.hypot(x-g.startX,y-g.startY)<swipeThreshold()||(isWoW()&&
     function check(label,k,host){const l=make('label');const i=make('input');i.type='checkbox';i.checked=!!settings[k];i.addEventListener('change',()=>{reset();settings[k]=i.checked;config=activeConfig();save();layout();refreshFade();sync();});l.append(i,document.createTextNode(' '+label));host.append(l);controls[k]=i;}
     function group(label){
       const section=make('details');section.append(make('summary','',label));panel.append(section);return section;
+    }
+    const thumbGroup=group('Right thumb v17');
+    thumbGroup.append(make('p','','Enable after importing v17. Match the keys in WoW. Items default to F and G. Use Off for empty slots. Close settings to see guides.'));
+    check('Direct keys','thumbDirect',thumbGroup);
+    check('Lower-right camera','thumbCamera',thumbGroup);
+    check('Alignment guides','thumbGuide',thumbGroup);
+    thumb.editor(thumbGroup);
+    for(const [name,k,value,min,max,step] of [['Half-turn time (ms)','thumbMs',500,150,1500,25],['Swipe distance (px)','thumbTravel',36,18,80,1],['Horizontal offset','thumbX',0,-100,100,1],['Vertical offset','thumbY',0,-100,100,1],['Grid scale','thumbScale',1,.8,1.2,.01]]){
+      if(settings[k]==null)settings[k]=value;
+      slider(name,k,min,max,step,thumbGroup);
     }
     const touch=group('Touch and camera');
     select('Camera mode','cameraMode',[['native','Native touch'],['screen','Screen swipe'],['swipe','Swipe pad'],['joystick','Camera stick']],touch);
@@ -1737,7 +1833,7 @@ if(!g.claimed){if(Math.hypot(x-g.startX,y-g.startY)<swipeThreshold()||(isWoW()&&
     const done=iconButton('check','Finish editing',()=>{reset();edit=false;toolbarExpanded=false;hud.classList.remove('editing');layout();sync();});done.classList.add('toolbar-done');done.hidden=true;bar.append(done);
     function sync(){euiCopy.render();syncUtilities();controls.ctUtilities.parentElement.hidden=!(profile==='wow'&&settings.ctNative&&settings.ctBar);actionEditor.render();foreverGuide.render();for(const refresh of sliderReadouts.values())refresh();refreshScaleEditor();root.classList.toggle('wow-native-ui',wowNativeUi());root.classList.toggle('cp-fade-extras',isCyber()&&settings.cpFadeExtras);syncToolbar();modeHint.textContent='Native touch · tap eye to resume';root.classList.toggle('settings-open',!panel.hidden);root.classList.toggle('cyber-simple',isCyber());
       const wow=isWoW(),nativeLook=wow&&settings.cameraMode==='native';
-      wowSettings.hidden=!wow;foot.hidden=profile!=='cyberpunk';drive.hidden=profile!=='cyberdrive';
+      thumbGroup.hidden=!(profile==='wow'&&settings.ctNative&&settings.ctBar);wowSettings.hidden=!wow;foot.hidden=profile!=='cyberpunk';drive.hidden=profile!=='cyberdrive';
       controls.cameraMode.parentElement.hidden=!wow;
       controls.swipeGain.parentElement.hidden=controls.invertY.parentElement.hidden=nativeLook;
       controls.moveTravel.parentElement.hidden=!drive.hidden;
