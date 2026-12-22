@@ -14,3 +14,16 @@ for(const size of [192,512])fs.writeFileSync(path.join(site,'icon-'+size+'.png')
 fs.writeFileSync(path.join(scripts,'Cloud-Touch.user.js'),source);fs.writeFileSync(path.join(scripts,'build.json'),JSON.stringify({...build,sha256:crypto.createHash('sha256').update(source).digest('hex')},null,2)+'\n');
 for(const name of ['app.mjs','core.mjs','sw.js','build-info.mjs'])cp.execFileSync(process.execPath,['--check',path.join(site,name)],{stdio:'inherit'});
 console.log('Built private '+channel+' packages: app '+appVersion+', script '+scriptVersion+' ('+commit.slice(0,7)+')');
+
+// Publish byte hashes separately from the downloadable WoW files.
+const wowDir=path.join(site,'wow');
+function wowRelease(file){
+  const bytes=fs.readFileSync(path.join(wowDir,file)),js=bytes.toString('utf8');
+  const version=js.match(/^\/\/\s*@version\s+([\d.]+)\s*$/m)?.[1];
+  const eui=js.match(/Right-thumb (v\d+) codes/)?.[1];
+  if(!version||!eui||!js.includes('local.cloudtouch.forever'))throw Error('Invalid WoW release');
+  return {version,eui,file,sha256:crypto.createHash('sha256').update(bytes).digest('hex')};
+}
+const current=wowRelease('Cloud-Touch-WoW.user.js');
+const older=fs.readdirSync(path.join(wowDir,'releases')).filter(f=>/^\d+\.\d+\.\d+\.txt$/.test(f)).map(f=>wowRelease('releases/'+f));
+fs.writeFileSync(path.join(wowDir,'versions.json'),JSON.stringify({current,older},null,2)+'\n');

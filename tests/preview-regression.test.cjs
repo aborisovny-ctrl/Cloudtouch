@@ -1528,14 +1528,3 @@ test('WoW inventory movement restores drag and never emits a right click',()=>{
  feed('absolute');feed('down');feed('up');advance(500);b.move(1,70,50);
  assert.deepEqual(sent,[1]);b.end(1,70,50);assert.deepEqual(sent,[1,1]);
 });
-test('WoW companion checks installed version locally and shares the exact userscript',async()=>{
- const page=fs.readFileSync(path.join(__dirname,'../companion/wow/index.html'),'utf8');
- const nodes={},document={querySelector:k=>nodes[k]??={value:'',append(){}},createElement:()=>({})};
- let shared;
- const navigator={canShare:()=>true,share:async data=>shared=data.files[0]};
- vm.runInNewContext(page.split('<script>')[1].split('</script>')[0],{document,navigator,File,fetch:async()=>({ok:true,text:async()=>wowEdition})});
- await new Promise(r=>setImmediate(r));
- const token=nodes['#token'];token.value='Cloud Touch WoW 1.1.223';token.oninput();assert.match(nodes['#installed'].textContent,/Update available/);
- await nodes['#share'].onclick();assert.equal(await shared.text(),wowEdition);
- await nodes['#local'].onchange({target:{files:[shared]}});assert.match(nodes['#installed'].textContent,/Up to date/);
-});

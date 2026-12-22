@@ -1,0 +1,94 @@
+const test=require('node:test'),assert=require('node:assert/strict');
+const fs=require('node:fs'),path=require('node:path'),vm=require('node:vm');
+const {createHash}=require('node:crypto');
+const dir=path.join(__dirname,'../companion/wow');
+const read=file=>fs.readFileSync(path.join(dir,file),'utf8');
+const hash=s=>createHash('sha256').update(s).digest('hex');
+const source=read('Cloud-Touch-WoW.user.js');
+const info=(file,version,eui)=>({file,version,eui,sha256:hash(read(file))});
+const current=info('Cloud-Touch-WoW.user.js','1.1.224','v20');
+const previous=info('releases/1.1.223.txt','1.1.223','v19');
+// Older Node CI versions need a raw DEFLATE adapter.
+try{new CompressionStream('deflate-raw');}catch{
+ const z=require('node:zlib'),{Duplex}=require('node:stream');
+ globalThis.CompressionStream=class{constructor(){return Duplex.toWeb(z.createDeflateRaw());}};
+ globalThis.DecompressionStream=class{constructor(){return Duplex.toWeb(z.createInflateRaw());}};
+}
+const layout=import('../companion/wow/layout.mjs');
+test('EUI validates the stock profile and preserves all untouched parts',async()=>{
+ const {preset,generate,unpack}=await layout,model=await preset(source);
+ const initial=await generate(model,{});
+ assert.deepEqual(initial.map(c=>c.code),model.codes);
+ assert.equal(model.frames.length,15);
+ const codes=await generate(model,{chat:[18,8]});
+ assert.deepEqual(codes.filter(c=>!c.id.startsWith('3')),initial.filter(c=>c.id!=='3'));
+ const profiles=await Promise.all(codes.map(c=>unpack(c.code)));
+ const chat=profiles.find(p=>p.data.addons.EllesmereUIChat).data.addons.EllesmereUIChat.chat;
+ assert.equal(chat.chatPosition.x,114);assert.equal(chat.chatPosition.y,-40);
+ await assert.rejects(unpack(model.codes[0].slice(0,400)));
+ await assert.rejects(generate(model,{chat:[9999,1]}));
+});
+test('Moved frames round trip through checked clipboard-sized codes',async()=>{
+ const {preset,generate,unpack}=await layout,model=await preset(source);
+ const offsets=Object.fromEntries(model.frames.map(f=>[f.id,[-2,-5]]));
+ const codes=await generate(model,offsets);
+ assert.ok(codes.every(c=>c.code.length<2000));
+ const profiles=await Promise.all(codes.map(c=>unpack(c.code)));
+ const names=profiles.flatMap(p=>Object.keys(p.data.addons));
+ assert.equal(names.length,18);assert.equal(new Set(names).size,18);
+ const addons=Object.assign({},...profiles.map(p=>p.data.addons));
+ assert.equal(addons.EllesmereUIResourceBars.primary.unlockPos.x,-96);
+ assert.equal(addons.EllesmereUIResourceBars.general.anchorX,-96);
+ assert.equal(addons.EllesmereUIQuestTracker.questTracker.position.x,-204);
+ assert.equal(addons.EllesmereUIQuestTracker.questTracker.customPos.x,-204);
+ assert.equal(addons.EllesmereUIUnitFrames.playerAuraBars.defaultBuffs.blacklist[12966],true);
+ assert.equal(profiles.filter(p=>p.data.unlockLayout).length,1);
+});
+async function boot(store={},corrupt=false){
+ const html=read('index.html'),nodes={};
+ function element(){
+   return {children:[],dataset:{},style:{},value:'',classList:{toggle(){}},append(...args){this.children.push(...args);},
+     replaceChildren(){this.children=[];},add(v){this.append(v);},setAttribute(){},removeAttribute(k){delete this[k];},
+     scrollIntoView(){},getBoundingClientRect(){return {width:680,height:320};},setPointerCapture(){}};
+ }
+ for(const [,id] of html.matchAll(/ id="([^"]+)"/g))nodes[id]=element();
+ let shared,copied;
+ const document={getElementById:id=>nodes[id],createElement:element,querySelector:()=>element()};
+ const navigator={canShare:()=>true,share:async data=>shared=data.files[0],clipboard:{writeText:s=>copied=s}};
+ const fetch=async url=>url==='./versions.json'?{ok:true,json:async()=>({current,older:[previous]})}:new Response(read(url)+(corrupt?'!':''));
+ const localStorage={getItem:k=>store[k],setItem:(k,v)=>{store[k]=v;}};
+ const js=read('home.mjs').replace(/import (.*?) from '.\/layout.mjs';/,'const $1=helpers;');
+ await vm.runInNewContext(js,{document,navigator,fetch,localStorage,File,Blob,URL,helpers:await layout,Option:class{},confirm:()=>true});
+ return {nodes,shared:()=>shared,copied:()=>copied};
+}
+test('WoW companion verifies, shares, rolls back and remembers only confirmed versions',async()=>{
+ const store={},h=await boot(store),n=h.nodes;
+ assert.equal(n.latest.textContent,'1.1.224');assert.equal(n.known.textContent,'Unknown');
+ assert.equal(n.preset.textContent,'v20');assert.equal(n.codes.children.length,4);
+ n.token.value='Cloud Touch WoW 1.1.223';n.confirm.onclick();assert.match(n.installed.textContent,/Update available/);
+ await n.share.onclick();assert.equal(await h.shared().text(),source);assert.equal(n.after.hidden,false);
+ assert.equal(n.known.textContent,'1.1.223');
+ await n.local.onchange({target:{files:[h.shared()]}});assert.match(n.installed.textContent,/Up to date/);
+ n.release.selectedIndex=1;await n.release.onchange();await n.share.onclick();
+ assert.equal(await h.shared().text(),read(previous.file));
+ assert.equal((await boot(store)).nodes.known.textContent,current.version);
+ const blocked=(await boot({},true)).nodes;
+ assert.equal(blocked.download.hidden,true);assert.equal(blocked.share.hidden,true);
+});
+test('WoW copy, confirmation, reload and edits retain only applicable progress',async()=>{
+ const store={},h=await boot(store),n=h.nodes;
+ const row=()=>n.codes.children[0].children[2];
+ await row().children[0].onclick();assert.match(h.copied(),/^!EUI_/);assert.equal(n.meter.value,0);
+ for(let i=0;i<4;i++){const box=row().children[1].children[0];box.checked=true;box.onchange();}
+ const restored=(await boot(store)).nodes;
+ assert.equal(restored.meter.value,4);assert.equal(restored.codes.children.length,0);
+ const chat=restored.draft.children[0];
+ chat.onpointerdown({pointerId:1,button:0,clientX:10,clientY:10,preventDefault(){}});
+ chat.onpointermove({pointerId:1,clientX:24,clientY:14});chat.onpointerup({pointerId:1});
+ await restored.apply.onclick();
+ assert.equal(restored.meter.value,3);
+ assert.ok(restored.codes.children.every(c=>c.children[0].textContent.startsWith('Part 3')));
+ const reopened=(await boot(store)).nodes;
+ assert.equal(reopened.x.value,296);assert.equal(reopened.meter.value,3);
+ assert.notEqual(reopened.draft.children[0].style.left,reopened.before.children[0].style.left);
+});
