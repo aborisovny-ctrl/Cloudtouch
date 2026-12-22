@@ -25,7 +25,7 @@ function boot(selected='wow',saved={},script=source) {
   const anchor='  if(document.body)mount();';
   assert.ok(source.includes(anchor),'test hook location changed');
   const hook="globalThis.api={mount,gameSurface,document,playingGame,canvasPlayer,floatGame,canReplay,actionBox,slotKey,slotLabel,activeSlots,createActionEditor,guideTest(host,fn){hud={style:{setProperty(){}},getBoundingClientRect:()=>({width:874,height:402})};panel={hidden:false};return createForeverGuide(host,fn);},setToolbarExpanded,wowHoldBridge,nativeSurfaceMode,displayPosition:typeof displayPosition==='function'?displayPosition:null,controlOverlaps:typeof controlOverlaps==='function'?controlOverlaps:null,setIndividualPosition:typeof setIndividualPosition==='function'?setIndividualPosition:null,cameraAxis,resetIndividualLayout:typeof resetIndividualLayout==='function'?resetIndividualLayout:null,setIndividualScale:typeof setIndividualScale==='function'?setIndividualScale:null,applyCompanionLayout,controlScale,isWoW,isWowProfile,retailDefaults,wowHoldEligible,witcherVector,wtStopDelay,swipeThreshold,stampRightPacket,makeRightClickPair,createWowHoldBridge,identifyInputFrame,installRtcProbe,rtcProbe,setWowUiMode,wowNativeUi,screenActive,canControl,fixedProfile,profiles,configs,profileStore,loadProfile,read,btn,reset,driveSteering,driveControlSize,fitCyberPair,cyberVector,claimThreshold,combinedPedalBox,setExtras(on){extras=on;},combinedPressure,pedalOrigin,latestChangedTouch,latestPointerSample,radialVector,applyGameSteering,restoreGameSteering,activeConfig,cyberStopDelay,setContext(mode){reset();contextMode=mode;config=activeConfig();},setMenu(mode){reset();menuMode=!!mode;menuNavMode=mode||'dialogue';config=activeConfig();},fakeButton(id){if(!hud)hud={append(){},style:{setProperty(){}},getBoundingClientRect:()=>({width:800,height:370})};else if(!hud.append)hud.append=()=>{};makeControl(activeConfig().find(c=>c[0]===id)||configs[profile].find(c=>c[0]===id));return nodes.get(id);},get profile(){return profile;},get settings(){return settings;},get cameraClaimed(){return !!screenGesture?.claimed;},activate(){enabled=true;visible=true;panel={hidden:true};root={classList:{add(){},remove(){}}};hitBounds={left:0,top:0,right:500,bottom:300,width:500,height:300};hitAt=Infinity;},suspend(){document.hidden=true;},resume(){document.hidden=false;},setMode(mode){settings.axisMode=mode;},setAxis(x){axes[0]=x;},setVisible(on){visible=on;},setEditing(on){edit=on;}, fakeStick(){hud={getBoundingClientRect:()=>({left:0,top:0,right:500,bottom:300,width:500,height:300})};const e={style:{left:'55px',top:'237px'},getBoundingClientRect:()=>({left:13,top:195,right:97,bottom:279,width:84,height:84}),addEventListener(){},contains:x=>x===e};const knob={style:{}};e.knob=knob;nodes.set('move',e);bindStick(e,'move',knob);return e;}};\n";
-  vm.runInNewContext(script.replace(anchor,hook+anchor),context);
+  vm.runInNewContext(script.replace(anchor,(script===wowEdition?'globalThis.api={mount,document,settings,createWowHoldBridge,identifyInputFrame,read,screenActive,reset,profiles,activeConfig};':hook)+anchor),context);
   function advance(ms){now+=ms;for(const [id,t] of [...timers])if(t.at<=now){timers.delete(id);t.fn();}}
   function touch(type,x=100,y=100,id=1,target=null,trusted=false){const t={identifier:id,clientX:x,clientY:y,target};const e={type,isTrusted:trusted,timeStamp:now,changedTouches:[t],touches:type==='touchend'||type==='touchcancel'?[]:[t],cancelable:true,composedPath:()=>target?[target]:[],stopPropagation(){},preventDefault(){this.prevented=true;},stopImmediatePropagation(){this.stopped=true;}};for(const fn of listeners.get(type)||[]){fn(e);if(e.stopped)break;}return e;}
   function pointer(type,x,y,id,target){const e={type,pointerId:id,pointerType:'touch',clientX:x,clientY:y,timeStamp:now,cancelable:true,composedPath:()=>[target],preventDefault(){this.prevented=true;},stopPropagation(){},stopImmediatePropagation(){this.stopped=true;}};for(const fn of listeners.get(type)||[]){fn(e);if(e.stopped)break;}return e;}
@@ -1160,8 +1160,8 @@ test('Return only tries the original paused live stream',()=>{
  stream.active=false;assert.equal(api.canReplay(last),false);
 });
 
-function mountedOverlay(extra={}){
- const h=boot('wow',{cameraMode:'native',wowHoldEnabled:true,ctBar:true,...extra}),{api}=h;
+function mountedOverlay(extra={},script=source){
+ const h=boot('wow',{cameraMode:'native',wowHoldEnabled:true,ctBar:true,...extra},script),{api}=h;
  const d=api.document;d.body=d.createElement('body');api.mount();
  const root=d.body.children[0].shadowRoot;
  function find(e,match){if(match(e))return e;for(const c of e.children||[]){const r=find(c,match);if(r)return r;}}
@@ -1378,4 +1378,48 @@ test('WoW full-screen turn gain increases horizontal response, preserves grid an
  }
  const base=sample(1),fast=sample(1.65);
  assert.ok(fast[2]>base[2]&&base[2]>0);assert.equal(fast[3],base[3]);
+});
+
+const wowEdition=fs.readFileSync(path.join(__dirname,'../companion/wow/Cloud-Touch-WoW.user.js'),'utf8');
+test('WoW standalone saves separately, edits individual slots and suspends input for bags',()=>{
+ const {api,storage,window,document,byLabel,fire,advance}=mountedOverlay({thumbScale:1,wowHoldMs:650},wowEdition);
+ assert.deepEqual([...api.profiles],['wow']);
+ assert.equal(byLabel('Game / control profile'),undefined);
+ assert.equal(api.settings.wowHoldMs,450);
+ assert.equal(api.settings.thumbScale,.96);
+ assert.equal(JSON.parse(storage.get('wow-touch-settings-v7')).wowHoldMs,650);
+ window.KeyboardEvent=class {constructor(type,init){Object.assign(this,init,{type});}};
+ document.activeElement={dispatchEvent(){}};
+ fire(byLabel('Toggle slot 1'),'click');
+ assert.equal(JSON.parse(storage.get('cloudtouch-wow-only-v1')).thumbOff[0],true);
+ fire(byLabel('Close settings'),'click');
+ if(byLabel('Connect controller'))fire(byLabel('Connect controller'),'click');
+ const bag=byLabel('Toggle all bags'),one=byLabel('Direct slot 1'),two=byLabel('Direct slot 2');
+ assert.ok(one.hidden&&!two.hidden);
+ fire(bag,'click');assert.ok(two.hidden&&!api.screenActive());advance(90);
+ fire(bag,'click');assert.ok(one.hidden&&!two.hidden&&api.screenActive());
+});
+test('WoW standalone steers during auto-run, resumes forward and stops on tap',()=>{
+ const {api,byLabel,fire,advance}=mountedOverlay({},wowEdition);
+ fire(byLabel('Close settings'),'click');
+ if(byLabel('Connect controller'))fire(byLabel('Connect controller'),'click');
+ const stick=byLabel('Movement'),axes=()=>api.read().find(Boolean).axes;
+ const send=(type,x=380,y=210)=>stick.events['pointer'+type].forEach(fn=>fn({pointerType:'mouse',pointerId:77,clientX:x,clientY:y,stopPropagation(){},preventDefault(){}}));
+ send('down');send('move',380,152);advance(360);send('up');assert.equal(axes()[1],-1);
+ send('down');send('move',403);assert.ok(axes()[0]>0&&axes()[1]<0);send('up');assert.equal(axes()[1],-1);
+ send('down');send('up');assert.equal(axes()[1],0);
+});
+test('WoW standalone inventory threshold and import code lengths',()=>{
+ const {api}=boot('wow',{},wowEdition);
+ for(const ms of [449,450]){
+   let now=0;const sent=[],dc={};
+   const bridge=api.createWowHoldBridge(()=>now,()=>true,()=>{},()=>1,()=>{});
+   const feed=kind=>{const b=testInputFrame(kind);bridge.observe(dc,api.identifyInputFrame(b),b,p=>sent.push(api.identifyInputFrame(p).button));};
+   bridge.begin(1,80,50,{left:0,top:0,width:100,height:100});
+   now=30;feed('absolute');feed('down');now=ms;bridge.end(1,80,50);feed('up');
+   assert.equal(sent[0],ms===449?1:3);
+ }
+ const codes=wowEdition.match(/!EUI_[A-Za-z0-9()]+/g);
+ assert.equal(codes.length,4);assert.ok(codes.every(c=>c.length<2000));
+ assert.deepEqual(codes.slice(1),source.match(/!EUI_[A-Za-z0-9()]+/g).slice(1));
 });
