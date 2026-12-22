@@ -10,7 +10,7 @@
 <title>Cloud Touch · WoW Forever</title>
 <style>
 *{box-sizing:border-box}body{margin:0;background:radial-gradient(ellipse at top right,#29333b,transparent 62%),#15191e;color:#eef2f4;font:16px/1.5 system-ui;min-height:100vh}
-main{max-width:620px;margin:auto;padding:max(26px,env(safe-area-inset-top)) max(22px,env(safe-area-inset-right)) max(40px,env(safe-area-inset-bottom)) max(22px,env(safe-area-inset-left))}
+main{max-width:720px;margin:auto;padding:max(26px,env(safe-area-inset-top)) max(22px,env(safe-area-inset-right)) max(40px,env(safe-area-inset-bottom)) max(22px,env(safe-area-inset-left))}
 header,.row{display:flex;align-items:center;gap:12px}header{font-weight:600}img{border-radius:12px}small{margin-left:auto;color:#bac8d2;font-weight:400}
 h1{font-size:clamp(32px,7vw,44px);letter-spacing:-.04em;margin:32px 0 0}h2{font-size:19px;margin:0}p,li{color:#c0cad1;font-size:15px}p{margin:6px 0 18px}
 section,details{border-top:1px solid #ffffff26;padding:21px 0}summary{font-weight:600;cursor:pointer}
@@ -19,30 +19,85 @@ a{color:#d9e6ef}.btn,button{background:#343e47;color:#f4f6f8;text-decoration:non
 button:active,.btn:active{transform:scale(.98)}button:disabled{opacity:.5}button.selected{border-color:#c7e1ef;background:#445c69}
 ol{padding-left:22px}li{margin:10px 0}#status{margin:12px 0 0}textarea{width:100%;margin-top:10px;font-size:16px}footer{font-size:14px}
 #share{width:100%;margin-bottom:10px}button[hidden]{display:none}input{display:block;max-width:100%;font:inherit;margin:10px 0}input[type=text]{width:100%;padding:12px;border-radius:10px;color:inherit;background:#27323b;border:1px solid #62717c}#installed{color:#c6eadf}#codes{gap:6px}#codes button{padding-inline:5px}
+[hidden]{display:none!important}summary{font-size:17px}summary+*{margin-top:14px}button,.btn{min-height:44px}label{display:block;margin:14px 0;font-size:14px;color:#c4d1d7}
+select,input[type=number]{width:100%;padding:11px;background:#26323b;border:1px solid #50606c;border-radius:10px;font-size:16px;color:#fff;margin:5px 0}
+.stats{display:grid;grid-template-columns:1.25fr 1fr 1fr;font-size:13px;color:#b6c6cf;gap:8px;margin:18px 0 12px}
+.stats div{border-top:1px solid #46525b;padding-top:10px}.stats strong{display:block;font-size:18px;color:#edf5f8;font-variant-numeric:tabular-nums}
+#retry,#confirm{padding:10px 14px;font-size:14px}#integrity,#status,#editState{color:#a7e4d1}#storage{color:#fac58d}
+progress{display:block;width:100%;accent-color:#93d6c0;margin:10px 0 14px;height:7px}
+#codes article{padding:13px 0;border-bottom:1px solid #ffffff18}#codes small{display:block;margin:7px 0;line-height:1.5;overflow-wrap:anywhere}
+#codes label{display:flex;align-items:center;justify-content:center;gap:8px;min-height:44px;margin:0}input[type=checkbox]{width:21px;height:21px;accent-color:#94dcc2}
+#codes button{padding:10px}#codes button.ready{border-color:#98d8c8;color:#b7ecda}#apply{width:100%}
+h3{font-size:14px;color:#c9d6db;margin:10px 0}
+.stage{position:relative;width:100%;aspect-ratio:1360/640;border-radius:10px;overflow:hidden;isolation:isolate;container-type:inline-size;background:radial-gradient(ellipse at center,#324d46,#182a2f);box-shadow:inset 0 0 0 1px #ffffff25}
+.stage span{position:absolute;transform:translate(-50%,-50%);border:1px solid #bfcbd38c;border-radius:4px;background:#485967cf;color:white;display:grid;place-items:center;font-size:clamp(8px,2.4cqw,14px);line-height:1;user-select:none;-webkit-user-select:none}
+.stage span[data-key=map],.stage span[data-key=StanceBar]{border-radius:50%}
+.stage span[data-key=MainBar],.stage span[data-key=Bar2],.stage span[data-key=Bar3]{background:#845f35bf}
+.stage .changed{border-color:#7af2c6;background-color:#366359}
+.stage.draft span{cursor:grab;touch-action:none}.stage.draft span.active{background:#b7f0dc;color:#12261e;outline:2px solid #aff2dc;z-index:3}
+#x,#y{min-width:0}.row>*{min-width:0}#editor .row button,#opts .row button{padding:10px 6px;font-size:14px}
+@media(min-width:740px){main{max-width:900px}main:has(#builder[open]) .compare{display:grid;grid-template-columns:1fr 1fr;gap:12px}main:not(:has(#builder[open])){max-width:640px}}
 </style>
 </head>
 <body><main>
-<header><img src="../icon-192.png" width="40" height="40" alt="">Cloud Touch<small>WoW edition · 1.1.224</small></header>
+<header><img src="../icon-192.png" width="40" height="40" alt="">Cloud Touch<small>WoW edition</small></header>
 <h1>WoW Forever</h1>
 <p>iPhone · 1360 × 640 · Right thumb</p>
+<div class="stats">
+<div>Last confirmed<strong id="known">Unknown</strong></div>
+<div>Latest<strong id="latest">Checking…</strong></div>
+<div>EUI preset<strong id="preset">—</strong></div>
+</div>
+<p id="installed" role="status">Checking releases…</p>
 <a class="btn play" href="https://play.geforcenow.com/" target="_blank" rel="noopener">Play in Safari ↗</a>
+<details id="updates"><summary>Install or roll back</summary>
+<p id="checkState" role="status"></p>
+<button id="retry">Check again</button>
+<label>Controller release<select id="release" disabled></select></label>
+<p id="integrity" role="status"></p>
 <button hidden id="share">Share script · Save to Files</button>
-<a class="btn" download="Cloud-Touch-WoW.user.js" href="./Cloud-Touch-WoW.user.js">Download WoW userscript</a>
-<p id="installStatus" role="status">Replace Cloud-Touch-WoW.user.js in the Userscripts folder. Reload GeForce NOW in Safari.</p>
-<details><summary>Check installed version</summary>
-<p>In the game, open Cloud Touch settings and tap Copy installed version. Paste it below. For an older build, enter its version or select the installed file from Userscripts.</p>
-<input id="token" type="text" placeholder="Paste version or enter 1.1.223" aria-label="Installed version" autocomplete="off" maxlength="60">
+<a hidden class="btn" id="download" download="Cloud-Touch-WoW.user.js">Download verified script</a>
+<p id="installStatus" role="status">Replace Cloud-Touch-WoW.user.js in your Userscripts folder. Keep only one copy enabled.</p>
+<div id="after" hidden>
+<p>After replacing the file, open GeForce NOW and reload the Safari tab. Confirm the running version below.</p>
+<a class="btn play" href="https://play.geforcenow.com/" target="_blank" rel="noopener">Saved · Play in Safari ↗</a>
+</div>
+<h2>Confirm your installation</h2>
+<p>In Cloud Touch settings, tap Copy installed version. Paste it here or select the installed script from Files. Your confirmation stays on this device.</p>
+<input id="token" type="text" placeholder="Paste or type a version" aria-label="Installed version" autocomplete="off" maxlength="60">
+<button id="confirm">Confirm version</button>
 <input id="local" type="file" aria-label="Select installed WoW userscript">
-<p role="status" id="installed">The comparison runs on this device. Selecting a script does not run it.</p>
+<p id="feedback" role="status"></p>
 </details>
-<p>Keep only the WoW edition enabled.</p>
 <section>
-<h2>EllesmereUI · v20</h2>
-<p>Import all four parts in order, including when upgrading from v19. Save your existing profile first. You can also copy each part from Cloud Touch settings in game.</p>
-<div id="codes" class="row"></div>
-<p id="status" role="status">Loading import codes…</p>
-<textarea hidden readonly aria-label="Selected import code"></textarea>
+<h2>EllesmereUI</h2>
+<p id="progress" role="status">Checking import codes…</p>
+<progress id="meter" max="4" value="0"></progress>
+<p id="hint"></p>
+<div id="opts" hidden>
+<div class="row"><button id="show">Show all parts</button><button id="clear">Reset progress</button></div>
+<p id="status" role="status"></p>
+<textarea hidden readonly aria-label="Selected import code" rows="3"></textarea>
+<div id="codes"></div>
+<p>Copy in order. Check Imported only after activating that part in WoW. Save your existing profile before importing.</p>
+</div>
 </section>
+<details id="builder"><summary>Compare and edit layout</summary>
+<p>Drag a frame or select it and adjust its position. The diagrams show supported frames at 1360 × 640. Coordinates are measured from the top left to the frame center.</p>
+<div id="editor" hidden>
+<div class="compare">
+<div><h3 id="basis">Current preset</h3><div class="stage" id="before"></div></div>
+<div><h3>Proposed</h3><div class="stage draft" id="draft"></div></div>
+</div>
+<label>Selected frame<select id="frame"></select></label>
+<div class="row"><label>X<input type="number" inputmode="numeric" id="x" step="0.5"></label><label>Y<input type="number" inputmode="numeric" id="y" step="0.5"></label></div>
+<div class="row"><button id="undo">Reset frame</button><button id="reset">Use stock layout</button></div>
+<p id="editState" role="status"></p>
+<button class="btn play" id="apply">Generate checked codes</button>
+<p>Health, power, cast and swing bars move independently. Only the EUI profile changes. If you move combat or item bars, align their touch zones in Cloud Touch after importing. Use the codes on this page for custom layouts.</p>
+</div>
+</details>
+<p id="storage" role="alert"></p>
 <details><summary>Set up your bars</summary>
 <p>In WoW, put your health potion and food on Bar 2 in slots 1 and 2. Bind them to F and G, or match your own bindings in Right thumb. Bar 3 holds four noncombat actions beside the menu. Place Hearthstone and your professions there.</p>
 <p>For alignment, open Right thumb → Move and resize touch zones. Drag the guides onto the icons. Tap − or + to resize the selected zone, then Save. This changes touch targets only.</p></details>
@@ -59,56 +114,5 @@ ol{padding-left:22px}li{margin:10px 0}#status{margin:12px 0 0}textarea{width:100
 </details>
 <footer><a href="../">Multi-game companion</a></footer>
 </main>
-<script>
-const statusLine=document.querySelector('#status'),field=document.querySelector('textarea'),row=document.querySelector('#codes');
-const share=document.querySelector('#share'),note=document.querySelector('#installStatus'),installed=document.querySelector('#installed'),token=document.querySelector('#token');
-const versionOf=s=>s.match(/^\/\/\s*@version\s+(\d+\.\d+\.\d+)\s*$/m)?.[1];
-let available='',file;
-function compare(){
- const value=token.value.trim().match(/^(?:Cloud Touch WoW )?(\d{1,5}\.\d{1,5}\.\d{1,5})$/)?.[1];
- if(!value){installed.textContent='Enter a version such as 1.1.223 or select the installed file.';return;}
- if(!available){installed.textContent='Waiting for the available version.';return;}
- const diff=available.split('.').map((n,i)=>Number(n)-Number(value.split('.')[i])).find(n=>n!==0);
- installed.textContent='Installed '+value+' · Available '+available+' · '+(!diff?'Up to date':diff>0?'Update available':'Installed version is newer');
-}
-token.oninput=compare;
-document.querySelector('#local').onchange=async e=>{
- const picked=e.target.files[0];if(!picked)return;
- try{
-   const header=await picked.slice(0,4096).text();
-   const v=versionOf(header);
-   if(!v||!/^\/\/\s*@namespace\s+local\.cloudtouch\.forever\s*$/m.test(header))throw Error();
-   token.value=v;compare();
- }catch{token.value='';installed.textContent='Choose the Cloud Touch WoW edition userscript.';}
-};
-share.onclick=async()=>{
- try{await navigator.share({files:[file]});note.textContent='If you saved the script, reload GeForce NOW and check the version in settings.';}
- catch(e){if(e.name!=='AbortError')note.textContent='Sharing unavailable. Download the script and move it to Userscripts in Files.';}
-};
-fetch('./Cloud-Touch-WoW.user.js',{cache:'no-store'}).then(r=>{if(!r.ok)throw Error();return r.text()}).then(source=>{
- available=versionOf(source);
- if(!available||!source.includes('local.cloudtouch.forever'))throw Error();
- if(token.value)compare();
- try{
-   for(const type of ['text/javascript','text/plain']){
-     file=new File([source],'Cloud-Touch-WoW.user.js',{type});
-     if(navigator.share&&navigator.canShare?.({files:[file]})){share.hidden=false;break;}
-   }
- }catch{}
-
- const codes=source.match(/!EUI_[A-Za-z0-9()]+/g);
- if(codes?.length!==4||codes.some(c=>c.length>=2000))throw Error();
- statusLine.textContent='Tap a part to copy it.';
- codes.forEach((code,i)=>{
-   const b=document.createElement('button');b.textContent='Part '+(i+1);
-   b.onclick=async()=>{
-     for(const item of row.children)item.classList.toggle('selected',item===b);
-     field.hidden=true;
-     try{await navigator.clipboard.writeText(code);statusLine.textContent='Copied part '+(i+1)+' · '+code.length+' characters';}
-     catch{field.value=code;field.hidden=false;field.focus();field.select();statusLine.textContent='Select all and copy the code below.';}
-   };
-   row.append(b);
- });
-}).catch(()=>{statusLine.textContent='Codes unavailable. Reload or use Copy EUI codes in game.';});
-</script>
+<script type="module" src="./home.mjs"></script>
 </body></html>
