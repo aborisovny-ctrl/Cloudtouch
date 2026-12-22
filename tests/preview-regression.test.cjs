@@ -29,7 +29,7 @@ function boot(selected='wow',saved={},script=source) {
   function advance(ms){now+=ms;for(const [id,t] of [...timers])if(t.at<=now){timers.delete(id);t.fn();}}
   function touch(type,x=100,y=100,id=1,target=null,trusted=false){const t={identifier:id,clientX:x,clientY:y,target};const e={type,isTrusted:trusted,timeStamp:now,changedTouches:[t],touches:type==='touchend'||type==='touchcancel'?[]:[t],cancelable:true,composedPath:()=>target?[target]:[],stopPropagation(){},preventDefault(){this.prevented=true;},stopImmediatePropagation(){this.stopped=true;}};for(const fn of listeners.get(type)||[]){fn(e);if(e.stopped)break;}return e;}
   function pointer(type,x,y,id,target){const e={type,pointerId:id,pointerType:'touch',clientX:x,clientY:y,timeStamp:now,cancelable:true,composedPath:()=>[target],preventDefault(){this.prevented=true;},stopPropagation(){},stopImmediatePropagation(){this.stopped=true;}};for(const fn of listeners.get(type)||[]){fn(e);if(e.stopped)break;}return e;}
-  return {api:context.api,window,advance,touch,pointer,mouseEvents,target,document,storage,emit:type=>{for(const fn of listeners.get(type)||[])fn({type});}};
+  return {api:context.api,window,advance,touch,pointer,mouseEvents,target,document,storage,emit:(type,event={})=>{for(const fn of listeners.get(type)||[])fn({type,...event});}};
 }
 test('script title matches version and no diagnostic collection remains',()=>{
  new vm.Script(source);assert.ok(source.includes('Touch controls · v'+source.match(/@version\s+([\d.]+)/)[1]));
@@ -1527,4 +1527,30 @@ test('WoW inventory movement restores drag and never emits a right click',()=>{
  b.begin(1,80,50,{left:0,top:0,width:100,height:100});
  feed('absolute');feed('down');feed('up');advance(500);b.move(1,70,50);
  assert.deepEqual(sent,[1]);b.end(1,70,50);assert.deepEqual(sent,[1,1]);
+});
+test('Inventory releases held controls and clears all 14 zones through resize',()=>{
+ const {byLabel,fire,advance,emit,api,keys}=playWow();
+ const jump=byLabel('Jump'),use=byLabel('Interact'),bag=byLabel('Toggle all bags');
+ const check=hidden=>{
+   for(const el of [jump,use,...Array.from({length:14},(_,i)=>byLabel('Direct slot '+(i+1)))])
+     assert.equal(!!el.hidden,hidden,el.getAttribute('aria-label'));
+   assert.equal(api.screenActive(),!hidden);
+ };
+ check(false);
+ const down=()=>jump.events.pointerdown.forEach(f=>f({pointerId:22,button:0,preventDefault(){},stopPropagation(){}}));
+ down();assert.equal(jump.dataset.hold,'22');
+ fire(bag,'click');check(true);assert.equal(jump.dataset.hold,undefined);
+ down();assert.equal(jump.dataset.hold,undefined);
+ assert.ok(api.wowHoldEligible());emit('resize');check(true);
+ advance(120);fire(bag,'click');check(false);advance(120);
+ assert.deepEqual(keys,['keydownKeyB','keyupKeyB','keydownKeyB','keyupKeyB']);
+ fire(byLabel('Micro menu'),'click');fire(byLabel('Inventory bags'),'click');check(true);
+ fire(byLabel('Resume controls'),'click');check(false);
+});
+test('Physical B and Escape track bags without matching synthetic or repeated keys',()=>{
+ const {emit,byLabel}=playWow();
+ const press=(overrides={})=>emit('keydown',{code:'KeyB',isTrusted:true,...overrides});
+ for(const options of [{repeat:true},{isTrusted:false},{target:{tagName:'INPUT'}},{ctrlKey:true}])press(options);
+ assert.ok(!byLabel('Jump').hidden);press();assert.ok(byLabel('Jump').hidden);
+ press({code:'Escape'});assert.ok(!byLabel('Jump').hidden);
 });
