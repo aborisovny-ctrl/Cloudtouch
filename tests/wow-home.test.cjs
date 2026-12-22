@@ -6,7 +6,7 @@ const read=file=>fs.readFileSync(path.join(dir,file),'utf8');
 const hash=s=>createHash('sha256').update(s).digest('hex');
 const source=read('Cloud-Touch-WoW.user.js');
 const info=(file,version,eui)=>({file,version,eui,sha256:hash(read(file))});
-const current=info('Cloud-Touch-WoW.user.js','1.1.224','v20');
+const current=info('Cloud-Touch-WoW.user.js','1.1.225','v21');
 const previous=info('releases/1.1.223.txt','1.1.223','v19');
 // Older Node CI versions need a raw DEFLATE adapter.
 try{new CompressionStream('deflate-raw');}catch{
@@ -24,7 +24,7 @@ test('EUI validates the stock profile and preserves all untouched parts',async()
  assert.deepEqual(codes.filter(c=>!c.id.startsWith('3')),initial.filter(c=>c.id!=='3'));
  const profiles=await Promise.all(codes.map(c=>unpack(c.code)));
  const chat=profiles.find(p=>p.data.addons.EllesmereUIChat).data.addons.EllesmereUIChat.chat;
- assert.equal(chat.chatPosition.x,114);assert.equal(chat.chatPosition.y,-40);
+ assert.equal(chat.chatPosition.x,50);assert.equal(chat.chatPosition.y,-40);
  await assert.rejects(unpack(model.codes[0].slice(0,400)));
  await assert.rejects(generate(model,{chat:[9999,1]}));
 });
@@ -63,8 +63,8 @@ async function boot(store={},corrupt=false){
 }
 test('WoW companion verifies, shares, rolls back and remembers only confirmed versions',async()=>{
  const store={},h=await boot(store),n=h.nodes;
- assert.equal(n.latest.textContent,'1.1.224');assert.equal(n.known.textContent,'Unknown');
- assert.equal(n.preset.textContent,'v20');assert.equal(n.codes.children.length,4);
+ assert.equal(n.latest.textContent,'1.1.225');assert.equal(n.known.textContent,'Unknown');
+ assert.equal(n.preset.textContent,'v21');assert.equal(n.codes.children.length,4);
  n.token.value='Cloud Touch WoW 1.1.223';n.confirm.onclick();assert.match(n.installed.textContent,/Update available/);
  await n.share.onclick();assert.equal(await h.shared().text(),source);assert.equal(n.after.hidden,false);
  assert.equal(n.known.textContent,'1.1.223');
@@ -89,6 +89,24 @@ test('WoW copy, confirmation, reload and edits retain only applicable progress',
  assert.equal(restored.meter.value,3);
  assert.ok(restored.codes.children.every(c=>c.children[0].textContent.startsWith('Part 3')));
  const reopened=(await boot(store)).nodes;
- assert.equal(reopened.x.value,296);assert.equal(reopened.meter.value,3);
+ assert.equal(reopened.x.value,232);assert.equal(reopened.meter.value,3);
  assert.notEqual(reopened.draft.children[0].style.left,reopened.before.children[0].style.left);
+});
+test('v21 changes only XP, chat and the always-visible party meter in parts 2 and 3',async()=>{
+ const {preset,unpack}=await layout;
+ const before=await preset(read('releases/1.1.224.txt')),after=await preset(source);
+ assert.equal(before.grouping,after.grouping);
+ assert.deepEqual(after.codes.map((v,i)=>v!==before.codes[i]),[false,true,true,false]);
+ const mods=async m=>Object.assign({},...(await Promise.all(m.codes.map(unpack))).map(p=>p.data.addons));
+ const old=await mods(before),next=await mods(after);
+ assert.deepEqual(Object.keys(next).filter(k=>JSON.stringify(next[k])!==JSON.stringify(old[k])).sort(),
+ ['EllesmereUIChat','EllesmereUIDamageMeters','EllesmereUIDataBars']);
+ const dm=next.EllesmereUIDamageMeters.dm,win=dm.windows[1];
+ assert.equal(dm.visibility,'always');assert.equal(dm.bgAlpha,0);assert.equal(dm.hdrBgAlpha,0);
+ assert.ok(dm.barFillAlpha>0&&dm.barFillAlpha<.5);
+ assert.ok(win.height>=dm.hdrHeight+5*(dm.barHeight+dm.barSpacing)+10);
+ const chat=next.EllesmereUIChat.chat;
+ assert.equal(chat.chatPosition.x,32);assert.equal(next.EllesmereUIDataBars.bars[1].savedPos.x,32);
+ assert.equal(chat.chatPosition.x+chat.chatSize.w,win.position.x+win.width);
+ assert.ok(win.position.x>=160&&-win.position.y>185);
 });

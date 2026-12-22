@@ -1431,7 +1431,7 @@ test('WoW standalone inventory threshold and import code lengths',()=>{
    return require('node:zlib').inflateRawSync(Buffer.from(bytes)).toString();
  });
  assert.ok(decoded.every(s=>s.includes('partialImportT')&&s.includes('clients7:forever')));
- for(const field of ['sidebarVisibilitys5:never','customWidthn262;','thicknessn3;','fontScalen74;','groupButtonT','durationOffsetYn-12;','visibilitys9:in_combat','overrideNumRowsn1;'])
+ for(const field of ['sidebarVisibilitys5:never','customWidthn262;','thicknessn3;','fontScalen74;','groupButtonT','durationOffsetYn-12;','visibilitys6:always','overrideNumRowsn1;'])
    assert.ok(decoded.join('').includes(field),field);
 });
 
