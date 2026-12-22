@@ -1,5 +1,8 @@
 # Changelog
 
+## Companion 0.4.30 · Preview 1.1.220
+- Use the silver doorway, framed sparkle and wing for the WoW Forever EUI controls. No layout changes.
+
 ## Companion 0.4.29 · Preview 1.1.219
 - WoW Forever integrates auto-run into the movement stick. Refresh Escape, Use and Jump icons and enable hold to right-click on matching preset setup. No EUI import needed for v18 users.
 
