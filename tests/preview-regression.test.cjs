@@ -1423,3 +1423,30 @@ test('WoW standalone inventory threshold and import code lengths',()=>{
  assert.equal(codes.length,4);assert.ok(codes.every(c=>c.length<2000));
  assert.deepEqual(codes.slice(1),source.match(/!EUI_[A-Za-z0-9()]+/g).slice(1));
 });
+
+for(const mode of ['webkit','standard'])test('WoW corner PiP opens, returns and tracks external exit via '+mode,async()=>{
+ const {document,byLabel,fire}=mountedOverlay({},wowEdition);
+ const button=byLabel('Picture in Picture');
+ assert.ok(button.hidden);fire(byLabel('Close settings'),'click');
+ assert.equal(button.hidden,false);assert.equal(button.className,'pip-toggle');
+ const v=Object.assign(document.createElement('video'),{clientWidth:500,clientHeight:300,isConnected:true,currentSrc:'blob:game',readyState:3,disablePictureInPicture:true});
+ v.removeEventListener=(k,f)=>{v.events[k]=v.events[k].filter(h=>h!==f);};
+ const emit=type=>{for(const f of [...v.events[type]])f({type});};
+ document.querySelectorAll=q=>q==='video'?[v]:[];
+ let close;
+ if(mode==='webkit'){
+   v.webkitSetPresentationMode=m=>{v.webkitPresentationMode=m;emit('webkitpresentationmodechanged');};
+   close=()=>v.webkitSetPresentationMode('inline');
+ }else{
+   v.requestPictureInPicture=async()=>{document.pictureInPictureElement=v;emit('enterpictureinpicture');return {};};
+   close=document.exitPictureInPicture=async()=>{document.pictureInPictureElement=null;emit('leavepictureinpicture');};
+ }
+ const tap=async()=>{fire(button,'click');await new Promise(resolve=>setImmediate(resolve));};
+ for(const external of [false,true]){
+   await tap();assert.equal(button.getAttribute('aria-pressed'),'true');assert.equal(v.disablePictureInPicture,false);
+   if(external)await close();else await tap();
+   assert.equal(button.getAttribute('aria-pressed'),'false');assert.equal(v.disablePictureInPicture,true);
+ }
+ document.pictureInPictureEnabled=false;
+ await tap();assert.equal(button.getAttribute('aria-pressed'),'false');assert.equal(button.disabled,false);
+});

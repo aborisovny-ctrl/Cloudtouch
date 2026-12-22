@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         Cloud Touch — WoW Forever
 // @namespace    local.cloudtouch.forever
-// @version      1.1.222
+// @version      1.1.223
 // @description  Touch controls and EUI setup for WoW Forever on GeForce NOW.
 // @match        https://play.geforcenow.com/*
 // @match        https://*.geforcenow.com/*
@@ -958,6 +958,125 @@ if(!g.claimed){if(Math.hypot(x-g.startX,y-g.startY)<swipeThreshold()||(isWoW()&&
       Number(liveGame(b))-Number(liveGame(a))||byArea(a,b))[0];
   }
 
+  function confirmWindow(v,doc,open){
+    return new Promise((resolve,reject)=>{
+      let timer,finished=false;
+      function finish(ok,error){
+        if(finished)return;
+        finished=true;clearTimeout(timer);
+        v.removeEventListener?.('webkitpresentationmodechanged',check);
+        v.removeEventListener?.('enterpictureinpicture',entered);
+        if(error)reject(error);else resolve(ok);
+      }
+      function entered(){finish(true);}
+      function check(){if(floating(v,doc))entered();}
+      v.addEventListener?.('webkitpresentationmodechanged',check);
+      v.addEventListener?.('enterpictureinpicture',entered);
+      timer=setTimeout(()=>finish(floating(v,doc)),1800);
+      try{
+        const pending=open();
+        pending?.then?.(win=>win?entered():check(),err=>finish(false,err));
+        check();
+      }catch(err){finish(false,err);}
+    });
+  }
+  function gameSurface(){
+    const direct=playingGame();
+    if(direct)return {video:direct};
+    // Search open player components only on a PiP tap, never on a timer.
+    const roots=[document],canvases=[];
+    for(const scope of roots){
+      if(scope!==document){
+        const video=playingGame(scope);
+        if(video)return {video};
+      }
+      for(const canvas of scope.querySelectorAll('canvas'))if(gameSize(canvas))canvases.push(canvas);
+      for(const el of scope.querySelectorAll('*'))if(el!==root&&el.shadowRoot)roots.push(el.shadowRoot);
+    }
+    return {canvas:canvases.sort(byArea)[0]};
+  }
+  // The video element preference is separate from browser permission.
+  // Only change the selected video for this explicit corner button request.
+  async function floatGame(v,doc,standardFirst=false,result={}){
+    if(!v)return false;
+    if(floating(v,doc))return true;
+    if(doc.pictureInPictureEnabled===false){result.reason='SecurityError';return false;}
+    const disabled=v.disablePictureInPicture===true;
+    const attr='disablepictureinpicture',original=v.getAttribute?.(attr);
+    let opened=false,restored=false;
+    function onMode(){if(v.webkitPresentationMode!==pipMode)restore();}
+    function restore(){
+      if(restored||!disabled)return;
+      restored=true;
+      v.removeEventListener?.('leavepictureinpicture',restore);
+      v.removeEventListener?.('webkitpresentationmodechanged',onMode);
+      v.removeEventListener?.('emptied',restore);
+      try{
+        if(original!=null)v.setAttribute(attr,original);
+        else v.disablePictureInPicture=true;
+      }catch(_){}
+    }
+    try{
+      if(disabled){
+        v.disablePictureInPicture=false;
+        if(v.disablePictureInPicture){result.reason='Locked';return false;}
+      }
+      opened=await requestWindow(v,doc,standardFirst,result);
+      if(opened&&disabled){
+        v.addEventListener?.('leavepictureinpicture',restore);
+        v.addEventListener?.('webkitpresentationmodechanged',onMode);
+        v.addEventListener?.('emptied',restore);
+      }
+      return opened;
+    }catch(_){result.reason='Locked';return false;}
+    finally{if(!opened)restore();}
+  }
+  async function requestWindow(v,doc,standardFirst,result){
+    const methods=[];
+    try{
+      if(v.webkitSetPresentationMode&&v.webkitSupportsPresentationMode?.(pipMode)!==false)
+        methods.push(()=>v.webkitSetPresentationMode(pipMode));
+    }catch(_){}
+    if(doc.pictureInPictureEnabled!==false&&v.requestPictureInPicture)
+      methods.push(()=>v.requestPictureInPicture());
+    if(standardFirst)methods.reverse();
+    for(const open of methods){
+      try{if(await confirmWindow(v,doc,open))return true;}
+      catch(err){result.reason=err?.name;if(result.reason==='SecurityError')break;}
+    }
+    return false;
+  }
+  // Only mirror a canvas on explicit request. The temporary video lives in the
+  // overlay shadow root, outside all stream detection and input routing.
+  function canvasPlayer(canvas,host,ready,failed){
+    const v=document.createElement('video');
+    v.muted=true;v.playsInline=true;v.style.cssText='position:fixed;left:0;top:0;width:2px;height:2px;opacity:.01;pointer-events:none';
+    let stream,closed=false,timer;
+    function close(){
+      if(closed)return;
+      closed=true;clearTimeout(timer);
+      stream?.getTracks().forEach(t=>t.stop());
+      v.srcObject=null;v.remove();
+    }
+    function fail(){if(!closed){close();failed();}}
+    function expire(){if(!floating(v,document))close();}
+    timer=setTimeout(fail,4500);
+    v.addEventListener('leavepictureinpicture',close);
+    v.addEventListener('webkitpresentationmodechanged',()=>{if(v.webkitPresentationMode==='inline')close();});
+    v.addEventListener('error',fail);
+    try{
+      stream=canvas.captureStream(24);
+      stream.getVideoTracks()[0].addEventListener('ended',fail);
+      v.srcObject=stream;host.append(v);
+      v.play().then(()=>{
+        if(closed)return;
+        clearTimeout(timer);timer=setTimeout(expire,14000);
+        ready();
+      },fail);
+    }catch(_){fail();}
+    return {video:v,close,get active(){return !closed;}};
+  }
+
   function canReplay(last){
     return !!last&&liveGame(last.video)&&last.video.srcObject===last.stream&&last.video.paused;
   }
@@ -1029,7 +1148,12 @@ if(!g.claimed){if(Math.hypot(x-g.startX,y-g.startY)<swipeThreshold()||(isWoW()&&
     root=make('div');root.id='wow-touch-host';root.style.cssText='position:fixed;inset:0;z-index:2147483647;pointer-events:none;';
     const sh=root.attachShadow({mode:'open'});const css=make('style');css.textContent=`
       *{box-sizing:border-box;-webkit-user-select:none;user-select:none;-webkit-touch-callout:none;font-family:system-ui,sans-serif}button{-webkit-tap-highlight-color:transparent;touch-action:none;cursor:pointer}button svg{width:62%;height:62%;pointer-events:none;filter:drop-shadow(0 1px 1px #000)}
-.utility,.utility-shade,.utility-grid{position:absolute;pointer-events:auto}
+      .pip-toggle{position:absolute;right:env(safe-area-inset-right,0px);top:env(safe-area-inset-top,0px);width:44px;height:44px;pointer-events:auto;display:grid;place-items:center;background:none;border:0;padding:0;color:#edf0f2;opacity:.78}
+      .pip-toggle svg{width:22px;height:22px}
+      .pip-toggle:is(:active,[aria-pressed=true]){opacity:1}
+      .pip-toggle[aria-pressed=true] .window{fill:currentColor}
+      .pip-toggle[hidden]{display:none}
+      .utility,.utility-shade,.utility-grid{position:absolute;pointer-events:auto}
       .thumb-zone{position:absolute;transform:translate(-50%,-50%);pointer-events:auto;touch-action:none;display:grid;place-items:center;z-index:2}
       .thumb-zone.guide{background:#24465099;border:1px dashed white;color:white;font:600 13px system-ui}
       .utility{padding:0;display:grid;place-items:center;border-radius:50%;border:1px solid #cfd2d5a6;background:#26292b99;transform:translate(-50%,-50%)}
@@ -1207,6 +1331,58 @@ if(!g.claimed){if(Math.hypot(x-g.startX,y-g.startY)<swipeThreshold()||(isWoW()&&
       }
     }
     notice.addEventListener('click',()=>{notice.hidden=true;const retry=retryGame;retryGame=null;retry?.();});
+    const pip=iconButton('grid','Picture in Picture',()=>toggleWindow());
+    pip.className='pip-toggle';
+    pip.innerHTML='<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.55" stroke-linecap="round" stroke-linejoin="round"><rect x="2" y="4" width="20" height="16" rx="3"/><path d="M6 8l4 4m-4 0h4V8"/><rect class="window" x="13" y="12" width="6" height="5" rx="1"/></svg>';
+    sh.append(pip);
+    let selected=null,mirror=null;
+    const modeEvents=['enterpictureinpicture','leavepictureinpicture','webkitpresentationmodechanged','emptied'];
+    function refreshWindow(event){
+      const active=!!selected&&floating(selected,document);
+      pip.setAttribute('aria-pressed',String(active));
+      pip.title=active?'Return to game':'Picture in Picture';
+      if(!active&&selected&&(event||!pip.disabled)){
+        for(const name of modeEvents)selected.removeEventListener?.(name,refreshWindow);
+        selected=null;
+      }
+    }
+    refreshWindow();
+    async function toggleWindow(){
+      if(pip.disabled)return;
+      notice.hidden=true;retryGame=null;
+      if(selected&&floating(selected,document)){
+        pip.disabled=true;
+        try{
+          if(document.pictureInPictureElement===selected&&document.exitPictureInPicture)
+            await document.exitPictureInPicture();
+          else if(selected.webkitSetPresentationMode)selected.webkitSetPresentationMode('inline');
+          else message('Use the floating window’s return button.');
+        }catch{message('Use the floating window’s return button.');}
+        finally{pip.disabled=false;refreshWindow();}
+        return;
+      }
+      refreshWindow();
+      const {video,canvas}=mirror?.active?{video:mirror.video}:gameSurface();
+      if(document.pictureInPictureEnabled===false)return message('Picture in Picture is blocked on this page.');
+      if(!video){
+        if(!canvas?.captureStream)return message('Wait for a compatible game stream, then try again.');
+        pip.disabled=true;
+        message('Preparing floating video…');
+        mirror=canvasPlayer(canvas,sh,
+          ()=>{pip.disabled=false;message('Tap to open the floating video',toggleWindow);},
+          ()=>{pip.disabled=false;message('This stream cannot open in Picture in Picture.');});
+        return;
+      }
+      if(video.readyState<2||video.paused)return message('Wait for gameplay to resume and try again.');
+      reset('pip');pip.disabled=true;selected=video;
+      for(const name of modeEvents)video.addEventListener?.(name,refreshWindow);
+      try{
+        if(!await floatGame(video,document)){
+          mirror?.close();
+          message('Picture in Picture unavailable for this stream. Keep Safari open.');
+        }
+      }finally{pip.disabled=false;refreshWindow();}
+    }
     function leaving(){
       const video=playingGame();
       if(liveGame(video))lastGame={video,stream:video.srcObject};
@@ -1215,7 +1391,7 @@ if(!g.claimed){if(Math.hypot(x-g.startX,y-g.startY)<swipeThreshold()||(isWoW()&&
     }
     function returning(){
       if(document.hidden)return;
-      hitAt=-Infinity;layout();refreshFade();
+      hitAt=-Infinity;layout();refreshFade();refreshWindow();
       const last=lastGame;lastGame=null;
       if(last)replay(last);
     }
@@ -1223,7 +1399,7 @@ if(!g.claimed){if(Math.hypot(x-g.startX,y-g.startY)<swipeThreshold()||(isWoW()&&
     window.addEventListener('pagehide',leaving);
     window.addEventListener('pageshow',returning);
     bar.append(power,eye,gear);bar.append(toolbarToggle);sh.append(bar);
-    panel=make('div','panel');panel.hidden=true;const head=make('div','line');head.append(make('h2','','Touch controls · v1.1.222'),iconButton('close','Close settings',()=>{panel.hidden=true;sync();}));panel.append(head);status=make('div','status');panel.append(status);
+    panel=make('div','panel');panel.hidden=true;const head=make('div','line');head.append(make('h2','','Touch controls · v1.1.223'),iconButton('close','Close settings',()=>{panel.hidden=true;sync();}));panel.append(head);status=make('div','status');panel.append(status);
 
     const euiCopy=createEuiCopy(sh,sync);panel.append(euiCopy.start);
 
@@ -1278,7 +1454,7 @@ if(!g.claimed){if(Math.hypot(x-g.startX,y-g.startY)<swipeThreshold()||(isWoW()&&
     visible=true;hud.hidden=false;layout();
 
     const done=iconButton('check','Finish editing',()=>{reset();edit=false;toolbarExpanded=false;hud.classList.remove('editing');layout();sync();});done.classList.add('toolbar-done');done.hidden=true;bar.append(done);
-    function sync(){euiCopy.render();syncUtilities();controls.ctUtilities.parentElement.hidden=!(profile==='wow'&&settings.ctNative&&settings.ctBar);for(const refresh of sliderReadouts.values())refresh();refreshScaleEditor();root.classList.toggle('wow-native-ui',wowNativeUi());root.classList.toggle('cp-fade-extras',isCyber()&&settings.cpFadeExtras);syncToolbar();modeHint.textContent='Native touch · tap eye to resume';root.classList.toggle('settings-open',!panel.hidden);root.classList.toggle('cyber-simple',isCyber());
+    function sync(){pip.hidden=edit||!panel.hidden||!visible;euiCopy.render();syncUtilities();controls.ctUtilities.parentElement.hidden=!(profile==='wow'&&settings.ctNative&&settings.ctBar);for(const refresh of sliderReadouts.values())refresh();refreshScaleEditor();root.classList.toggle('wow-native-ui',wowNativeUi());root.classList.toggle('cp-fade-extras',isCyber()&&settings.cpFadeExtras);syncToolbar();modeHint.textContent='Native touch · tap eye to resume';root.classList.toggle('settings-open',!panel.hidden);root.classList.toggle('cyber-simple',isCyber());
       const wow=isWoW(),nativeLook=wow&&settings.cameraMode==='native';
       thumbGroup.hidden=!(profile==='wow'&&settings.ctNative&&settings.ctBar);wowSettings.hidden=!wow;
       controls.cameraMode.parentElement.hidden=!wow;
