@@ -47,7 +47,7 @@
     <select id="layoutProfile"><option value="wow">WoW Forever</option><option value="wowretail">WoW Retail</option><option value="cyberpunk">Cyberpunk — on foot</option><option value="cyberdrive">Cyberpunk — driving</option></select>
     <p id="foreverHelp" class="muted">For the 12-button overlay use the EUI tab. This preview only covers the basic controls. The preview does not change the streaming resolution.</p>
     <div class="preset-box" id="wowPreset">
-      <div><strong>Right-thumb layout</strong><p class="muted">Movement on the left; jump, interact and auto-run on the right.</p></div>
+      <div><strong>Right-thumb layout</strong><p class="muted">Push the joystick past the top edge, hold until locked and release to run. Tap it again to stop.</p></div>
       <button id="applyWowPreset" type="button">Use preset</button>
     </div>
     <label for="layoutAspect">Preview screen</label>
@@ -79,7 +79,7 @@
     <p id="fileInstallStatus" role="status" class="muted">Includes saved layout edits and keeps your in-game ability selection.</p>
     <details><summary>Replace the script</summary><p>Back up the old file outside Userscripts. Save Cloud-Touch.user.js in your Userscripts folder, replacing the existing copy. Reload GeForce NOW in Safari and check the version under the gear.</p></details>
     <details><summary>Compare installed version</summary><label for="installed">Current version in Safari (optional)</label>
-    <input id="installed" placeholder="1.1.218" maxlength="32" inputmode="decimal" autocomplete="off"></details>
+    <input id="installed" placeholder="1.1.219" maxlength="32" inputmode="decimal" autocomplete="off"></details>
   </section>
   <section>
     <details><summary>First installation</summary>
@@ -97,11 +97,12 @@
     <h2 id="forever-preset" style="scroll-margin-top:76px">EllesmereUI · Forever Warrior</h2>
     <p class="eyebrow">1360 × 640 · RIGHT THUMB · 6 × 2</p>
     <h3>Right-thumb v18</h3>
+    <p>Already on v18? Update the script only. For auto-run, push beyond the top of the joystick until the lock appears, then lift. Touch the stick again to stop. Hold an inventory item still for 0.65 seconds and release for right-click.</p>
     <p>Upgrading from v17? Import only part 4 with layout enabled. Back up first and check Bar 3 slots 1–4. These appear below health outside combat. Drag in Hearthstone, two professions and cooking. Empty slots stay hidden. Use the eye for native touch when arranging your bars.</p><p>Open Touch settings → Right thumb v18. Enable direct keys, camera and alignment guides. Close settings to check alignment, then turn guides off. Main slots start at bottom right and fill leftward. Match keys 1–9, 0, − and = in WoW. Items default to F and G. Change any conflicts in both places. Use Off for empty slots. Hide controls with the eye to drag spells.</p>
     <p>Swipe in the open area above the two combat rows and hold until turning stops. Tune half-turn time down for overshoot or up for undershoot.</p>
     <h3>Import without leaving the game</h3>
     <p>Install the matching script once before playing. In GeForce NOW open Cloud Touch settings → <b>Copy EUI codes</b>.</p>
-    <button class="primary" id="thumbPrepare">Prepare Cloud Touch 1.1.218</button>
+    <button class="primary" id="thumbPrepare">Prepare Cloud Touch 1.1.219</button>
     <p class="muted">Replace the old file in Userscripts and reload GeForce NOW before starting your session.</p>
     <ol><li>Back up your profile and open Import Profile in EUI.</li><li>Tap <b>1</b> in the floating panel. Paste with the GeForce NOW clipboard. Import and activate the profile.</li><li>Repeat with <b>2, 3 and 4</b>, clearing the field each time. Include layout when offered. Tap × to close.</li></ol>
     <p class="muted">The highlight follows each copy. If an import fails, tap the same number again.</p>
