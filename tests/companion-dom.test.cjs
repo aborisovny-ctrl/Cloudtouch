@@ -178,11 +178,11 @@ test('All Forever exports include the EUI 10.2.1 profile registry and omit accou
         assert.ok(decoded.includes(name+'{Ks5:points6:CENTERKs8:relPoints6:BOTTOMKs1:xn'+x+';Ks1:yn'+y+';'),name);
       }
       const main=decoded.split('Ks7:MainBar{')[1].split('Ks4:Bar2{')[0];
-      for(const setting of ['buttonWidthn62;','buttonHeightn62;','buttonPaddingn4;','numRowsn3;','overrideNumRowsn3;','overrideNumIconsn12;','buttonShapes6:circle','clickThroughF','alwaysShowButtonsF','hideKeybindT','hideMacroTextT','cooldownFontSizen22;',index===2?'iconOrders11:BOTTOMRIGHT':'iconOrders7:TOPLEFT','barVisibilitys6:always'])assert.ok(main.includes(setting),setting);
-      assert.ok(decoded.includes(index===2?'MainBar{Ks5:points6:CENTERKs8:relPoints6:BOTTOMKs1:xn344;Ks1:yn326;':'MainBar{Ks5:points6:CENTERKs8:relPoints5:RIGHTKs1:xn-342;Ks1:yn-64;'));
+      for(const setting of ['buttonWidthn62;','buttonHeightn62;','buttonPaddingn4;',index===2?'numRowsn2;':'numRowsn3;',index===2?'overrideNumRowsn2;':'overrideNumRowsn3;','overrideNumIconsn12;','buttonShapes6:circle','clickThroughF','alwaysShowButtonsF','hideKeybindT','hideMacroTextT','cooldownFontSizen22;',index===2?'iconOrders11:BOTTOMRIGHT':'iconOrders7:TOPLEFT','barVisibilitys6:always'])assert.ok(main.includes(setting),setting);
+      assert.ok(decoded.includes(index===2?'MainBar{Ks5:points6:CENTERKs8:relPoints6:BOTTOMKs1:xn410;Ks1:yn118;':'MainBar{Ks5:points6:CENTERKs8:relPoints5:RIGHTKs1:xn-342;Ks1:yn-64;'));
       const consumables=decoded.split('Ks4:Bar2{')[1].split('Ks4:Bar3{')[0];
-      for(const setting of ['enabledT','buttonWidthn54;','buttonHeightn54;','buttonPaddingn12;','numIconsn2;','overrideNumIconsn2;','numRowsn1;','overrideNumRowsn1;','barVisibilitys6:always','alwaysHiddenF','clickThroughF',index===2?'alwaysShowButtonsF':'alwaysShowButtonsT','buttonShapes6:circle','hideKeybindT','hideMacroTextT','countFontSizen16;','cooldownFontSizen20;','iconOrders7:TOPLEFT'])assert.ok(consumables.includes(setting),setting);
-      assert.ok(decoded.includes(index===2?'Bar2{Ks5:points6:CENTERKs8:relPoints6:BOTTOMKs1:xn268;Ks1:yn84;':'Bar2{Ks5:points6:CENTERKs8:relPoints11:BOTTOMRIGHTKs1:xn-418;Ks1:yn82;'));
+      for(const setting of ['enabledT','buttonWidthn54;','buttonHeightn54;','buttonPaddingn12;','numIconsn2;','overrideNumIconsn2;',index===2?'numRowsn2;':'numRowsn1;',index===2?'overrideNumRowsn2;':'overrideNumRowsn1;','barVisibilitys6:always','alwaysHiddenF','clickThroughF',index===2?'alwaysShowButtonsF':'alwaysShowButtonsT','buttonShapes6:circle','hideKeybindT','hideMacroTextT','countFontSizen16;','cooldownFontSizen20;','iconOrders7:TOPLEFT'])assert.ok(consumables.includes(setting),setting);
+      assert.ok(decoded.includes(index===2?'Bar2{Ks5:points6:CENTERKs8:relPoints6:BOTTOMKs1:xn470;Ks1:yn303;':'Bar2{Ks5:points6:CENTERKs8:relPoints11:BOTTOMRIGHTKs1:xn-418;Ks1:yn82;'));
       if(index===2){
         const third=decoded.split('Ks4:Bar3{')[1].split('Ks4:Bar4{')[0];
         for(const prop of ['barVisibilitys13:out_of_combat','numIconsn4;','alwaysShowButtonsF','combatHideEnabledT'])assert.ok(third.includes(prop),prop);

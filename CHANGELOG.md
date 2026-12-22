@@ -1,7 +1,7 @@
 # Changelog
 
 ## Companion 0.4.28 · Preview 1.1.218 · Right-thumb v18
-- Add four out-of-combat slots on Bar 3. Hide empty items, group bag and menu under health, move jump and interact up and widen the lower right camera zone. Refresh WoW touch icons.
+- Add four out-of-combat slots on Bar 3. Hide empty items, group bag and menu under health, move jump and interact up and place camera above the two combat rows. Use faint touch glyphs.
 
 ## Companion 0.4.27 · Preview 1.1.217 · Right-thumb v17
 - Raise combat grid above the optional lower-right camera. Add bounded turns, direct keyboard zones and calibration. Keep stance position unchanged.
@@ -40,7 +40,7 @@
 - Anchor health, secondary frames, resources and cooldown rows near the bottom. Move stances down and left. Match circular icons with soft brass trim and a translucent teal player bar. Keep native action slots and v7 script compatibility.
 
 ## Companion 0.4.15 · Forever Right-thumb v7 · Gameplay 1.1.211
-- Add a 4 × 3 native EUI main bar with round spell icons, brass outlines and cooldown text. The matching script keeps Esc and movement while hiding duplicate spell buttons. Switch back in the Warrior editor without losing bindings or spell choices. Both v6 presets remain available.
+- Add a 6 × 2 native EUI main bar with round spell icons, brass outlines and cooldown text. The matching script keeps Esc and movement while hiding duplicate spell buttons. Switch back in the Warrior editor without losing bindings or spell choices. Both v6 presets remain available.
 
 ## Companion 0.4.14 · Gameplay 1.1.210
 - On a Picture in Picture tap, temporarily clear the selected video’s disablePictureInPicture preference before checking Safari support. Restore it after exit or failure. Respect page permissions and report the browser error if entry fails.

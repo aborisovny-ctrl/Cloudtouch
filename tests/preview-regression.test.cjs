@@ -1275,12 +1275,12 @@ test('Right-thumb keeps the central view clear with all lower frames visible',()
   place('Warrior procs',214,22,63,30);
   place('quests',w/2-321,h-97,238,174);
   place('map',w/2-102,h-106,188,188);
-  place('camera',502,108,308,200);
-  place('action',344,326,300,224);
+  
+  place('action',410,118,450,146);
   const scale=Math.min(w/1360,h/640);
   for(const [id,x] of [['bag',-142],['menu',-86]])place(id,x*scale,h/2-280*scale,52*scale,52*scale);
   place('professions',62,40,218,50);
-  place('potion',230,84,64,64);place('food',306,84,64,64);
+  place('potion',470,341,64,64);place('food',470,265,64,64);
   place('stance',-276,40,160,50);place('pet bar',-254,102,133,52);
   place('focus',-250,151,130,34);
   for(const x of [-94,94]){
@@ -1289,6 +1289,9 @@ test('Right-thumb keeps the central view clear with all lower frames visible',()
   }
   place('swing',-94,86,166,5);
   place('gap below resources',0,81,346,3);
+  // The transparent swipe surface extends into the unobstructed view.
+  boxes.splice(boxes.findIndex(b=>b[0]==='center'),1);
+  place('camera',252,312,344,232);
  }
 });
 
@@ -1338,7 +1341,7 @@ test('Right thumb v18 caps a held turn and maps direct keys independently',()=>{
  document.activeElement={dispatchEvent:e=>events.push([e.type,e.code])};
  fire(byLabel('Close settings'),'click');
  if(byLabel('Connect controller'))fire(byLabel('Connect controller'),'click');
- const camera=byLabel('Lower right camera'),axis=()=>api.read().find(Boolean).axes[2];
+ const camera=byLabel('Center right camera'),axis=()=>api.read().find(Boolean).axes[2];
  const send=(el,t,x,id=1)=>el.events['pointer'+t].forEach(fn=>fn({button:0,pointerId:id,clientX:x,clientY:100,preventDefault(){},stopPropagation(){}}));
  assert.equal(camera.hidden,false);assert.equal(byLabel('Direct slot 4').hidden,true);
  send(camera,'down',100);send(camera,'move',102);assert.equal(axis(),0);
