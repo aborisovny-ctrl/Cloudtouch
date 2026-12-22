@@ -1,0 +1,228 @@
+<!doctype html><html lang="en"><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="theme-color" content="#11171b"><title>Choose updates · Cloud Touch WoW</title>
+<style>
+*{box-sizing:border-box}body{margin:0;background:#11171b;color:#edf2f4;font:16px/1.45 system-ui;--mint:#90e3c7;--dim:#b5c1c8}
+main,#list,nav,footer>div{max-width:1080px;margin:auto;padding:0 max(16px,env(safe-area-inset-left)) 0 max(16px,env(safe-area-inset-right))}
+header{padding-top:max(24px,env(safe-area-inset-top))}a{color:var(--mint);text-decoration:none;font-weight:650;font-size:14px}h1{font-size:clamp(30px,5vw,44px);letter-spacing:-.04em;margin:14px 0 4px}p{margin:0 0 14px;color:var(--dim);max-width:660px}
+button,select{color:inherit;font:600 14px system-ui;min-height:44px;background:#222d34;border:1px solid #435158;border-radius:12px;padding:0 12px;cursor:pointer;touch-action:manipulation}
+nav,footer>div,.choices,.caption,.tools{display:flex;align-items:center;gap:8px}.tools{flex-wrap:wrap}.bar{position:sticky;top:0;background:#11171bf5;z-index:2;margin-top:10px;border-bottom:1px solid #2b353a}nav{padding-block:10px}select{min-width:0;flex:1}
+section{scroll-margin-top:72px}h2{font-size:21px;letter-spacing:-.02em;margin:24px 0 10px}.grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(100%,300px),1fr));gap:14px}article{display:flex;flex-direction:column;gap:10px;padding:16px;border:1px solid #344047;border-radius:18px;background:#1a2228}article[data-pick=yes]{border-color:var(--mint)}.caption{justify-content:space-between;color:var(--dim);font-size:13px;font-weight:600}.caption span:first-child{font-variant-numeric:tabular-nums}h3{font-size:18px;line-height:1.22;margin:0}article p{font-size:15px;margin:0 0 4px}svg{display:block;width:100%;max-height:108px;background:radial-gradient(ellipse at 65% 120%,#374d45,#16252b 70%,#121b22);border-radius:12px}svg text{font:600 12px system-ui;fill:#eff5f3;stroke:none;text-anchor:middle}.choices{margin-top:auto}.choices button{flex:1}.choices button:before{content:'○ ';color:#b0bec6}.choices button[aria-pressed=true]:before{content:'✓ ';color:inherit}.choices button[aria-pressed=true]{background:#c9d1da;color:#152129}.choices button:first-child[aria-pressed=true],.primary{background:var(--mint);color:#102820;border-color:transparent}.yes{color:var(--mint)}.skip{color:#ffb4a2}.maybe{color:#edcd94}
+footer{position:sticky;bottom:0;background:#11171bfa;border-top:1px solid #38434a;margin-top:24px;padding:12px 0 max(12px,env(safe-area-inset-bottom))}footer>div{justify-content:space-between}small{color:var(--dim);display:block}.primary{min-width:112px;font-size:16px}dialog{background:#1c272e;color:inherit;border:1px solid #495860;border-radius:20px;width:min(92%,480px);padding:20px}dialog::backdrop{background:#060d12cd}dialog h2{margin-top:0}textarea{-webkit-user-select:text;user-select:text;width:100%;font:16px system-ui;padding:10px;background:#11171b;border:1px solid #53636d;color:white;border-radius:10px;resize:vertical;margin-bottom:12px}[hidden]{display:none!important}#summary{max-height:28vh;overflow:auto;padding-left:0;list-style:none}#summary li{padding:6px 0;border-top:1px solid #40505a}button:active{transform:scale(.98)}
+</style>
+<main><header><a href="./">‹ Cloud Touch · WoW Forever</a>
+<h1>Choose your updates</h1><p>Each illustration previews one idea. Tap Yes to include it or No to skip it. Tap again to clear. Unanswered items stay unchanged.</p>
+<div class="tools"><button id="top">Select top 15</button><button id="clear">Clear choices</button></div></header></main>
+<div class="bar"><nav><select aria-label="Jump to category" id="category"><option value="">Jump to section</option></select><select aria-label="Filter ideas" id="filter"><option value="all">All ideas</option><option value="yes">My Yes votes</option><option value="no">My No votes</option><option value="open">Unanswered</option><option value="rec">Recommended</option></select></nav></div>
+<div id="list"></div>
+<footer><div><div aria-live="polite"><strong id="count"></strong><small id="left"></small></div><button class="primary" id="submit">Submit ✓</button></div></footer>
+<dialog id="result"><h2>Your update list</h2><p id="status"></p><textarea readonly aria-label="Message for ChatGPT" rows="4"></textarea><div class="tools"><button class="primary" id="copy">Copy list</button><button id="edit">Keep editing</button></div><ul id="summary"></ul></dialog>
+<script>
+const titles=['Visual controls','EUI layout','Combat and abilities','Movement and camera','Touch gestures','Home Screen app'],starts=[1,11,23,33,43,51];
+const rows=`Brighter controls|Lift the contrast of Escape, Interact and Jump on dark grass.
+Soft icon shadows|Keep silver outlines legible against bright skies and pale ground.
+Center dot at rest|Show only a dot until your thumb touches the joystick.
+Quick joystick fade|Fade the movement ring as soon as you lift your thumb.
+Silver press glow|Briefly light the edge of a control when pressed.
+Matching utilities|Give the backpack and menu equal size, weight and opacity.
+Hide toolbar arrow|Swipe down from the top to reveal controls. This can conflict with Safari.
+Fantasy borders|Decorate buttons with metal trim. It adds clutter near the action bar.
+Day and night colors|Switch the full palette with lighting. Scene changes could make it distracting.
+Idle fade|Dim controls after five seconds, keeping their touch targets active.
+Shorter chat|Reduce chat height by 15% while retaining the current text size.
+Simpler chat tabs|Keep General and Combat visible and hide spare controls where EUI allows.
+Thin XP line|Replace the dark experience strip with a slim progress line.
+Quieter XP text|Use smaller, muted progress text above the line.
+Lower unit frames|Move both frames a little closer to the bottom utilities.
+Clearer health text|Add contrast behind health and resource values for easier reading.
+Wider quests|Wrap long objectives less often by extending the tracker to the left.
+Cleaner minimap|Hide optional addon icons around the map where supported.
+Larger minimap|Increase the map diameter again. This reduces space for quests.
+Move stance|Shift the stance button toward the center. Its current position already works.
+Quiet damage meter|Dim the meter out of combat if the meter supports it.
+Larger buffs|Increase buff diameter and separate the duration from the artwork.
+Pack abilities right|Fill from the bottom right. Move the matching spells in WoW manually.
+Active slot count|Choose how many slots are filled. Swipe through the rest after arranging them in order.
+More forgiving taps|Expand each hit area up to the midpoint between adjacent abilities.
+Ability tap feedback|Flash a ring on registered touch. It confirms input, not a successful cast.
+Character layouts|Switch between saved bar positions and keys for each character or specialization.
+Second bar page|Add a second page for later levels. Requires matching WoW bindings.
+Consumable group|Keep food and potion slots together just above the combat row.
+Utility row|Line up Hearthstone and professions beside the bag and menu.
+Estimated cooldowns|A local timer can drift after failed casts or resets. Keep the existing WoW timers.
+Drag touch zones|Move and resize touch targets over the real action bar in edit mode.
+Adaptive turning|Use slow drags for fine aim and fast flicks for larger turns.
+Calibrate a half-turn|Swipe your preferred distance, then adjust until the game turns 180°.
+Steadier horizontal turns|Reduce small vertical deviations during a mostly horizontal swipe.
+Multi-touch combat|Check that walking and camera movement continue while a third finger taps a skill.
+Auto-run lock|Show a tiny lock only while auto-run is engaged.
+Double-tap to run|Add a second way to start running. Quick movement taps might trigger it.
+Pinch to zoom|Try two-finger zoom through supported input bindings. Needs testing on GeForce NOW.
+Dedicated camera area|Reserve a screen region for looking around. This limits free swiping.
+Next enemy|Add a small target button for cycling enemies with a WoW binding.
+Previous target|Hold the target button to recall the last target. Requires item 41 and a second binding.
+Pause zones in menus|Extend bag mode to panels opened through Cloud Touch. Resume when you close them through Cloud Touch.
+Inventory gestures|Separate tap, stationary hold and drag so moving an item avoids a right-click.
+Two-finger Escape|Tap with two fingers to close a panel. Could conflict with combat touches.
+Two-finger scrolling|Try scrolling vendor lists and quest text with two fingers.
+Per-button hold times|Give different controls independent hold thresholds. Adds tuning options.
+Check focus safety|Test existing input release on app switching and fix any stuck keys.
+Latency feedback|Show a brief local touch indicator while waiting for the stream to respond.
+Permanent mouse buttons|Keep left and right click on screen. They occupy space even when unused.
+Configuration export|Save your complete Cloud Touch settings to a file and import them later.
+Automatic backup|Keep a local copy before changing a layout.
+One-tap undo|Restore the previous saved layout after a bad adjustment.
+Screenshot editor|Load a screenshot on your phone and position the controls over it.
+Version check|Compare the installed and available versions through an explicit handoff.
+Share sheet install|Open the iPhone share sheet with the script ready for Save to Files.
+Character profiles|Save bindings, gestures and enabled slots together. Can include item 27.
+Input diagnostics|Check key presses and stick movement in a temporary test panel.
+Always-on statistics|Keep available performance readings visible. Adds clutter and may lack stream data.
+Unattended actions|Repeated automatic inputs take control away from you. I recommend keeping play manual.`.split('\n').map(s=>s.split('|'));
+const best=[1,2,3,5,13,16,23,24,25,26,33,34,35,43,51],skip=[8,9,19,20,31,40,50,59,60],optional=[7,15,28,38,42,45,47];
+const rec=i=>skip.includes(i)?'skip':optional.includes(i)?'maybe':'yes';
+const $=s=>document.querySelector(s),mint='#90e3c7',ink='#dce7eb',dim='#83959e',gold='#efc27c';
+const text=(x,y,s,c=ink)=>'<text x="'+x+'" y="'+y+'" style="fill:'+c+'">'+s+'</text>';
+const path=(d,c=ink,w=1.7)=>'<path d="'+d+'" stroke="'+c+'" stroke-width="'+w+'"/>';
+const ring=(x,y,r,c=ink,f='none')=>'<circle cx="'+x+'" cy="'+y+'" r="'+r+'" stroke="'+c+'" fill="'+f+'"/>';
+const box=(x,y,w,h,f='#344853',c='none',r=5)=>'<rect x="'+x+'" y="'+y+'" width="'+w+'" height="'+h+'" rx="'+r+'" fill="'+f+'" stroke="'+c+'"/>';
+const fade=(a,s)=>'<g opacity="'+a+'">'+s+'</g>',group=(x,y,s)=>'<g transform="translate('+x+' '+y+')">'+s+'</g>';
+const arrow=(x,y,w=36)=>path('M'+x+' '+y+'h'+w+'m-6 -5 6 5-6 5',mint,2);
+const runes=['M-8 7L6-9 9-9 9-6-6 8M-8 0L0 8','M0-10Q3-3 9 0Q2 3 0 10Q-2 3-9 0Q-3-3 0-10Z','M-8 9Q-7-4 9-9Q9 8-6 6M-6 6L3-2','M-7 9V-4Q0-16 7-4V9M-3 9V-3L4-6V7Z','M-7 8V-5H7V8ZM-3-5V-9H3V-5M-7 0Q0 4 7 0','M-8-6H8M-8 0H8M-8 6H8','M-4-9H4M-2-8V-3Q-13 8 0 9Q13 8 2-3V-8M-6 2H6','M-6 4Q-9-7 2-9Q11-10 8-1Q5 6-4 5L-9 10','M-9 0H9M0-9V9M-6-6L6 6M-6 6L6-6','M-7-1H7V9H-7ZM-4-1V-6A4 4 0 0 1 4-6V-1M0 3V5'];
+const icon=(x,y,n=1,c=ink)=>group(x,y,path(runes[n],c));
+const skill=(x,y,n=0)=>ring(x,y,15,ink,['#814537','#50557d','#536954','#614158','#72533a'][n%5])+icon(x,y,n);
+const stick=(x,y)=>ring(x,y,23,dim)+ring(x,y,5,ink,ink);
+const chip=(x,y,s,w=82)=>box(x-w/2,y-14,w,28,'#263a43','#62808a',8)+text(x,y+4,s);
+const pair=(a,b)=>group(68,50,a)+arrow(125,50,40)+group(222,50,b);
+const chat=h=>box(-42,-h/2,84,h,'#112028')+Array.from({length:Math.floor(h/10)},(_,i)=>path('M-34 '+(-h/2+6+i*10)+'h'+[55,65,42][i%3],i%2?mint:dim,3)).join('');
+const meter=(x,y,w=90)=>box(x,y,w,4,'#526069')+box(x,y,w*.62,4,mint);
+const target=(x,y)=>ring(x,y,15,mint)+group(x,y,path('M0-22V-9M0 9V22M-22 0H-9M9 0H22',mint))+ring(x,y,3,ink,ink);
+const map=r=>ring(0,0,r,ink,'#556445')+path('M-7 7L0-9 7 7 0 4Z',gold);
+const press=(x,y)=>ring(x,y,18,mint)+ring(x,y,8,mint,'#6dbda888');
+const panel=(s,t)=>box(30,15,230,70,'#1a2a34','#48606a',10)+text(145,39,s)+text(145,65,t,mint);
+const preview=i=>{
+ const wand=icon(0,0),pad=stick(0,0),blade=skill(0,0),flash=blade+ring(0,0,19,mint)+fade(.4,ring(0,0,23,mint)),dot=ring(0,0,4,dim,dim);
+ const trio=icon(-33,0,3)+wand+icon(33,0,2);
+ const row=(a,y=50)=>a.map((n,j)=>skill(145+(j-(a.length-1)/2)*40,y,n)).join('');
+ const frames=y=>box(45,y,95,17,'#587273')+box(150,y,95,17,'#78604a')+text(92,y+13,'Player')+text(197,y+13,'Target');
+ switch(i){
+ case 1:return pair(fade(.36,trio),trio);
+ case 2:return box(20,15,250,70,'#9aab99')+pair(wand,group(1,2,icon(0,0,1,'#152324'))+wand);
+ case 3:return pair(dot+text(0,38,'Rest'),pad+text(0,38,'Touch'));
+ case 4:return pair(pad,fade(.15,pad)+text(0,37,'Lift'));
+ case 5:return pair(icon(0,0,2),icon(0,0,2)+ring(0,0,19,mint)+fade(.3,ring(0,0,23,mint)));
+ case 6:return icon(112,48,4)+icon(178,48,5)+path('M95 67H195',dim,1);
+ case 7:return path('M145 8V36m-6-6 6 6 6-6',mint)+box(78,47,134,35)+icon(105,65,3)+icon(145,65,1)+icon(185,65,5);
+ case 8:return pair(blade,blade+ring(0,0,20,gold)+path('M-27 0L0-27 27 0 0 27Z',gold));
+ case 9:return pair(icon(0,0,8,gold)+text(0,31,'Day',gold),icon(0,0,8,mint)+text(0,31,'Night',mint));
+ case 10:return pair(trio,fade(.22,trio)+text(0,30,'5 seconds'));
+ case 11:return pair(chat(60),chat(51));
+ case 12:return chip(95,50,'General')+chip(190,50,'Combat');
+ case 13:return pair(box(-45,-10,90,20,'#101820')+text(0,4,'62%')+meter(-45,12),meter(-45,0));
+ case 14:return pair(meter(-45,8)+text(0,-3,'62% to level 6'),meter(-45,8)+text(0,-3,'62%',dim));
+ case 15:return fade(.3,frames(18))+frames(60)+path('M145 37v18m-4-4 4 4 4-4',mint);
+ case 16:return box(63,25,164,25,'#55706d')+text(145,42,'Health     85%','#fff')+box(63,54,164,20,'#101820')+text(145,68,'35 / 100','#fff');
+ case 17:return pair(text(0,-5,'Chief')+text(0,12,'Sharptusk'),text(0,4,'Chief Sharptusk',gold));
+ case 18:return pair(map(27)+ring(23,-20,6,gold,gold)+ring(-24,20,6,ink,ink),map(27));
+ case 19:return pair(map(26),map(41));
+ case 20:return fade(.4,skill(69,65))+arrow(99,65,72)+skill(200,65)+text(145,23,'Stance');
+ case 21:return pair(chat(40)+text(0,35,'Combat'),fade(.26,chat(40))+text(0,35,'Idle'));
+ case 22:return row([1,8,2],40)+text(105,75,'57m')+text(145,75,'7m')+text(185,75,'3m');
+ case 23:return pair(skill(-26,-17)+skill(20,17),skill(-28,17)+skill(7,17)+skill(42,17));
+ case 24:return text(145,22,'2 active slots')+fade(.4,ring(55,55,15)+ring(95,55,15)+ring(135,55,15))+arrow(32,55,128)+skill(194,55,1)+skill(232,55);
+ case 25:return row([0,1,2])+[85,125,165].map(x=>box(x,30,40,40,'none',mint,10)).join('');
+ case 26:return pair(blade,flash);
+ case 27:return chip(85,24,'Arms')+chip(205,24,'Fury')+skill(65,66)+skill(104,66,1)+skill(185,66,2)+skill(224,66);
+ case 28:return row([0,2,1,8],39)+ring(138,77,3,dim)+ring(152,77,3,mint,mint);
+ case 29:return skill(107,41,7)+skill(183,41,6)+text(107,78,'Food')+text(183,78,'Potion');
+ case 30:return icon(54,55,4)+icon(86,55,5)+skill(131,55,8)+skill(170,55,0)+skill(209,55,2);
+ case 31:return pair(chip(0,0,'WoW  8s'),chip(0,0,'Local  6s'));
+ case 32:return fade(.4,ring(63,45,19))+arrow(90,45,105)+skill(220,45,2)+ring(220,45,19,mint);
+ case 33:return text(63,32,'Slow')+arrow(115,28,36)+text(63,70,'Fast')+arrow(115,66,125);
+ case 34:return path('M66 73Q145-40 224 73m-12-3 12 3 1-12',mint,2)+text(145,61,'180°')+meter(89,80,112);
+ case 35:return path('M38 54L89 32 155 65 247 41',dim)+arrow(38,51,209);
+ case 36:return stick(49,46)+arrow(105,46,75)+skill(235,46)+ring(235,46,20,mint)+text(49,88,'Move')+text(145,88,'Look')+text(235,88,'Cast');
+ case 37:return ring(145,53,30,dim)+icon(145,53,9,mint)+path('M138 17L145 10 152 17',mint);
+ case 38:return pair(pad+text(0,38,'Tap twice'),icon(0,0,9,mint)+text(0,38,'Run'));
+ case 39:return press(118,50)+press(172,50)+arrow(198,50,50)+path('M92 50H42m6-6-6 6 6 6',mint);
+ case 40:return stick(51,63)+box(154,14,118,72,'#475d6077',dim)+arrow(178,49,70);
+ case 41:return target(65,50)+arrow(103,50,77)+target(222,50)+text(222,89,'Next');
+ case 42:return target(65,50)+path('M184 50H100m7-7-7 7 7 7',mint)+target(222,50)+text(222,89,'Hold');
+ case 43:return chip(72,50,'Map open')+arrow(125,50,35)+fade(.25,skill(194,50)+skill(231,50,1))+text(212,86,'Paused');
+ case 44:return skill(52,38,7)+press(143,38)+arrow(201,38,65)+text(52,81,'Tap')+text(143,81,'Hold')+text(233,81,'Drag');
+ case 45:return pair(press(-20,0)+press(20,0),icon(0,0,3)+text(0,34,'Escape'));
+ case 46:return fade(.4,group(145,50,chat(70)))+[127,163].map(x=>ring(x,69,9,mint)+path('M'+x+' 58V24m-5 5 5-5 5 5',mint)).join('');
+ case 47:return chip(78,50,'Use · 450 ms',108)+chip(210,50,'Target · 600 ms',120);
+ case 48:return pair(chip(0,0,'Key held'),chip(0,0,'Released'));
+ case 49:return press(60,45)+arrow(97,45,85)+skill(225,45)+text(60,85,'Touch')+text(225,85,'Stream');
+ case 50:return chip(88,50,'Left click')+chip(198,50,'Right click',94);
+ case 51:return pair(chip(0,0,'Settings'),chip(0,0,'.json file'));
+ case 52:return panel('Before layout edit','✓ Backup saved');
+ case 53:return pair(chip(0,0,'Edited'),chip(0,0,'Restored'));
+ case 54:return box(39,10,212,80,'#233b3e',dim,12)+path('M46 66L88 25 147 65 181 31 245 77','#537868',4)+stick(79,60)+skill(215,64)+ring(215,64,20,mint);
+ case 55:return panel('Installed  1.1.222','Available  1.1.223');
+ case 56:return pair(path('M-14-3V14H14V-3M0 5V-18m-7 7 7-7 7 7'),chip(0,0,'Save to Files',103));
+ case 57:return chip(81,50,'Warrior',98)+chip(209,50,'Druid',98)+icon(81,22,0)+icon(209,22,2);
+ case 58:return panel('Movement   X +0.7   Y −0.3','Jump   ✓ Pressed');
+ case 59:return chip(87,30,'60 fps')+chip(192,30,'42 ms')+path('M42 70L85 60 112 73 158 52 202 64 246 57',mint);
+ case 60:return panel('Repeated actions','Keep disabled');
+ }
+};
+</script>
+<script>
+const key='cloudtouch.wow.choices.v1',choices={},cards=[],sections=[];
+try{const saved=JSON.parse(localStorage.getItem(key));for(let i=1;i<=60;i++)if(['yes','no'].includes(saved?.[i]))choices[i]=saved[i]}catch{}
+const ids=rows.map((_,n)=>n+1),votes=v=>ids.filter(i=>choices[i]===v);
+for(const i of ids){
+ const [title,description]=rows[i-1],category=starts.indexOf(i);
+ if(category!==-1){
+   const section=document.createElement('section');
+   section.innerHTML='<h2>'+titles[category]+'</h2><div class="grid"></div>';
+   $('#list').append(section);sections.push(section);
+   $('#category').add(new Option(titles[category],category));
+ }
+ const card=document.createElement('article');
+ card.innerHTML='<div class="caption"><span>'+String(i).padStart(2,'0')+' / 60</span><span class="'+rec(i)+'">'+(best.includes(i)?'★ Top pick':rec(i)==='yes'?'Recommended':rec(i)==='skip'?'Skip':'Optional')+'</span></div><h3>'+title+'</h3><svg aria-hidden="true" viewBox="0 0 290 100" fill="none" stroke-linecap="round" stroke-linejoin="round">'+preview(i)+'</svg><p>'+description+'</p><div class="choices" role="group" aria-label="'+title+'"><button>Yes</button><button>No</button></div>';
+ for(const b of card.querySelectorAll('button')){
+  const value=b.textContent.toLowerCase();
+  b.onclick=()=>{if(choices[i]===value)delete choices[i];else choices[i]=value;update()};
+ }
+ sections.at(-1).lastChild.append(card);cards[i]=card;
+}
+const empty=document.createElement('p');empty.textContent='No matching ideas. Choose All ideas to see the full list.';$('#list').append(empty);
+function update(){
+ const f=$('#filter').value;
+ for(const i of ids){
+   const card=cards[i],v=choices[i]||'open';
+   card.dataset.pick=v;card.hidden=!(f==='all'||v===f||f==='rec'&&rec(i)==='yes');
+   for(const b of card.querySelectorAll('button'))b.setAttribute('aria-pressed',String(v===b.textContent.toLowerCase()));
+ }
+ sections.forEach(s=>s.hidden=!s.querySelector('article:not([hidden])'));
+ empty.hidden=sections.some(s=>!s.hidden);
+ $('#count').textContent=votes('yes').length+' Yes · '+votes('no').length+' No';
+ $('#left').textContent=votes(undefined).length+' unanswered';
+ try{localStorage.setItem(key,JSON.stringify(choices))}catch{$('#left').textContent+=' · Unsaved'}
+}
+$('#category').onchange=e=>{
+ if(!e.target.value)return;
+ $('#filter').value='all';update();sections[Number(e.target.value)].scrollIntoView();e.target.value='';
+};
+$('#filter').onchange=()=>{update();window.scrollTo(0,0)};
+$('#top').onclick=()=>{for(const i of best)choices[i]??='yes';update()};
+$('#clear').onclick=()=>{if(confirm('Clear your Yes and No choices?')){for(const i of ids)delete choices[i];update()}};
+const field=$('textarea'),result=$('#result');
+async function copyVotes(){
+ try{await navigator.clipboard.writeText(field.value);$('#status').textContent='Copied. Paste the message into our ChatGPT conversation to request these updates.'}
+ catch{field.focus();field.select();field.setSelectionRange(0,field.value.length);$('#status').textContent='Select and copy the message below, then paste it into our ChatGPT conversation.'}
+}
+$('#submit').onclick=()=>{
+ const yes=votes('yes'),no=votes('no');
+ field.value='Cloud Touch WoW · 60-item checklist. '+(yes.length?'Implement only '+yes.join(', ')+'.':'No updates selected.')+(no.length?' Skip '+no.join(', ')+'.':'')+' Leave all unanswered items unchanged.';
+ $('#summary').replaceChildren();
+ for(const i of ids)if(choices[i]){
+   const li=document.createElement('li');li.textContent=(choices[i]==='yes'?'✓ Yes':'× No')+' · '+i+'. '+rows[i-1][0];$('#summary').append(li);
+ }
+ result.showModal();copyVotes();
+};
+$('#copy').onclick=copyVotes;$('#edit').onclick=()=>result.close();update();
+</script></html>
