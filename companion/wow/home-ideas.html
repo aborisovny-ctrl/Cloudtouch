@@ -1,0 +1,190 @@
+<!doctype html><html lang="en"><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="theme-color" content="#11171b"><title>Home Screen ideas · Cloud Touch WoW</title>
+<style>
+*{box-sizing:border-box}body{margin:0;background:#11171b;color:#edf2f4;font:16px/1.45 system-ui;--mint:#90e3c7;--dim:#b5c1c8}
+main,#list,nav,footer>div{max-width:1080px;margin:auto;padding:0 max(16px,env(safe-area-inset-left)) 0 max(16px,env(safe-area-inset-right))}
+header{padding-top:max(24px,env(safe-area-inset-top))}a{color:var(--mint);text-decoration:none;font-weight:650;font-size:14px}h1{font-size:clamp(30px,5vw,44px);letter-spacing:-.04em;margin:14px 0 4px}p{margin:0 0 14px;color:var(--dim);max-width:660px}
+button,select{color:inherit;font:600 14px system-ui;min-height:44px;background:#222d34;border:1px solid #435158;border-radius:12px;padding:0 12px;cursor:pointer;touch-action:manipulation}
+nav,footer>div,.choices,.caption,.tools{display:flex;align-items:center;gap:8px}.tools{flex-wrap:wrap}.bar{position:sticky;top:0;background:#11171bf5;z-index:2;margin-top:10px;border-bottom:1px solid #2b353a}nav{padding-block:10px}select{min-width:0;flex:1}
+section{scroll-margin-top:72px}h2{font-size:21px;letter-spacing:-.02em;margin:24px 0 10px}.grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(100%,300px),1fr));gap:14px}article{display:flex;flex-direction:column;gap:10px;padding:16px;border:1px solid #344047;border-radius:18px;background:#1a2228}article[data-pick=yes]{border-color:var(--mint)}.caption{justify-content:space-between;color:var(--dim);font-size:13px;font-weight:600}.caption span:first-child{font-variant-numeric:tabular-nums}h3{font-size:18px;line-height:1.22;margin:0}article p{font-size:15px;margin:0 0 4px}svg{display:block;width:100%;max-height:108px;background:radial-gradient(ellipse at 65% 120%,#374d45,#16252b 70%,#121b22);border-radius:12px}svg text{font:600 12px system-ui;fill:#eff5f3;stroke:none;text-anchor:middle}.choices{margin-top:auto}.choices button{flex:1}.choices button:before{content:'○ ';color:#b0bec6}.choices button[aria-pressed=true]:before{content:'✓ ';color:inherit}.choices button[aria-pressed=true]{background:#c9d1da;color:#152129}.choices button:first-child[aria-pressed=true],.primary{background:var(--mint);color:#102820;border-color:transparent}.yes{color:var(--mint)}.skip{color:#ffb4a2}.maybe{color:#edcd94}
+footer{position:sticky;bottom:0;background:#11171bfa;border-top:1px solid #38434a;margin-top:24px;padding:12px 0 max(12px,env(safe-area-inset-bottom))}footer>div{justify-content:space-between}small{color:var(--dim);display:block}.primary{min-width:112px;font-size:16px}dialog{background:#1c272e;color:inherit;border:1px solid #495860;border-radius:20px;width:min(92%,480px);padding:20px}dialog::backdrop{background:#060d12cd}dialog h2{margin-top:0}textarea{-webkit-user-select:text;user-select:text;width:100%;font:16px system-ui;padding:10px;background:#11171b;border:1px solid #53636d;color:white;border-radius:10px;resize:vertical;margin-bottom:12px}[hidden]{display:none!important}#summary{max-height:28vh;overflow:auto;padding-left:0;list-style:none}#summary li{padding:6px 0;border-top:1px solid #40505a}button:active{transform:scale(.98)}
+</style>
+<main><header><a href="./">‹ Cloud Touch · WoW Forever</a>
+<h1>Home Screen upgrades</h1><p>39 proposals · Illustrations show examples. Diagnostics would be opt-in. Tap Yes to include it or No to skip it. Tap again to clear. Unanswered items stay unchanged. Submit copies your list to paste into ChatGPT.</p>
+<div class="tools"><button id="top">Select top picks</button><button id="clear">Clear choices</button></div></header></main>
+<div class="bar"><nav><select aria-label="Jump to category" id="category"><option value="">Jump to section</option></select><select aria-label="Filter ideas" id="filter"><option value="all">All ideas</option><option value="yes">My Yes votes</option><option value="no">My No votes</option><option value="open">Unanswered</option><option value="rec">Recommended</option></select></nav></div>
+<div id="list"></div>
+<footer><div><div aria-live="polite"><strong id="count"></strong><small id="left"></small></div><button class="primary" id="submit">Submit ✓</button></div></footer>
+<dialog id="result"><h2>Your update list</h2><p id="status"></p><textarea readonly aria-label="Message for ChatGPT" rows="4"></textarea><div class="tools"><button class="primary" id="copy">Copy list</button><button id="edit">Keep editing</button></div><ul id="summary"></ul></dialog>
+<script>
+const titles=['Installation and updates','EUI management','Testing and development','Problem reports'],starts=[1,12,20,33];
+const rows=`Shortcut installer|After a one-time Apple Shortcut setup, tap Update to fetch the script and replace it in Userscripts. iOS may ask for permission.
+Check on launch|Look for new releases when the app opens. Compare with the last version you confirmed.
+Version overview|See the last confirmed controller version, latest release and EUI preset together.
+What changed|Read only the changes since your confirmed version. Flag any required EUI imports.
+Roll back a release|Pick an older controller build if the latest one causes problems.
+Backup before replacing|Have the installer Shortcut save your previous file before writing the new one.
+Stable and experimental builds|Stay on stable for everyday play. Opt into test builds when trying a fix.
+Verify the download|Check the script against its published checksum before offering installation.
+Find duplicate scripts|Use a Shortcut to scan your chosen folder for duplicate or outdated Cloud Touch files.
+Play after updating|Offer to open GeForce NOW in Safari after the installer finishes.
+Silent background installs|This could replace a working build unexpectedly. Reliable background installation is also uncertain.
+Only changed EUI parts|Identify which parts differ from the last import you confirmed. Flag a full reimport when sections move.
+Check import codes|Test decompression, structure and length before you paste into WoW.
+Remember import progress|Check off each part after it succeeds in WoW and return to the next one later.
+EUI preset archive|Browse and copy earlier layouts with their matching controller versions.
+Compare layouts|See current and proposed bar positions side by side before you import.
+Analyze an EUI export|Paste an export locally to inspect supported settings, dimensions and overlap risks.
+Visual EUI builder|Drag supported frames into place, then generate import codes for WoW.
+Direct import into streamed WoW|There is no verified route from the companion to the game’s import box. Keep manual paste.
+Screenshot alignment|Load a screenshot locally and overlay your exported touch targets to check their positions.
+Overlap warnings|Flag crowded controls and measure the distance between neighboring touch targets.
+Screen coverage|Calculate the area covered by mapped controls and show the clear space around your character.
+Touch heatmap|Import an optional local touch recording to see which areas you use most.
+Possible missed taps|Highlight taps just outside a target. These are clues, not confirmed failed casts.
+Movement measurements|Inspect joystick travel and swipe distance in a recorded session.
+Gesture replay|Scrub through recorded gestures on a simulated HUD without sending anything to the game.
+Compare controller builds|Play the same trace through two controller models and compare their responses.
+Multi-touch test|Try movement, camera rotation and a skill press together to find input conflicts.
+Screen size simulator|Preview layouts at different aspect ratios with Safari bars shown or hidden.
+Regression report|Summarize repeatable checks after an update and highlight changes that need review.
+Controller error log|Record interrupted gestures and control errors locally during an opt-in test.
+Estimate latency from a still image|A single image lacks input and response timing. A delay estimate would be misleading.
+Report a problem|Open a short form to describe what happened and what you expected.
+Add setup details|Include the build, screen dimensions and relevant settings from your test session after review.
+Mark up a screenshot|Circle the problem area, add a note and cover chat or names before sharing.
+Last 30 seconds|While diagnostics are enabled, keep a rolling touch history and attach it only on request.
+Diagnostic package|Bundle selected details, traces and annotated images into one file for manual sharing.
+Ready-to-paste request|Turn a report into a concise message with steps to reproduce the issue.
+Automatic recording uploads|Sending recordings to a server could expose chat and character names. I recommend manual sharing.`.split('\n').map(s=>s.split('|'));
+const best=[1,2,5,7,12,13,16,17,18,20,21,23,24,26,27,30,31,33,35,36,37],skip=[11,19,32,39],optional=[];
+const rec=i=>skip.includes(i)?'skip':optional.includes(i)?'maybe':'yes';
+const $=s=>document.querySelector(s),mint='#90e3c7',ink='#dce7eb',dim='#83959e',gold='#efc27c';
+const text=(x,y,s,c=ink)=>'<text x="'+x+'" y="'+y+'" style="fill:'+c+'">'+s+'</text>';
+const path=(d,c=ink,w=1.7)=>'<path d="'+d+'" stroke="'+c+'" stroke-width="'+w+'"/>';
+const ring=(x,y,r,c=ink,f='none')=>'<circle cx="'+x+'" cy="'+y+'" r="'+r+'" stroke="'+c+'" fill="'+f+'"/>';
+const box=(x,y,w,h,f='#344853',c='none',r=5)=>'<rect x="'+x+'" y="'+y+'" width="'+w+'" height="'+h+'" rx="'+r+'" fill="'+f+'" stroke="'+c+'"/>';
+const fade=(a,s)=>'<g opacity="'+a+'">'+s+'</g>',group=(x,y,s)=>'<g transform="translate('+x+' '+y+')">'+s+'</g>';
+const arrow=(x,y,w=36)=>path('M'+x+' '+y+'h'+w+'m-6 -5 6 5-6 5',mint,2);
+const runes=['M-8 7L6-9 9-9 9-6-6 8M-8 0L0 8','M0-10Q3-3 9 0Q2 3 0 10Q-2 3-9 0Q-3-3 0-10Z','M-8 9Q-7-4 9-9Q9 8-6 6M-6 6L3-2','M-7 9V-4Q0-16 7-4V9M-3 9V-3L4-6V7Z','M-7 8V-5H7V8ZM-3-5V-9H3V-5M-7 0Q0 4 7 0','M-8-6H8M-8 0H8M-8 6H8','M-4-9H4M-2-8V-3Q-13 8 0 9Q13 8 2-3V-8M-6 2H6','M-6 4Q-9-7 2-9Q11-10 8-1Q5 6-4 5L-9 10','M-9 0H9M0-9V9M-6-6L6 6M-6 6L6-6','M-7-1H7V9H-7ZM-4-1V-6A4 4 0 0 1 4-6V-1M0 3V5'];
+const icon=(x,y,n=1,c=ink)=>group(x,y,path(runes[n],c));
+const skill=(x,y,n=0)=>ring(x,y,15,ink,['#814537','#50557d','#536954','#614158','#72533a'][n%5])+icon(x,y,n);
+const stick=(x,y)=>ring(x,y,23,dim)+ring(x,y,5,ink,ink);
+const chip=(x,y,s,w=82)=>box(x-w/2,y-14,w,28,'#263a43','#62808a',8)+text(x,y+4,s);
+const pair=(a,b)=>group(68,50,a)+arrow(125,50,40)+group(222,50,b);
+const chat=h=>box(-42,-h/2,84,h,'#112028')+Array.from({length:Math.floor(h/10)},(_,i)=>path('M-34 '+(-h/2+6+i*10)+'h'+[55,65,42][i%3],i%2?mint:dim,3)).join('');
+const meter=(x,y,w=90)=>box(x,y,w,4,'#526069')+box(x,y,w*.62,4,mint);
+const target=(x,y)=>ring(x,y,15,mint)+group(x,y,path('M0-22V-9M0 9V22M-22 0H-9M9 0H22',mint))+ring(x,y,3,ink,ink);
+const map=r=>ring(0,0,r,ink,'#556445')+path('M-7 7L0-9 7 7 0 4Z',gold);
+const press=(x,y)=>ring(x,y,18,mint)+ring(x,y,8,mint,'#6dbda888');
+const panel=(s,t)=>box(30,15,230,70,'#1a2a34','#48606a',10)+text(145,39,s)+text(145,65,t,mint);
+const preview=i=>{
+ const flow=(l,r)=>pair(chip(0,0,l,104),chip(0,0,r,104));
+ const line=(x,y,w,c=dim)=>path('M'+x+' '+y+'h'+w,c,3);
+ const screen=(x,y,w,h)=>box(x,y,w,h,'#19282e',dim,8);
+ const hud=(x,y)=>screen(x,y,112,62)+ring(x+19,y+44,11,dim)+ring(x+97,y+14,9,gold)+line(x+10,y+11,32)+line(x+10,y+18,20);
+ const marker=(x,y)=>ring(x,y,12,mint)+ring(x,y,3,mint,mint);
+ const trace=path('M36 66Q70 22 109 46T181 42L250 27',mint,2);
+ const red='#ffae94';
+ const warn=s=>box(26,16,238,68,'#332927','#875e51',10)+text(145,42,s)+text(145,66,'Skip this option',red);
+ switch(i){
+ case 1:return flow('Update','Shortcuts')+text(145,86,'Save to Userscripts',mint);
+ case 2:return text(145,23,'Checking for releases')+meter(49,42,192)+text(145,79,'New build available',mint);
+ case 3:return ['Installed','Latest','EUI'].map((s,j)=>text(55+90*j,32,s)+chip(55+90*j,62,['1.1.223','1.1.224','v20'][j],80)).join('');
+ case 4:return text(145,24,'Since 1.1.223')+text(145,49,'+   Move touch zones',mint)+text(145,74,'Import all 4 EUI parts',gold);
+ case 5:return flow('1.1.224','1.1.223')+text(145,22,'Restore previous build');
+ case 6:return icon(65,50,9,mint)+chip(175,30,'Saved copy',130)+chip(175,70,'New script',130)+path('M88 50h10V30h9M98 50v20h9');
+ case 7:return box(36,28,218,44,'#283a42',dim,12)+box(40,32,93,36,mint)+text(86,54,'✓ Stable','#16262a')+text(194,54,'Experimental');
+ case 8:return panel('Downloaded script','✓ Checksum matches');
+ case 9:return text(145,24,'Userscripts folder')+text(145,50,'Cloud-Touch-WoW.user.js')+text(145,74,'Duplicate copy found',gold);
+ case 10:return flow('✓ Updated','▶ Play');
+ case 11:return warn('Silent replacement');
+ case 12:return [1,2,3,4].map(n=>chip(25+n*48,38,String(n),38)+text(25+n*48,78,n===3?'New':'✓',n===3?gold:mint)).join('');
+ case 13:return panel('EUI import check','✓ 4 of 4 codes decoded');
+ case 14:return text(145,25,'2 of 4 imported')+[1,2,3,4].map(n=>chip(20+n*50,61,n<3?'✓':String(n),40)).join('');
+ case 15:return chip(145,29,'v20   ·   Current',175)+chip(145,70,'v19   ·   Restore',175);
+ case 16:return hud(24,8)+hud(154,8)+ring(116,34,8,ink)+ring(116,54,8,ink)+ring(228,54,8,mint)+ring(247,54,8,mint)+text(80,90,'Before')+text(210,90,'After',mint);
+ case 17:return flow('!EUI_…','18 modules')+text(145,85,'Chat   ·   Bars   ·   Minimap',mint);
+ case 18:return hud(22,18)+box(66,53,37,8,mint)+arrow(145,49,31)+chip(229,49,'Generate',88);
+ case 19:return warn('Direct game import');
+ case 20:return screen(28,8,234,84)+stick(66,60)+skill(209,61)+skill(243,61,1)+ring(198,56,17,mint)+ring(232,56,17,mint)+text(125,28,'Touch overlay');
+ case 21:return ring(93,50,32,red)+ring(139,50,32,red)+path('M111 40l10 20m-10 0 10-20',red)+text(217,54,'Overlap',red);
+ case 22:return screen(35,8,220,84)+box(43,16,46,68,'#52636a')+box(201,16,46,68,'#52636a')+text(145,54,'Clear',mint);
+ case 23:return screen(35,8,220,84)+[[71,61,26],[213,40,19],[186,68,15],[227,63,23]].map(([x,y,r])=>fade(.24,ring(x,y,r,gold,gold))+fade(.64,ring(x,y,r/2,red,red))).join('');
+ case 24:return ring(110,50,27,ink)+marker(110,50)+path('M141 29l10 10m0-10-10 10',red)+text(208,39,'Near miss',red);
+ case 25:return stick(54,50)+arrow(45,50,24)+arrow(108,50,137)+text(175,35,'137 px',mint);
+ case 26:return trace+marker(109,46)+line(35,84,217)+ring(115,84,5,mint,mint)+text(145,20,'▶   00:04');
+ case 27:return text(52,33,'A')+line(80,29,108)+text(52,72,'B')+line(80,68,152,mint)+text(145,95,'Same swipe');
+ case 28:return stick(50,46)+arrow(98,46,91)+skill(235,46)+text(50,87,'Move')+text(145,87,'Look')+text(235,87,'Cast');
+ case 29:return hud(16,19)+screen(148,12,126,76)+box(152,16,118,12,dim)+ring(170,66,11,dim)+ring(256,43,9,gold);
+ case 30:return panel('Release checks','✓ 12 passed    1 to review');
+ case 31:return text(145,26,'Input history')+text(145,53,'07.1 s    Swipe started')+text(145,75,'07.4 s    Touch cancelled',gold);
+ case 32:return warn('One image   ·   Delay unknown');
+ case 33:return screen(39,8,212,84)+text(145,30,'Report a problem')+line(60,49,150)+line(60,62,103)+line(60,75,65);
+ case 34:return panel('WoW Forever   ·   1360 × 640','1.1.224    ·    Grid 0.96');
+ case 35:return hud(34,18)+box(40,23,43,18,'#0d1419')+ring(120,60,14,red)+path('M132 55L169 34',red)+text(211,37,'Tap here',red);
+ case 36:return trace+line(35,82,220)+text(48,95,'−30s')+text(241,95,'Now',mint);
+ case 37:return text(72,32,'Trace')+text(72,54,'Screenshot')+text(72,76,'Settings')+arrow(120,50,38)+chip(216,50,'Report.zip',98);
+ case 38:return flow('Report','Copy text')+text(145,83,'Paste into ChatGPT',mint);
+ case 39:return warn('Automatic uploads');
+ }
+};
+</script>
+<script>
+const key='cloudtouch.wow.home39.v1',choices={},cards=[],sections=[];
+try{const saved=JSON.parse(localStorage.getItem(key));for(let i=1;i<=rows.length;i++)if(['yes','no'].includes(saved?.[i]))choices[i]=saved[i]}catch{}
+const ids=rows.map((_,n)=>n+1),votes=v=>ids.filter(i=>choices[i]===v);
+for(const i of ids){
+ const [title,description]=rows[i-1],category=starts.indexOf(i);
+ if(category!==-1){
+   const section=document.createElement('section');
+   section.innerHTML='<h2>'+titles[category]+'</h2><div class="grid"></div>';
+   $('#list').append(section);sections.push(section);
+   $('#category').add(new Option(titles[category],category));
+ }
+ const card=document.createElement('article');
+ card.innerHTML='<div class="caption"><span>'+String(i).padStart(2,'0')+' / 39</span><span class="'+rec(i)+'">'+(best.includes(i)?'★ Top pick':rec(i)==='yes'?'Recommended':rec(i)==='skip'?'Skip':'Optional')+'</span></div><h3>'+title+'</h3><svg aria-hidden="true" viewBox="0 0 290 100" fill="none" stroke-linecap="round" stroke-linejoin="round">'+preview(i)+'</svg><p>'+description+'</p><div class="choices" role="group" aria-label="'+title+'"><button>Yes</button><button>No</button></div>';
+ for(const b of card.querySelectorAll('button')){
+  const value=b.textContent.toLowerCase();
+  b.onclick=()=>{if(choices[i]===value)delete choices[i];else choices[i]=value;update()};
+ }
+ sections.at(-1).lastChild.append(card);cards[i]=card;
+}
+const empty=document.createElement('p');empty.textContent='No matching ideas. Choose All ideas to see the full list.';$('#list').append(empty);
+function update(){
+ const f=$('#filter').value;
+ for(const i of ids){
+   const card=cards[i],v=choices[i]||'open';
+   card.dataset.pick=v;card.hidden=!(f==='all'||v===f||f==='rec'&&rec(i)==='yes');
+   for(const b of card.querySelectorAll('button'))b.setAttribute('aria-pressed',String(v===b.textContent.toLowerCase()));
+ }
+ sections.forEach(s=>s.hidden=!s.querySelector('article:not([hidden])'));
+ empty.hidden=sections.some(s=>!s.hidden);
+ $('#count').textContent=votes('yes').length+' Yes · '+votes('no').length+' No';
+ $('#left').textContent=votes(undefined).length+' unanswered';
+ try{localStorage.setItem(key,JSON.stringify(choices))}catch{$('#left').textContent+=' · Unsaved'}
+}
+$('#category').onchange=e=>{
+ if(!e.target.value)return;
+ $('#filter').value='all';update();sections[Number(e.target.value)].scrollIntoView();e.target.value='';
+};
+$('#filter').onchange=()=>{update();window.scrollTo(0,0)};
+$('#top').onclick=()=>{for(const i of best)choices[i]??='yes';update()};
+$('#clear').onclick=()=>{if(confirm('Clear your Yes and No choices?')){for(const i of ids)delete choices[i];update()}};
+const field=$('textarea'),result=$('#result');
+async function copyVotes(){
+ try{await navigator.clipboard.writeText(field.value);$('#status').textContent='Copied. Paste the message into our ChatGPT conversation to request these updates.'}
+ catch{field.focus();field.select();field.setSelectionRange(0,field.value.length);$('#status').textContent='Select and copy the message below, then paste it into our ChatGPT conversation.'}
+}
+$('#submit').onclick=()=>{
+ const yes=votes('yes'),no=votes('no');
+ field.value='Cloud Touch WoW · Home Screen 39-item checklist. '+(yes.length?'Implement only '+yes.join(', ')+'.':'No updates selected.')+(no.length?' Skip '+no.join(', ')+'.':'')+' Leave all unanswered items unchanged.'+(yes.length?' Selected features — '+yes.map(i=>i+'. '+rows[i-1][0]).join(', '):'');
+ $('#summary').replaceChildren();
+ for(const i of ids)if(choices[i]){
+   const li=document.createElement('li');li.textContent=(choices[i]==='yes'?'✓ Yes':'× No')+' · '+i+'. '+rows[i-1][0];$('#summary').append(li);
+ }
+ result.showModal();copyVotes();
+};
+$('#copy').onclick=copyVotes;$('#edit').onclick=()=>result.close();update();
+</script></html>
