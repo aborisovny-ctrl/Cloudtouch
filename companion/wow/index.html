@@ -1,0 +1,67 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="theme-color" content="#15191e">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<link rel="manifest" href="./manifest.webmanifest">
+<link rel="apple-touch-icon" href="../icon-192.png">
+<title>Cloud Touch · WoW Forever</title>
+<style>
+*{box-sizing:border-box}body{margin:0;background:radial-gradient(ellipse at top right,#29333b,transparent 62%),#15191e;color:#eef2f4;font:16px/1.5 system-ui;min-height:100vh}
+main{max-width:620px;margin:auto;padding:max(26px,env(safe-area-inset-top)) max(22px,env(safe-area-inset-right)) max(40px,env(safe-area-inset-bottom)) max(22px,env(safe-area-inset-left))}
+header,.row{display:flex;align-items:center;gap:12px}header{font-weight:600}img{border-radius:12px}small{margin-left:auto;color:#bac8d2;font-weight:400}
+h1{font-size:clamp(32px,7vw,44px);letter-spacing:-.04em;margin:32px 0 0}h2{font-size:19px;margin:0}p,li{color:#c0cad1;font-size:15px}p{margin:6px 0 18px}
+section,details{border-top:1px solid #ffffff26;padding:21px 0}summary{font-weight:600;cursor:pointer}
+a{color:#d9e6ef}.btn,button{background:#343e47;color:#f4f6f8;text-decoration:none;font:600 15px system-ui;display:block;text-align:center;border:1px solid #ffffff26;border-radius:15px;padding:15px 10px;cursor:pointer}
+.btn{margin-bottom:12px}.play{background:#e1e9ed;color:#192126}.row>*{flex:1}
+button:active,.btn:active{transform:scale(.98)}button:disabled{opacity:.5}button.selected{border-color:#c7e1ef;background:#445c69}
+ol{padding-left:22px}li{margin:10px 0}#status{margin:12px 0 0}textarea{width:100%;margin-top:10px;font-size:16px}footer{font-size:14px}
+</style>
+</head>
+<body><main>
+<header><img src="../icon-192.png" width="40" height="40" alt="">Cloud Touch<small>WoW edition · 1.1.222</small></header>
+<h1>WoW Forever</h1>
+<p>iPhone · 1360 × 640 · Right thumb</p>
+<a class="btn play" href="https://play.geforcenow.com/" target="_blank" rel="noopener">Play in Safari ↗</a>
+<a class="btn" download="Cloud-Touch-WoW.user.js" href="./Cloud-Touch-WoW.user.js">Download WoW userscript</a>
+<p>Disable the multi-game script first. Save this file in your Userscripts folder and reload GeForce NOW in Safari.</p>
+<section>
+<h2>EllesmereUI · v19</h2>
+<p>Already using v18? Import part 1 only. For a new setup, import all four in order. You can also copy each part from Cloud Touch settings in game.</p>
+<div id="codes" class="row"></div>
+<p id="status" role="status">Loading import codes…</p>
+<textarea hidden readonly aria-label="Selected import code"></textarea>
+</section>
+<details><summary>First launch</summary>
+<ol><li>In Safari, use Share → Add to Home Screen on this page to keep WoW separate.</li>
+<li>Enable the Userscripts extension for play.geforcenow.com. Keep just one Cloud Touch script enabled.</li>
+<li>Open the top toolbar in game. Connect, then open Settings → Right thumb. Use the guides to check alignment. Tap unused slots to disable them.</li>
+<li>Match the keys shown in the editor to your WoW bindings. Backpack uses B. Hold an inventory item for 450 ms and release to right-click.</li></ol>
+</details>
+<details><summary>Movement and inventory</summary>
+<p>Push past the top of the joystick until it locks, then lift. Drag sideways to steer, release to go straight, or tap to stop.</p>
+<p>The lit backpack pauses ability zones and camera swipes. Close bags with the backpack or Cloud Touch Escape. If you used the in-game close button, open and close Cloud Touch settings to restore touch zones.</p>
+</details>
+<footer><a href="../">Multi-game companion</a></footer>
+</main>
+<script>
+const statusLine=document.querySelector('#status'),field=document.querySelector('textarea'),row=document.querySelector('#codes');
+fetch('./Cloud-Touch-WoW.user.js',{cache:'no-store'}).then(r=>r.text()).then(source=>{
+ const codes=source.match(/!EUI_[A-Za-z0-9()]+/g);
+ if(codes?.length!==4||codes.some(c=>c.length>=2000))throw Error();
+ statusLine.textContent='Tap a part to copy it.';
+ codes.forEach((code,i)=>{
+   const b=document.createElement('button');b.textContent='Part '+(i+1);
+   b.onclick=async()=>{
+     for(const item of row.children)item.classList.toggle('selected',item===b);
+     field.hidden=true;
+     try{await navigator.clipboard.writeText(code);statusLine.textContent='Copied part '+(i+1)+' · '+code.length+' characters';}
+     catch{field.value=code;field.hidden=false;field.focus();field.select();statusLine.textContent='Select all and copy the code below.';}
+   };
+   row.append(b);
+ });
+}).catch(()=>{statusLine.textContent='Codes unavailable. Reload or use Copy EUI codes in game.';});
+</script>
+</body></html>
