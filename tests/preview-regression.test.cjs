@@ -655,7 +655,7 @@ test('WoW starts in gameplay with a shared native-touch switch',()=>{
  assert.ok(source.includes('Native mouse / touch mode'));
 });
 
-test('Preview version visible and screen recovery removed',()=>{assert.ok(source.includes("Touch controls · v1.1.220"));for(const key of ['recoveryPanel','recoveryPill','createRecoveryBurst','resumeAttemptReady','findResume','navigator.wakeLock','prompt.click()','recoveryCheckSafe','session-blocked'])assert.ok(!source.includes(key),key);for(const profile of names){const {api}=boot(profile,{autoResume:true,keepScreenAwake:true});assert.ok(!('autoResume' in api.settings));assert.ok(!('keepScreenAwake' in api.settings));}});
+test('Preview version visible and screen recovery removed',()=>{assert.ok(source.includes("Touch controls · v1.1.221"));for(const key of ['recoveryPanel','recoveryPill','createRecoveryBurst','resumeAttemptReady','findResume','navigator.wakeLock','prompt.click()','recoveryCheckSafe','session-blocked'])assert.ok(!source.includes(key),key);for(const profile of names){const {api}=boot(profile,{autoResume:true,keepScreenAwake:true});assert.ok(!('autoResume' in api.settings));assert.ok(!('keepScreenAwake' in api.settings));}});
 
 test('WoW Forever, Retail and Cyberpunk modes are selectable; retired selection safely falls back',()=>{for(const p of ['starfield','witcher','standard']){const {api,storage}=boot(p);assert.equal(api.profile,'wow');assert.equal(storage.get('cloud-touch-profile-v110'),'wow');assert.deepEqual(Object.keys(api.configs),names);}assert.ok(source.includes("[['wow','WoW Forever'],['wowretail','WoW Retail'],['cyberpunk','Cyberpunk 2077 — On foot'],['cyberdrive','Cyberpunk 2077 — Driving']]"));});
 
@@ -1289,9 +1289,6 @@ test('Right-thumb keeps the central view clear with all lower frames visible',()
   }
   place('swing',-94,86,166,5);
   place('gap below resources',0,81,346,3);
-  // The transparent swipe surface extends into the unobstructed view.
-  boxes.splice(boxes.findIndex(b=>b[0]==='center'),1);
-  place('camera',252,312,344,232);
  }
 });
 
@@ -1334,7 +1331,7 @@ test('EUI dock copies exact mobile codes only on request and supports retries',a
  assert.equal(storage.get('cloudtouch.eui.thumb18.lastCopy'),'4');
  fire(byLabel('Close EUI codes'),'click');assert.equal(dock.hidden,true);
 });
-test('Right thumb v18 caps a held turn and maps direct keys independently',()=>{
+test('Right thumb v18 removes the camera pad and preserves direct keys',()=>{
  const {api,window,document,advance,byLabel,fire}=mountedOverlay({ctNative:true,thumbCamera:true,thumbDirect:true,thumbOff:{3:true}});
  const events=[];
  window.KeyboardEvent=class {constructor(type,init){Object.assign(this,init,{type});}};
@@ -1343,16 +1340,10 @@ test('Right thumb v18 caps a held turn and maps direct keys independently',()=>{
  if(byLabel('Connect controller'))fire(byLabel('Connect controller'),'click');
  const camera=byLabel('Center right camera'),axis=()=>api.read().find(Boolean).axes[2];
  const send=(el,t,x,id=1)=>el.events['pointer'+t].forEach(fn=>fn({button:0,pointerId:id,clientX:x,clientY:100,preventDefault(){},stopPropagation(){}}));
- assert.equal(camera.hidden,false);assert.equal(byLabel('Direct slot 4').hidden,true);
- send(camera,'down',100);send(camera,'move',102);assert.equal(axis(),0);
- send(camera,'move',150);assert.equal(axis(),1);
+ assert.equal(camera,undefined);assert.equal(byLabel('Direct slot 4').hidden,true);
+ assert.equal(api.settings.cameraMode,'screen');
  send(byLabel('Direct slot 1'),'down',0,2);advance(90);
- assert.deepEqual(events,[['keydown','Digit1'],['keyup','Digit1']]);assert.equal(axis(),1);
- advance(411);assert.equal(axis(),0);send(camera,'move',180);assert.equal(axis(),0);
- for(const end of ['up','cancel']){
-  send(camera,'down',100);send(camera,'move',40);assert.equal(axis(),-1);
-  send(camera,end,40);assert.equal(axis(),0);
- }
+ assert.deepEqual(events,[['keydown','Digit1'],['keyup','Digit1']]);assert.equal(axis(),0);
 });
 test('Right thumb v18 keeps jump and interact above camera and honors moved controls',()=>{
  const {api}=boot('wow',{ctNative:true,ctBar:true,positions:{jump:[94,77],interact:[94,59]}});
@@ -1374,4 +1365,17 @@ test('Forever joystick requires a deliberate pull, releases to run and stops saf
  }
  send('down',210);assert.equal(axis(),0);send('up',210);
  send('down',210);send('move',152);advance(350);send('up',152);assert.equal(axis(),-1);api.reset();assert.equal(axis(),0);
+});
+
+test('WoW full-screen turn gain increases horizontal response, preserves grid and stops on lift',()=>{
+ function sample(gain){
+  const {api,touch,advance}=boot('wow',{thumbCamera:true,thumbScale:.96,thumbX:-2,screenTurnGain:gain});
+  api.activate();assert.equal(api.settings.thumbScale,.96);assert.equal(api.settings.thumbX,-2);
+  touch('touchstart',250,140,1);advance(75);touch('touchmove',264,144,1);
+  const axes=Array.from(api.read().find(Boolean).axes);
+  touch('touchend',264,144,1);assert.equal(api.read().find(Boolean).axes[2],0);
+  return axes;
+ }
+ const base=sample(1),fast=sample(1.65);
+ assert.ok(fast[2]>base[2]&&base[2]>0);assert.equal(fast[3],base[3]);
 });

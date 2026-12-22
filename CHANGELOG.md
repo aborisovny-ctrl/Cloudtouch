@@ -1,5 +1,8 @@
 # Changelog
 
+## Companion 0.4.31 · Preview 1.1.221
+- Replace the dedicated thumb camera with screen swipe for Forever EUI. Adjust horizontal response independently and keep existing button calibration.
+
 ## Companion 0.4.30 · Preview 1.1.220
 - Use the silver doorway, framed sparkle and wing for the WoW Forever EUI controls. No layout changes.
 
