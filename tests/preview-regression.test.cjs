@@ -655,7 +655,7 @@ test('WoW starts in gameplay with a shared native-touch switch',()=>{
  assert.ok(source.includes('Native mouse / touch mode'));
 });
 
-test('Preview version visible and screen recovery removed',()=>{assert.ok(source.includes("Touch controls · v1.1.217"));for(const key of ['recoveryPanel','recoveryPill','createRecoveryBurst','resumeAttemptReady','findResume','navigator.wakeLock','prompt.click()','recoveryCheckSafe','session-blocked'])assert.ok(!source.includes(key),key);for(const profile of names){const {api}=boot(profile,{autoResume:true,keepScreenAwake:true});assert.ok(!('autoResume' in api.settings));assert.ok(!('keepScreenAwake' in api.settings));}});
+test('Preview version visible and screen recovery removed',()=>{assert.ok(source.includes("Touch controls · v1.1.218"));for(const key of ['recoveryPanel','recoveryPill','createRecoveryBurst','resumeAttemptReady','findResume','navigator.wakeLock','prompt.click()','recoveryCheckSafe','session-blocked'])assert.ok(!source.includes(key),key);for(const profile of names){const {api}=boot(profile,{autoResume:true,keepScreenAwake:true});assert.ok(!('autoResume' in api.settings));assert.ok(!('keepScreenAwake' in api.settings));}});
 
 test('WoW Forever, Retail and Cyberpunk modes are selectable; retired selection safely falls back',()=>{for(const p of ['starfield','witcher','standard']){const {api,storage}=boot(p);assert.equal(api.profile,'wow');assert.equal(storage.get('cloud-touch-profile-v110'),'wow');assert.deepEqual(Object.keys(api.configs),names);}assert.ok(source.includes("[['wow','WoW Forever'],['wowretail','WoW Retail'],['cyberpunk','Cyberpunk 2077 — On foot'],['cyberdrive','Cyberpunk 2077 — Driving']]"));});
 
@@ -1275,10 +1275,11 @@ test('Right-thumb keeps the central view clear with all lower frames visible',()
   place('Warrior procs',214,22,63,30);
   place('quests',w/2-321,h-97,238,174);
   place('map',w/2-102,h-106,188,188);
-  place('camera',345,171,310,78);
+  place('camera',502,108,308,200);
   place('action',344,326,300,224);
   const scale=Math.min(w/1360,h/640);
-  for(const [id,x] of [['bag',376],['menu',452]])place(id,x*scale,h/2-238*scale,66*scale,66*scale);
+  for(const [id,x] of [['bag',-142],['menu',-86]])place(id,x*scale,h/2-280*scale,52*scale,52*scale);
+  place('professions',62,40,218,50);
   place('potion',230,84,64,64);place('food',306,84,64,64);
   place('stance',-276,40,160,50);place('pet bar',-254,102,133,52);
   place('focus',-250,151,130,34);
@@ -1287,7 +1288,7 @@ test('Right-thumb keeps the central view clear with all lower frames visible',()
    place('power or cast',x,100,166,17);
   }
   place('swing',-94,86,166,5);
-  place('clear below health',0,40,350,80);
+  place('gap below resources',0,81,346,3);
  }
 });
 
@@ -1315,22 +1316,22 @@ test('Right-thumb utilities send single shortcuts and dismiss on selection, outs
 
 test('EUI dock copies exact mobile codes only on request and supports retries',async()=>{
  const {window,storage,byLabel,fire}=mountedOverlay({ctNative:true});
- const dock=byLabel('Right-thumb v17 codes'),start=byLabel('Copy EUI codes');
+ const dock=byLabel('Right-thumb v18 codes'),start=byLabel('Copy EUI codes');
  const clicks=[];window.navigator.clipboard={writeText:async v=>{clicks.push(v);}};
  assert.equal(dock.hidden,true);fire(start,'click');assert.equal(dock.hidden,false);
  assert.equal(clicks.length,0);
  for(const n of [1,1,2,3,4]){
    fire(byLabel('Copy EUI part '+n),'click');await new Promise(resolve=>setImmediate(resolve));
-   assert.equal(clicks.at(-1),fs.readFileSync(path.join(__dirname,'../presets/Forever-Thumb-v17-part'+n+'.txt'),'utf8'));
-   assert.equal(storage.get('cloudtouch.eui.thumb17.lastCopy'),String(n));
+   assert.equal(clicks.at(-1),fs.readFileSync(path.join(__dirname,'../presets/Forever-Thumb-v18-part'+n+'.txt'),'utf8'));
+   assert.equal(storage.get('cloudtouch.eui.thumb18.lastCopy'),String(n));
  }
  window.navigator.clipboard.writeText=async()=>{throw Error('unavailable');};
  fire(byLabel('Copy EUI part 1'),'click');await new Promise(resolve=>setImmediate(resolve));
  assert.match(dock.children[0].textContent,/failed/);
- assert.equal(storage.get('cloudtouch.eui.thumb17.lastCopy'),'4');
+ assert.equal(storage.get('cloudtouch.eui.thumb18.lastCopy'),'4');
  fire(byLabel('Close EUI codes'),'click');assert.equal(dock.hidden,true);
 });
-test('Right thumb v17 caps a held turn and maps direct keys independently',()=>{
+test('Right thumb v18 caps a held turn and maps direct keys independently',()=>{
  const {api,window,document,advance,byLabel,fire}=mountedOverlay({ctNative:true,thumbCamera:true,thumbDirect:true,thumbOff:{3:true}});
  const events=[];
  window.KeyboardEvent=class {constructor(type,init){Object.assign(this,init,{type});}};
@@ -1349,4 +1350,11 @@ test('Right thumb v17 caps a held turn and maps direct keys independently',()=>{
   send(camera,'down',100);send(camera,'move',40);assert.equal(axis(),-1);
   send(camera,end,40);assert.equal(axis(),0);
  }
+});
+test('Right thumb v18 keeps jump and interact above camera and honors moved controls',()=>{
+ const {api}=boot('wow',{ctNative:true,ctBar:true,positions:{jump:[94,77],interact:[94,59]}});
+ assert.deepEqual(plain(api.displayPosition('jump',94,77)),[94,59]);
+ assert.deepEqual(plain(api.displayPosition('interact',94,59)),[94,44]);
+ api.settings.positions.jump=[80,32];
+ assert.deepEqual(plain(api.displayPosition('jump',94,77)),[80,32]);
 });

@@ -1,5 +1,8 @@
 # Changelog
 
+## Companion 0.4.28 · Preview 1.1.218 · Right-thumb v18
+- Add four out-of-combat slots on Bar 3. Hide empty items, group bag and menu under health, move jump and interact up and widen the lower right camera zone. Refresh WoW touch icons.
+
 ## Companion 0.4.27 · Preview 1.1.217 · Right-thumb v17
 - Raise combat grid above the optional lower-right camera. Add bounded turns, direct keyboard zones and calibration. Keep stance position unchanged.
 
