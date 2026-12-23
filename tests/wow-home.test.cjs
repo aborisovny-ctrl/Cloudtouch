@@ -6,7 +6,7 @@ const read=file=>fs.readFileSync(path.join(dir,file),'utf8');
 const hash=s=>createHash('sha256').update(s).digest('hex');
 const source=read('Cloud-Touch-WoW.user.js');
 const info=(file,version,eui)=>({file,version,eui,sha256:hash(read(file))});
-const current=info('Cloud-Touch-WoW.user.js','1.1.232','v23');
+const current=info('Cloud-Touch-WoW.user.js','1.1.233','v24');
 const previous=info('releases/1.1.223.txt','1.1.223','v19');
 // Older Node CI versions need a raw DEFLATE adapter.
 try{new CompressionStream('deflate-raw');}catch{
@@ -63,8 +63,8 @@ async function boot(store={},corrupt=false){
 }
 test('WoW companion verifies, shares, rolls back and remembers only confirmed versions',async()=>{
  const store={},h=await boot(store),n=h.nodes;
- assert.equal(n.latest.textContent,'1.1.232');assert.equal(n.known.textContent,'Unknown');
- assert.equal(n.preset.textContent,'v23');assert.ok(!n.codes&&!n.opts&&!n.meter);
+ assert.equal(n.latest.textContent,'1.1.233');assert.equal(n.known.textContent,'Unknown');
+ assert.equal(n.preset.textContent,'v24');assert.ok(!n.codes&&!n.opts&&!n.meter);
  n.token.value='Cloud Touch WoW 1.1.223';n.confirm.onclick();assert.match(n.installed.textContent,/Update available/);
  await n.share.onclick();assert.equal(await h.shared().text(),source);assert.equal(n.after.hidden,false);
  assert.equal(n.known.textContent,'1.1.223');
@@ -133,7 +133,7 @@ test('Mulgore v22 keeps part 2, timestamps, bindings and other frame settings',a
 });
 test('Inventory v23 changes only swing, meter and target of target',async()=>{
  const {preset,unpack}=await layout;
- const a=await preset(read('releases/1.1.227.txt')),b=await preset(source);
+ const a=await preset(read('releases/1.1.227.txt')),b=await preset(read('releases/1.1.232.txt'));
  assert.equal(a.grouping,b.grouping);
  assert.deepEqual(b.codes.map((v,i)=>v!==a.codes[i]),[false,true,true,true]);
  const decode=m=>Promise.all(m.codes.map(unpack));
@@ -151,4 +151,14 @@ test('230 only offsets PiP artwork and adds a targeted damage outline command',a
  await h.nodes.meterEdge.onclick();
  const cmd=h.copied();
  assert.ok(cmd.length<=255&&cmd.includes('GetModuleFontEntry("damageMeters")')&&cmd.includes('folder="EllesmereUIDamageMeters"')&&cmd.endsWith('q.outline="thick"'));
+});
+
+test('v24 disables only the EUI cursor ring in part 2',async()=>{
+ const {preset,unpack}=await layout;
+ const a=await preset(read('releases/1.1.232.txt')),b=await preset(source);
+ assert.deepEqual(b.codes.map((v,i)=>v!==a.codes[i]),[false,true,false,false]);
+ const expected=await unpack(a.codes[1]);
+ assert.equal(expected.data.addons.EllesmereUIQoL.cursor.enabled,true);
+ expected.data.addons.EllesmereUIQoL.cursor.enabled=false;
+ assert.deepEqual(await unpack(b.codes[1]),expected);
 });
