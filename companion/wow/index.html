@@ -24,10 +24,7 @@ select,input[type=number]{width:100%;padding:11px;background:#26323b;border:1px 
 .stats{display:grid;grid-template-columns:1.25fr 1fr 1fr;font-size:13px;color:#b6c6cf;gap:8px;margin:18px 0 12px}
 .stats div{border-top:1px solid #46525b;padding-top:10px}.stats strong{display:block;font-size:18px;color:#edf5f8;font-variant-numeric:tabular-nums}
 #retry,#confirm{padding:10px 14px;font-size:14px}#integrity,#status,#editState{color:#a7e4d1}#storage{color:#fac58d}
-progress{display:block;width:100%;accent-color:#93d6c0;margin:10px 0 14px;height:7px}
-#codes article{padding:13px 0;border-bottom:1px solid #ffffff18}#codes small{display:block;margin:7px 0;line-height:1.5;overflow-wrap:anywhere}
-#codes label{display:flex;align-items:center;justify-content:center;gap:8px;min-height:44px;margin:0}input[type=checkbox]{width:21px;height:21px;accent-color:#94dcc2}
-#codes button{padding:10px}#codes button.ready{border-color:#98d8c8;color:#b7ecda}#apply{width:100%}
+#apply{width:100%}
 h3{font-size:14px;color:#c9d6db;margin:10px 0}
 .stage{position:relative;width:100%;aspect-ratio:1360/640;border-radius:10px;overflow:hidden;isolation:isolate;container-type:inline-size;background:radial-gradient(ellipse at center,#324d46,#182a2f);box-shadow:inset 0 0 0 1px #ffffff25}
 .stage span{position:absolute;transform:translate(-50%,-50%);border:1px solid #bfcbd38c;border-radius:4px;background:#485967cf;color:white;display:grid;place-items:center;font-size:clamp(8px,2.4cqw,14px);line-height:1;user-select:none;-webkit-user-select:none}
@@ -69,19 +66,6 @@ h3{font-size:14px;color:#c9d6db;margin:10px 0}
 <input id="local" type="file" aria-label="Select installed WoW userscript">
 <p id="feedback" role="status"></p>
 </details>
-<section>
-<h2>EllesmereUI</h2>
-<p id="progress" role="status">Checking import codes…</p>
-<progress id="meter" max="4" value="0"></progress>
-<p id="hint"></p>
-<div id="opts" hidden>
-<div class="row"><button id="show">Show all parts</button><button id="clear">Reset progress</button></div>
-<p id="status" role="status"></p>
-<textarea hidden readonly aria-label="Selected import code" rows="3"></textarea>
-<div id="codes"></div>
-<p>Copy in order. Check Imported only after activating that part in WoW. Save your existing profile before importing.</p>
-</div>
-</section>
 <details><summary>EUI finishing touches · Damage meter, quests and tooltips</summary>
 <p>Copy only the commands you need. Paste each into WoW chat outside combat, review it and press Enter. Run <b>/reload</b> once when finished.</p>
 <h3>Damage meter</h3>
@@ -98,7 +82,7 @@ h3{font-size:14px;color:#c9d6db;margin:10px 0}
 </details>
 <details id="builder"><summary>Compare and edit layout</summary>
 <p>Drag a frame or select it and adjust its position. The diagrams show supported frames at 1360 × 640. Coordinates are measured from the top left to the frame center.</p>
-<div id="editor" hidden>
+<p id="builderStatus" role="status"></p><div id="editor" hidden>
 <div class="compare">
 <div><h3 id="basis">Current preset</h3><div class="stage" id="before"></div></div>
 <div><h3>Proposed</h3><div class="stage draft" id="draft"></div></div>
@@ -107,8 +91,9 @@ h3{font-size:14px;color:#c9d6db;margin:10px 0}
 <div class="row"><label>X<input type="number" inputmode="numeric" id="x" step="0.5"></label><label>Y<input type="number" inputmode="numeric" id="y" step="0.5"></label></div>
 <div class="row"><button id="undo">Reset frame</button><button id="reset">Use stock layout</button></div>
 <p id="editState" role="status"></p>
-<button class="btn play" id="apply">Generate checked codes</button>
-<p>Health, power, cast and swing bars move independently. Only the EUI profile changes. If you move combat or item bars, align their touch zones in Cloud Touch after importing. Use the codes on this page for custom layouts.</p>
+<button class="btn play" id="apply">Save custom layout</button>
+<div id="exports"></div><textarea id="customText" hidden readonly rows="3" aria-label="Custom layout"></textarea>
+<p>Health, power, cast and swing bars move independently. Only the EUI profile changes. If you move combat or item bars, align their touch zones in Cloud Touch after importing. Copy only your custom changes here. The standard preset is in Cloud Touch settings during play.</p>
 </div>
 </details>
 <p id="storage" role="alert"></p>

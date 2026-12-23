@@ -64,7 +64,7 @@ async function boot(store={},corrupt=false){
 test('WoW companion verifies, shares, rolls back and remembers only confirmed versions',async()=>{
  const store={},h=await boot(store),n=h.nodes;
  assert.equal(n.latest.textContent,'1.1.232');assert.equal(n.known.textContent,'Unknown');
- assert.equal(n.preset.textContent,'v23');assert.equal(n.codes.children.length,4);
+ assert.equal(n.preset.textContent,'v23');assert.ok(!n.codes&&!n.opts&&!n.meter);
  n.token.value='Cloud Touch WoW 1.1.223';n.confirm.onclick();assert.match(n.installed.textContent,/Update available/);
  await n.share.onclick();assert.equal(await h.shared().text(),source);assert.equal(n.after.hidden,false);
  assert.equal(n.known.textContent,'1.1.223');
@@ -75,21 +75,18 @@ test('WoW companion verifies, shares, rolls back and remembers only confirmed ve
  const blocked=(await boot({},true)).nodes;
  assert.equal(blocked.download.hidden,true);assert.equal(blocked.share.hidden,true);
 });
-test('WoW copy, confirmation, reload and edits retain only applicable progress',async()=>{
- const store={},h=await boot(store),n=h.nodes;
- const row=()=>n.codes.children[0].children[2];
- await row().children[0].onclick();assert.match(h.copied(),/^!EUI_/);assert.equal(n.meter.value,0);
- for(let i=0;i<4;i++){const box=row().children[1].children[0];box.checked=true;box.onchange();}
- const restored=(await boot(store)).nodes;
- assert.equal(restored.meter.value,4);assert.equal(restored.codes.children.length,0);
+test('Only custom edits create exports inside the builder',async()=>{
+ const store={},h=await boot(store),restored=h.nodes;
+ await restored.apply.onclick();assert.equal(restored.exports.children.length,0);
  const chat=restored.draft.children[0];
  chat.onpointerdown({pointerId:1,button:0,clientX:10,clientY:10,preventDefault(){}});
  chat.onpointermove({pointerId:1,clientX:24,clientY:14});chat.onpointerup({pointerId:1});
  await restored.apply.onclick();
- assert.equal(restored.meter.value,3);
- assert.ok(restored.codes.children.every(c=>c.children[0].textContent.startsWith('Part 3')));
+ assert.equal(restored.exports.children.length,1);
+ assert.equal(restored.exports.children[0].textContent,'Copy custom part 3');
+ await restored.exports.children[0].onclick();assert.match(h.copied(),/^!EUI_/);
  const reopened=(await boot(store)).nodes;
- assert.equal(reopened.x.value,232);assert.equal(reopened.meter.value,3);
+ assert.equal(reopened.x.value,232);
  assert.notEqual(reopened.draft.children[0].style.left,reopened.before.children[0].style.left);
 });
 test('v21 changes only XP, chat and the always-visible party meter in parts 2 and 3',async()=>{
