@@ -7,7 +7,7 @@ function save(){
   try{localStorage.setItem(key,JSON.stringify(state));}
   catch{$('storage').textContent='Storage unavailable. Changes will last for this session only.';}
 }
-let releases=[],current,serial=0,downloadId=0,url,file,model,codes=[],all=false,draft={},applied={},busy=false;
+let releases=[],current,serial=0,downloadId=0,url,file,model,draft={},applied={},busy=false;
 // EUI replaces the entire font table on import and omits the fixed tooltip anchor.
 const finishCommands={
   meterEdge:'/run local e=EllesmereUI local d=e.GetFontsDB() local m=d.moduleFonts or {} d.moduleFonts=m local q=e.GetModuleFontEntry("damageMeters") if not q then q={folder="EllesmereUIDamageMeters"} m[#m+1]=q end q.outline="thick"',
@@ -87,49 +87,6 @@ $('share').onclick=async()=>{
   try{await navigator.share({files:[selected]});if(selected===file)$('after').hidden=false;}
   catch(e){if(e.name!=='AbortError')$('installStatus').textContent='Use Download and move the file to your Userscripts folder.';}
 };
-function showCodes(){
-  const pending=codes.filter(c=>state.done[c.id]!==c.hash);
-  const count=codes.length-pending.length;
-  $('meter').max=codes.length;$('meter').value=count;
-  $('progress').textContent=count+' of '+codes.length+' confirmed · '+(pending.length?'Next part '+pending[0].id:'Complete');
-  $('hint').textContent=state.regrouped?'Parts were regrouped. Import the full set in order.':count===0?'First import on this device? Save your WoW profile and import all parts.':pending.length?'Only changed or unconfirmed parts are pending.':'All current parts are marked imported.';
-  $('show').hidden=count===0;$('show').textContent=all?'Show pending only':'Show all parts';
-  $('codes').replaceChildren();
-  for(const c of codes){
-    const ok=state.done[c.id]===c.hash;if(ok&&!all)continue;
-    const card=document.createElement('article'),title=document.createElement('strong'),desc=document.createElement('small');
-    title.textContent='Part '+c.id;desc.textContent=c.modules.join(' · ')+' · '+c.code.length+' characters';
-    const row=document.createElement('div'),copy=document.createElement('button'),label=document.createElement('label'),box=document.createElement('input');
-    row.className='row';copy.textContent='Copy '+c.id;box.type='checkbox';box.checked=ok;
-    box.setAttribute('aria-label','Imported part '+c.id);
-    if(c===pending[0])copy.className='ready';
-    copy.onclick=async()=>{
-      const area=document.querySelector('textarea');area.hidden=true;
-      try{await navigator.clipboard.writeText(c.code);$('status').textContent='Copied part '+c.id+'. Confirm after importing.';}
-      catch{area.value=c.code;area.hidden=false;area.focus();area.select();$('status').textContent='Copy the selected code for part '+c.id+'.';}
-    };
-    box.onchange=()=>{
-      if(box.checked)state.done[c.id]=c.hash;else delete state.done[c.id];
-      if(codes.every(q=>state.done[q.id]===q.hash)){state.last={...applied};state.regrouped=false;paint();}
-      $('status').textContent='';save();showCodes();
-    };
-    label.append(box,'Imported');row.append(copy,label);card.append(title,desc,row);$('codes').append(card);
-  }
-}
-$('show').onclick=()=>{all=!all;showCodes();};
-$('clear').onclick=()=>{
-  if(!confirm('Clear import checkmarks on this device?'))return;
-  state.done={};state.regrouped=false;all=false;save();showCodes();
-};
-function setCodes(next){
-  if(state.grouping&&state.grouping!==model.grouping){state.done={};state.regrouped=true;}
-  const done={};
-  for(const c of next)if(state.done?.[c.id]===c.hash)done[c.id]=c.hash;
-  state.done=done;state.grouping=model.grouping;codes=next;all=false;
-  state.applied=applied;save();
-  $('opts').hidden=false;$('status').textContent='✓ All codes decoded and checked.';
-  document.querySelector('textarea').hidden=true;showCodes();
-}
 const nodes=new Map();
 function selected(){return model.frames.find(f=>f.id===$('frame').value);}
 function position(f,layout){const [dx,dy]=layout[f.id]||[0,0];return [f.x+dx,f.y+dy];}
@@ -145,7 +102,8 @@ function paint(){
     if(f===selected()){$('x').value=x;$('y').value=y;}
   }
   const count=model.frames.filter(f=>String(draft[f.id]||[0,0])!==String(applied[f.id]||[0,0])).length;
-  $('editState').textContent=count?count+' unsaved frame changes. Generate codes to apply.':'Ready to edit.';
+  if(count){$('exports').replaceChildren();$('customText').hidden=true;}
+  $('editState').textContent=count?count+' unsaved frame changes. Save to export changes.':'Ready to edit.';
 }
 function move(f,x,y){
   if(busy||![x,y].every(Number.isFinite))return;
@@ -185,19 +143,30 @@ $('apply').onclick=async()=>{
   busy=true;$('apply').disabled=true;$('editState').textContent='Checking generated codes…';
   try{
     const next=await generate(model,draft);
-    applied={...draft};setCodes(next);paint();
-    $('editState').textContent='Verified. Your codes are ready above.';
-    $('progress').scrollIntoView({block:'center'});
-  }catch{$('editState').textContent='Unable to validate these positions. Previous codes retained.';}
+    const custom=next.filter(c=>!model.codes.includes(c.code));
+    applied={...draft};state.applied=applied;state.grouping=model.grouping;
+    save();paint();
+    $('exports').replaceChildren();$('customText').hidden=true;
+    for(const c of custom){
+      const button=document.createElement('button');
+      button.textContent='Copy custom part '+c.id;
+      button.onclick=async()=>{
+        try{await navigator.clipboard.writeText(c.code);$('editState').textContent='Copied custom part '+c.id;}
+        catch{const area=$('customText');area.value=c.code;area.hidden=false;area.focus();area.select();}
+      };
+      $('exports').append(button);
+    }
+    $('editState').textContent=custom.length?'Custom layout saved.':'Stock layout saved. Use the in-game preset.';
+  }catch{$('editState').textContent='Unable to validate these positions. Check your edits and retry.';}
   finally{busy=false;$('apply').disabled=false;}
 };
 async function check(){
   if(busy)return;
   const id=++serial;clearFile();current=null;releases=[];
   $('installed').textContent='Checking releases…';$('release').disabled=true;
-  $('editor').hidden=$('opts').hidden=true;
+  $('editor').hidden=true;$('exports').replaceChildren();$('customText').hidden=true;
   $('checkState').textContent='Checking release manifest…';$('integrity').textContent='';
-  $('progress').textContent='Checking import codes…';$('hint').textContent='';
+  $('builderStatus').textContent='';
   $('known').textContent=state.version||'Unknown';$('latest').textContent='…';$('preset').textContent='—';
   try{
     const catalog=await (await fetchFile('versions.json')).json();
@@ -211,18 +180,18 @@ async function check(){
     await offer(current,latest);
     const next=await preset(latest.source);
     const layout=state.grouping===next.grouping?state.applied||{}:{};
-    const generated=await generate(next,layout);
+    if(Object.keys(layout).length)await generate(next,layout);
     if(id!==serial)return;
     if(state.grouping!==next.grouping)delete state.last;
     model=next;applied=layout;draft={...layout};
-    setCodes(generated);buildEditor();
+    buildEditor();
   }catch{
     if(id!==serial)return;
     if(!current){
       $('installed').textContent='Update check failed. Open Install or roll back to retry.';
       $('checkState').textContent='Release unavailable or checksum mismatch. Download blocked.';
     }
-    $('progress').textContent='EUI checks failed. Copying is disabled. Check again in Safari.';
+    $('builderStatus').textContent='Layout editor unavailable. Check again in Safari.';
   }
 }
 $('retry').onclick=check;
