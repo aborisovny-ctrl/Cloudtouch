@@ -6,7 +6,7 @@ const read=file=>fs.readFileSync(path.join(dir,file),'utf8');
 const hash=s=>createHash('sha256').update(s).digest('hex');
 const source=read('Cloud-Touch-WoW.user.js');
 const info=(file,version,eui)=>({file,version,eui,sha256:hash(read(file))});
-const current=info('Cloud-Touch-WoW.user.js','1.1.227','v22');
+const current=info('Cloud-Touch-WoW.user.js','1.1.228','v23');
 const previous=info('releases/1.1.223.txt','1.1.223','v19');
 // Older Node CI versions need a raw DEFLATE adapter.
 try{new CompressionStream('deflate-raw');}catch{
@@ -63,8 +63,8 @@ async function boot(store={},corrupt=false){
 }
 test('WoW companion verifies, shares, rolls back and remembers only confirmed versions',async()=>{
  const store={},h=await boot(store),n=h.nodes;
- assert.equal(n.latest.textContent,'1.1.227');assert.equal(n.known.textContent,'Unknown');
- assert.equal(n.preset.textContent,'v22');assert.equal(n.codes.children.length,4);
+ assert.equal(n.latest.textContent,'1.1.228');assert.equal(n.known.textContent,'Unknown');
+ assert.equal(n.preset.textContent,'v23');assert.equal(n.codes.children.length,4);
  n.token.value='Cloud Touch WoW 1.1.223';n.confirm.onclick();assert.match(n.installed.textContent,/Update available/);
  await n.share.onclick();assert.equal(await h.shared().text(),source);assert.equal(n.after.hidden,false);
  assert.equal(n.known.textContent,'1.1.223');
@@ -113,7 +113,7 @@ test('v21 changes only XP, chat and the always-visible party meter in parts 2 an
 
 test('Mulgore v22 keeps part 2, timestamps, bindings and other frame settings',async()=>{
  const {preset,unpack}=await layout;
- const a=await preset(read('releases/1.1.225.txt')),b=await preset(source);
+ const a=await preset(read('releases/1.1.225.txt')),b=await preset(read('releases/1.1.227.txt'));
  assert.equal(a.grouping,b.grouping);
  assert.deepEqual(b.codes.map((v,i)=>v!==a.codes[i]),[true,false,true,true]);
  const decode=m=>Promise.all(m.codes.map(unpack));
@@ -133,4 +133,17 @@ test('Mulgore v22 keeps part 2, timestamps, bindings and other frame settings',a
    assert.ok(h.copied().startsWith('/run ')&&h.copied().length<=255&&h.copied().includes(field));
    assert.equal(h.nodes.finishText.value,h.copied());
  }
+});
+test('Inventory v23 changes only swing, meter and target of target',async()=>{
+ const {preset,unpack}=await layout;
+ const a=await preset(read('releases/1.1.227.txt')),b=await preset(source);
+ assert.equal(a.grouping,b.grouping);
+ assert.deepEqual(b.codes.map((v,i)=>v!==a.codes[i]),[false,true,true,true]);
+ const decode=m=>Promise.all(m.codes.map(unpack));
+ const expected=await decode(a),mods=Object.assign({},...expected.map(p=>p.data.addons));
+ const swing=mods.EllesmereUIResourceBars.swingTimer;
+ swing.anchorY-=9;swing.unlockPos.y-=9;
+ mods.EllesmereUIUnitFrames.targettarget.leftTextNameFormat='first';
+ Object.assign(mods.EllesmereUIDamageMeters.dm,{rightFontSize:16,rightTextColor:{r:1,g:1,b:1},barBgAlpha:.26,barFillAlpha:.42});
+ assert.deepEqual(JSON.parse(JSON.stringify(await decode(b))),JSON.parse(JSON.stringify(expected)));
 });
