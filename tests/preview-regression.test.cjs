@@ -1576,21 +1576,13 @@ test('Use once converts short taps across native event orders and expires',()=>{
   if(order==='early')pair();advance(60);b.end(1,80,50);if(order==='late')pair();advance(150);assert.deepEqual(sent,[3,3]);
  }
 });
-test('Toolbar delegates keyboard and paste to labeled stream buttons only',()=>{
- const {document,byLabel,fire}=playWow();let hits=[];
- document.querySelectorAll=()=>['Keyboard','Clipboard','Play'].map(title=>({title,getAttribute(){},getClientRects:()=>[1],querySelector(){},click(){hits.push(title);}}));
- for(const name of ['Open keyboard','Paste via GeForce NOW'])fire(byLabel(name),'click');
- document.querySelectorAll=()=>[];fire(byLabel('Open keyboard'),'click');assert.deepEqual(hits,['Keyboard','Clipboard']);
-});
 test('Screen axis symmetry at slow and fast speeds',()=>{
  const {api}=playWow();
  for(const d of [1,18])assert.equal(Math.abs(api.precisionVector(d,0,25)[0]),Math.abs(api.precisionVector(0,d,25)[1]));
 });
-test('Stream shortcuts open a collapsed drawer and dispatch once after animation',()=>{
- for(const [name,icon] of [['Open keyboard','virtualKeyboardIcon'],['Paste via GeForce NOW','clipboard-button']]){
-  const {document,byLabel,fire,advance}=playWow();let opened=0,clicked=0,ready=false;
-  const control=(title,click)=>({title,click,getAttribute(){},getClientRects:()=>[1],querySelector(){},getBoundingClientRect:()=>({left:0,right:30,width:30,height:45,top:40,bottom:85})});
-  document.querySelectorAll=()=>[control('Open sidebar',()=>opened++),control('Keyboard shortcuts',()=>assert.fail()),...(ready?[control(icon,()=>clicked++)]:[])];
-  fire(byLabel(name),'click');advance(150);assert.equal(opened,1);ready=true;advance(1300);assert.equal(clicked,1);
- }
+test('WoW toolbar leaves keyboard and paste to the native stream',()=>{
+ const {byLabel}=playWow();
+ assert.ok(!byLabel('Open keyboard')&&!byLabel('Paste via GeForce NOW'));
+ assert.ok(byLabel('Touch settings')&&byLabel('Native mouse / touch mode'));
+ assert.ok(!wowEdition.includes('streamTool('));
 });
