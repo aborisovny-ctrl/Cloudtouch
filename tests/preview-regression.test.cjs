@@ -1586,3 +1586,11 @@ test('Screen axis symmetry at slow and fast speeds',()=>{
  const {api}=playWow();
  for(const d of [1,18])assert.equal(Math.abs(api.precisionVector(d,0,25)[0]),Math.abs(api.precisionVector(0,d,25)[1]));
 });
+test('Stream shortcuts open a collapsed drawer and dispatch once after animation',()=>{
+ for(const [name,icon] of [['Open keyboard','virtualKeyboardIcon'],['Paste via GeForce NOW','clipboard-button']]){
+  const {document,byLabel,fire,advance}=playWow();let opened=0,clicked=0,ready=false;
+  const control=(title,click)=>({title,click,getAttribute(){},getClientRects:()=>[1],querySelector(){},getBoundingClientRect:()=>({left:0,right:30,width:30,height:45,top:40,bottom:85})});
+  document.querySelectorAll=()=>[control('Open sidebar',()=>opened++),control('Keyboard shortcuts',()=>assert.fail()),...(ready?[control(icon,()=>clicked++)]:[])];
+  fire(byLabel(name),'click');advance(150);assert.equal(opened,1);ready=true;advance(1300);assert.equal(clicked,1);
+ }
+});
