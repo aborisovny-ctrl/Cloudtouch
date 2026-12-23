@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         Cloud Touch — WoW Forever
 // @namespace    local.cloudtouch.forever
-// @version      1.1.228
+// @version      1.1.229
 // @description  Touch controls and EUI setup for WoW Forever on GeForce NOW.
 // @match        https://play.geforcenow.com/*
 // @match        https://*.geforcenow.com/*
@@ -130,10 +130,10 @@
       leftDrag.timer=schedule(()=>releaseLeftDrag('timeout'),30000);log('native-left-drag-start',h.x,h.y,{});
     }
     function protectCamera(x,y){return !!g&&g.released===null&&eligible()&&clock()-g.at>=HOLD_STABLE_MS&&Math.hypot(x-g.x,y-g.y)<=travel();}
-    function begin(id,x,y,bounds){
+    function begin(id,x,y,bounds,oneTap=false){
       cancel();if(!eligible()||!bounds||![x,y,bounds.left,bounds.top,bounds.width,bounds.height].every(Number.isFinite)||bounds.width<=0||bounds.height<=0)return;
-      g={id,x,y,lastX:x,lastY:y,at:clock(),bounds:{left:bounds.left,top:bounds.top,width:bounds.width,height:bounds.height},dc:null,position:false,down:null,send:null,released:null,timer:null};
-      progress(x,y,Math.max(450,Math.min(1000,Number(holdMs())||MIN_HOLD)));
+      g={id,x,y,oneTap,lastX:x,lastY:y,at:clock(),bounds:{left:bounds.left,top:bounds.top,width:bounds.width,height:bounds.height},dc:null,position:false,down:null,send:null,released:null,timer:null};
+      if(!oneTap)progress(x,y,Math.max(450,Math.min(1000,Number(holdMs())||MIN_HOLD)));
       const h=g;h.timer=schedule(()=>{if(g===h)clearGesture('hold-timeout',false);},MAX_HOLD+RELEASE_WINDOW);
     }
     function move(id,x,y){if(!g||g.id!==id)return;if(!Number.isFinite(x)||!Number.isFinite(y)){cancel();return;}if(Math.hypot(x-g.x,y-g.y)>travel())drag();else{g.lastX=x;g.lastY=y;}}
@@ -142,7 +142,7 @@
       if(!g||g.id!==id||g.released!==null)return;move(id,x,y);if(leftDrag?.id===id){releaseLeftDrag(normal?'touchend':'cancel');return;}if(!g)return;
       const age=clock()-g.at;
       if(!normal||!eligible()){cancel();return;}
-      if(age<Math.max(450,Math.min(1000,Number(holdMs())||MIN_HOLD))||age>MAX_HOLD){clearGesture('ordinary-release',true);return;}
+      if(!g.oneTap&&age<Math.max(450,Math.min(1000,Number(holdMs())||MIN_HOLD))||age>MAX_HOLD){clearGesture('ordinary-release',true);return;}
       progress();g.released=clock();const h=g;unschedule(h.timer);h.timer=schedule(()=>{if(g===h)clearGesture('release-window-timeout',false);},RELEASE_WINDOW+1);log('direct-hold-ready',g.x,g.y,{durationMs:Math.round(age)});
       if(h.earlyUp){const up=h.earlyUp,lag=Math.max(0,clock()-h.earlyUpAt);h.earlyUp=null;if(!finishRight(h,up,h.send,lag)){try{h.send(up);}catch(_){}}}
     }
@@ -232,7 +232,7 @@
     return {setMouseObserver(fn){mouseObserver=typeof fn==='function'?fn:null;}};
   }
   const rtcProbe=installRtcProbe(window);
-  const version='1.1.228';
+  const version='1.1.229';
   const key='cloudtouch-wow-only-v1';
   const defaults = {screenTurnGain:1.65,thumbX:0,thumbY:0,thumbScale:.96,ctUtilities:true,size:1,opacity:.55,axisMode:'snapshot',positions:{},appearance:{},cameraMode:'screen',cameraOrigin:'floating',moveOrigin:'floating',sensitivity:2.2,swipeGain:2.2,swipeStop:35,swipeJitter:.7,deadzone:.06,curve:'linear',moveCurve:'linear',moveTravel:.34,invertX:false,invertY:false,isolateSticks:true,adaptiveCamera:true,lightweight:false,autoRunButton:true,leftHanded:false,fadeControls:false,verticalRatio:.8,wowSwipeThreshold:4,wowHoldMs:450,wowHoldEnabled:true,wowTargetControls:false,wowAbilityModifiers:false,wowModifierToggle:false,wowHoldTravel:12,wowMouseSlop:8,wowMoveSize:1,wowJumpSize:1,wowSteerRun:true,wowPrecision:true,wowHorizontalAssist:true,wowStrictCamera:false,wowInteract:true,wowInteractBinding:"2",wowLayoutPreset:"original",ctBar:true,ctNative:true,thumbDirect:true,zoneLayout:{},thumbKeys:{},thumbOff:{},thumbGuide:false,controlScales:{}};
   const phone={thumbScale:.96,thumbX:0,thumbY:0};
@@ -302,8 +302,16 @@
   function holdModifier(i,owner,on){let set=modifierOwners.get(i);if(!set){set=new Set();modifierOwners.set(i,set);}if(on)set.add(owner);else set.delete(owner);btn(i,set.size?1:0);if(!set.size)modifierOwners.delete(i);}
 
   let closeUtilities=()=>{},syncUtilities=()=>{};
-  let openPanel='',cancelZoneDrag=()=>{};
+  let useTimer,useOnce=false,useButton,openPanel='',cancelZoneDrag=()=>{};
+  function armUse(on){
+    clearTimeout(useTimer);useOnce=on;if(on)useTimer=setTimeout(()=>armUse(false),8000);
+    if(useButton){
+      useButton.textContent=on?'Tap item ×':'Use / Equip';
+      useButton.setAttribute('aria-pressed',String(on));
+    }
+  }
   function switchPanel(key){
+    armUse(false);
     openPanel=key;
     if(key==='B'){
       for(const id of ['jump','interact']){
@@ -324,7 +332,7 @@
   function inventoryBlocked(id){
     return openPanel==='B'&&!edit&&(id==='jump'||id==='interact'||id==='look'||slotIDs.includes(id));
   }
-  function reset(reason='manual'){closeUtilities();cancelZoneDrag();if(openPanel&&['settings','disconnect','manual'].includes(reason))switchPanel('');for(const up of [...keyOwners.values()])up(); for(const id of latchedModifiers.keys())unlatchModifier(id);for(const timer of pendingChordReleases)clearTimeout(timer);pendingChordReleases.clear();for(const i of pendingDigitalReleases.keys())cancelDigitalRelease(i);wowHoldBridge.cancel();clearWowGuard();   clearTimeout(sprintTimer);sprintTimer=null;clearScreenGesture(); stopAuto(); for(const release of active.values()) release(); active.clear(); modifierOwners.clear();  axes.fill(0); for(let i=0;i<17;i++)btn(i,0); change(); }
+  function reset(reason='manual'){armUse(false);closeUtilities();cancelZoneDrag();if(openPanel&&['settings','disconnect','manual'].includes(reason))switchPanel('');for(const up of [...keyOwners.values()])up(); for(const id of latchedModifiers.keys())unlatchModifier(id);for(const timer of pendingChordReleases)clearTimeout(timer);pendingChordReleases.clear();for(const i of pendingDigitalReleases.keys())cancelDigitalRelease(i);wowHoldBridge.cancel();clearWowGuard();   clearTimeout(sprintTimer);sprintTimer=null;clearScreenGesture(); stopAuto(); for(const release of active.values()) release(); active.clear(); modifierOwners.clear();  axes.fill(0); for(let i=0;i<17;i++)btn(i,0); change(); }
   function stopAuto(){if(!autoRunning)return;nodes.get('move')?.classList?.remove('run-locked');autoRunning=false;axes[0]=axes[1]=0;change();if(autoNode){autoNode.classList.remove('held');setIcon(autoNode,'run','Auto-run');}}
   function toggleAuto(){if(!canControl()||edit||!visible)return;if(autoRunning){stopAuto();return;} // stop any held movement, not camera or jump
     for(const [k,release] of active){if(release.isMove)release();}
@@ -616,7 +624,7 @@
     return .56+1.02*t*t*(3-2*t);
   }
   function precisionVector(dx,dy,dt){const mag=Math.hypot(dx,dy);if(!mag)return [0,0];const speed=mag/Math.max(8,Math.min(80,dt));const gain=wowNum('swipeGain',3.5,.4,4);const input=speed*gain*(settings.adaptiveCamera?(.75+.65*Math.min(1,speed/1.2)):1);const strength=Math.min(1,Math.tanh(input*1.15));let x=dx/mag*strength,y=dy/mag*strength;
-    if(settings.adaptiveCamera&&settings.cameraMode==='screen')x*=turnFactor(Math.abs(dx)/clamp(dt,8,80));
+    if(settings.adaptiveCamera&&settings.cameraMode==='screen'){x*=turnFactor(Math.abs(dx)/clamp(dt,8,80));y*=turnFactor(Math.abs(dy)/clamp(dt,8,80));}
     if(settings.wowHorizontalAssist&&Math.abs(dx)>2.5*Math.abs(dy))y*=.45+.55*Math.min(1,Math.abs(dy/dx)*2.5);return [x*(settings.invertX?-1:1),y*(settings.invertY?-1:1)];}
   function wowCamera(x,y){return isWoW()&&!menuMode?[clamp(x,-1,1),clamp(y*wowNum('verticalRatio',.8,.25,1.5),-1,1)]:[x,y];}
   let hitBounds=null,hitAt=-Infinity;function hitStream(){const now=performance.now();if(now-hitAt>80){hitBounds=streamBounds();hitAt=now;}return hitBounds;}
@@ -633,7 +641,7 @@
     holdRing.innerHTML='<svg viewBox="0 0 64 64" fill="none" stroke-width="2.5"><circle cx="32" cy="32" r="29" stroke="#19212a88"/><circle cx="32" cy="32" r="29" stroke="#f1f5f6" pathLength="100" stroke-dasharray="100"/></svg>';
     holdRing.hidden=false;
   }
-  const wowHoldBridge=createWowHoldBridge(()=>performance.now(),wowHoldEligible,()=>{},setTimeout,clearTimeout,()=>settings.wowHoldMs,()=>openPanel==='B'?Math.min(9,settings.wowHoldTravel):settings.wowHoldTravel,inventoryProgress);
+  const wowHoldBridge=createWowHoldBridge(()=>performance.now(),wowHoldEligible,()=>{},setTimeout,clearTimeout,()=>settings.wowHoldMs,()=>settings.wowHoldTravel,inventoryProgress);
   rtcProbe.setMouseObserver(wowHoldBridge.observe);
   // Capture only a real, single-finger game-surface gesture. Native events are
   // never prevented here, and drag/multitouch/reset aborts the right-click.
@@ -643,7 +651,11 @@
     const t=ev.changedTouches[0],path=ev.composedPath();
     if(path.includes(root)||path.some(el=>el instanceof Element&&el.matches('button,a,input,textarea,select,[contenteditable=true],[role=button],[role=dialog]')))return;
     const b=hitStream();
-    if(b&&t.clientX>=b.left&&t.clientX<=b.right&&t.clientY>=b.top&&t.clientY<=b.bottom)wowHoldBridge.begin(t.identifier,t.clientX,t.clientY,b);
+    if(b&&t.clientX>=b.left&&t.clientX<=b.right&&t.clientY>=b.top&&t.clientY<=b.bottom){
+      const once=useOnce&&openPanel==='B';
+      armUse(false);
+      wowHoldBridge.begin(t.identifier,t.clientX,t.clientY,b,once);
+    }
   },{capture:true,passive:true});
   window.addEventListener('touchmove',ev=>{
     if(ev.touches.length!==1){wowHoldBridge.cancel();return;}
@@ -656,11 +668,10 @@
   function gamePoint(ev,x,y){if(!screenActive())return false;const path=ev.composedPath();if(path.includes(root)||path.some(el=>el instanceof Element&&(el.matches('button,a,input,textarea,select,[contenteditable=true],[role=button],[role=dialog]'))))return false;const r=hitStream();return !!r&&x>=r.left&&x<=r.right&&y>=r.top&&y<=r.bottom;}
   // WoW uses the original native game-surface touch lifecycle.
   function screenAxis(x,y){
-    // Increase horizontal response without modifying vertical motion or other profiles.
-    if(profile==='wow')x=clamp(x*wowNum('screenTurnGain',1.65,1,2.5),-1,1);
-    cameraAxis(x,y);
+    const gain=wowNum('screenTurnGain',1.65,1,2.5);
+    cameraAxis(x*gain,y*gain,true);
   }
-  function cameraAxis(x,y){x=Number.isFinite(x)?clamp(x,-1,1):0;y=Number.isFinite(y)?clamp(y,-1,1):0;[x,y]=wowCamera(x,y);if(axes[2]===x&&axes[3]===y)return;axes[2]=x;axes[3]=y;change();}
+  function cameraAxis(x,y,screen=false){x=Number.isFinite(x)?clamp(x,-1,1):0;y=Number.isFinite(y)?clamp(y,-1,1):0;if(!screen)[x,y]=wowCamera(x,y);if(axes[2]===x&&axes[3]===y)return;axes[2]=x;axes[3]=y;change();}
   function stopScreen(reason='end'){clearTimeout(screenTimer);screenTimer=null;cameraAxis(0,0);}
   function armScreenStop(delay){
     screenDeadline=performance.now()+delay;
@@ -1246,6 +1257,9 @@ if(!g.claimed){if(Math.hypot(x-g.startX,y-g.startY)<swipeThreshold()||(isWoW()&&
     const sh=root.attachShadow({mode:'open'});const css=make('style');css.textContent=`
       *{box-sizing:border-box;-webkit-user-select:none;user-select:none;-webkit-touch-callout:none;font-family:system-ui,sans-serif}button{-webkit-tap-highlight-color:transparent;touch-action:none;cursor:pointer}button svg{width:62%;height:62%;pointer-events:none;filter:drop-shadow(0 1px 1px #000)}
       :host(.wow-simple) .hud>.utility[aria-pressed=true]{outline:1.5px solid #e5edf3;outline-offset:2px;box-shadow:0 0 7px #dae7f495}
+      .use-once{position:absolute;left:calc(50% - 32px);top:max(5px,env(safe-area-inset-top));transform:translateX(-100%);min-height:42px;pointer-events:auto;border:1px solid #bac6ca88;background:#212930e8;color:white;font:600 13px system-ui;padding:0 12px;border-radius:14px}
+      .use-once[aria-pressed=true]{background:#31594f;border-color:#9ef4d8}
+      .use-once[hidden]{display:none!important}
       .hold-ring{position:fixed;transform:translate(-50%,-50%) rotate(-90deg);width:64px;height:64px;z-index:30}
       .hold-ring,.hold-ring *{pointer-events:none!important}
       .hold-ring[hidden]{display:none!important}
@@ -1410,8 +1424,11 @@ if(!g.claimed){if(Math.hypot(x-g.startX,y-g.startY)<swipeThreshold()||(isWoW()&&
     const resume=iconButton('grid','Resume controls',()=>switchPanel(''));
     resume.className='resume-input';resume.setAttribute('aria-label','Resume controls');
     sh.append(resume);
+    useButton=iconButton('grid','Use or equip next item',()=>armUse(!useOnce));
+    useButton.className='use-once';useButton.hidden=true;armUse(false);sh.append(useButton);
     const thumb=createThumbZones(hud,sh,sync);
     syncUtilities=()=>{
+      useButton.hidden=toolbarExpanded||openPanel!=='B'||!visible||edit||!panel?.hidden||!enabled||settings.wowHoldEnabled===false;
       thumb.render();
       bag.setAttribute('aria-pressed',String(openPanel==='B'));
       resume.hidden=toolbarExpanded||!openPanel||!visible||edit||!panel?.hidden||!enabled;
@@ -1432,7 +1449,7 @@ if(!g.claimed){if(Math.hypot(x-g.startX,y-g.startY)<swipeThreshold()||(isWoW()&&
     let toolbarExpanded=false;
     const toolbarToggle=iconButton('down','Show Cloud Touch toolbar',()=>{toolbarExpanded=!toolbarExpanded;syncToolbar();});
     toolbarToggle.classList.add('toolbar-toggle');
-    function syncToolbar(){setToolbarExpanded(bar,toolbarToggle,toolbarExpanded);resume.hidden=toolbarExpanded||!openPanel||!visible||edit||!panel?.hidden||!enabled;modeHint.hidden=visible||!panel.hidden||!toolbarExpanded;}
+    function syncToolbar(){if(toolbarExpanded)armUse(false);useButton.hidden=toolbarExpanded||openPanel!=='B'||!visible||edit||!panel?.hidden||!enabled||settings.wowHoldEnabled===false;setToolbarExpanded(bar,toolbarToggle,toolbarExpanded);resume.hidden=toolbarExpanded||!openPanel||!visible||edit||!panel?.hidden||!enabled;modeHint.hidden=visible||!panel.hidden||!toolbarExpanded;}
     const power=iconButton('power','Connect controller',()=>{toggle(!enabled);toolbarExpanded=false;sync();});
     const eye=iconButton('eye','Hide controls / native touch',()=>{reset();edit=false;visible=!visible;hud.hidden=!visible;hud.classList.remove('editing');panel.hidden=true;toolbarExpanded=false;sync();});
     const gear=iconButton('gear','Touch settings',()=>{reset('settings');panel.hidden=!panel.hidden;toolbarExpanded=false;sync();});
@@ -1523,8 +1540,22 @@ if(!g.claimed){if(Math.hypot(x-g.startX,y-g.startY)<swipeThreshold()||(isWoW()&&
     document.addEventListener('visibilitychange',()=>document.hidden?leaving():returning());
     window.addEventListener('pagehide',leaving);
     window.addEventListener('pageshow',returning);
-    bar.append(power,eye,gear);bar.append(toolbarToggle);sh.append(bar);
-    panel=make('div','panel');panel.hidden=true;const head=make('div','line');head.append(make('h2','','Touch controls · v1.1.228'),iconButton('close','Close settings',()=>{panel.hidden=true;sync();}));panel.append(head);status=make('div','status');panel.append(status);
+    // Delegate to the stream's controls. Never read clipboard contents or type into gameplay.
+    function streamTool(kind){
+      const match=kind==='keyboard'?/^(?:(?:show|open|toggle) )?(?:(?:virtual|on.screen|software) )?keyboard$/i:/^(?:(?:show|open|toggle) )?(?:clipboard|paste(?: (?:text|from clipboard|to game))?)$/i;
+      const target=Array.from(document.querySelectorAll('button,[role="button"]')).find(el=>
+        !el.disabled&&el.getAttribute('aria-disabled')!=='true'&&el.getClientRects().length&&
+        [el.getAttribute('aria-label'),el.title,el.textContent,el.querySelector('img')?.alt].some(t=>t&&match.test(t.trim())));
+      toolbarExpanded=false;syncToolbar();
+      if(target)target.click();
+      else message('Open the GeForce NOW sidebar on the left and tap '+(kind==='keyboard'?'Keyboard':'Clipboard')+'.');
+    }
+    const keyboard=iconButton('grid','Open keyboard',()=>streamTool('keyboard'));
+    const paste=iconButton('grid','Paste via GeForce NOW',()=>streamTool('paste'));
+    keyboard.innerHTML='<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6"><rect x="2" y="5" width="20" height="14" rx="2"/><path stroke-dasharray="2 2" d="M5 9h15M5 12h15"/><path d="M8 15h8"/></svg>';
+    paste.innerHTML='<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6"><rect x="8" y="2" width="8" height="5" rx="2"/><path d="M8 5H4v16h16V5h-4M12 9v8m-4-4 4 4 4-4"/></svg>';
+    bar.append(power,eye,keyboard,paste,gear);bar.append(toolbarToggle);sh.append(bar);
+    panel=make('div','panel');panel.hidden=true;const head=make('div','line');head.append(make('h2','','Touch controls · v1.1.229'),iconButton('close','Close settings',()=>{panel.hidden=true;sync();}));panel.append(head);status=make('div','status');panel.append(status);
 
     const euiCopy=createEuiCopy(sh,sync);panel.append(euiCopy.start);
     const versionButton=action('Copy installed version',async()=>{
@@ -1561,7 +1592,7 @@ if(!g.claimed){if(Math.hypot(x-g.startX,y-g.startY)<swipeThreshold()||(isWoW()&&
     }
     const touch=group('Touch and camera');
     select('Camera mode','cameraMode',[['native','Native touch'],['screen','Screen swipe'],['swipe','Swipe pad'],['joystick','Camera stick']],touch);
-    slider('Horizontal swipe gain','screenTurnGain',1,2.5,.05,touch);
+    slider('Screen swipe gain','screenTurnGain',1,2.5,.05,touch);
     const advanced=make('details');advanced.append(make('summary','','Advanced touch settings'));touch.append(advanced);
     slider('Camera sensitivity','swipeGain',.4,4,.1,advanced);
     check('Invert vertical look','invertY',advanced);

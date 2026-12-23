@@ -1512,12 +1512,12 @@ test('WoW editor supports drag, size, save and cancel without key presses',()=>{
  fire(byLabel('Close settings'),'click');assert.equal(api.settings.zoneLayout[0].size,72);
  assert.ok(parseFloat(slot.style.width)<width);assert.deepEqual(keys,[]);
 });
-test('WoW screen swipe reduces fine horizontal motion and preserves vertical input',()=>{
+test('WoW screen swipe matches horizontal and vertical speed curves',()=>{
  const {api}=playWow();
  for(const [dx,small] of [[1,true],[16,false]]){
   api.settings.adaptiveCamera=true;const [x,y]=api.precisionVector(dx,1,20);
   api.settings.cameraMode='joystick';const [base,v]=api.precisionVector(dx,1,20);
-  assert.equal(y,v);assert.ok(small?x<base:x>base);api.settings.cameraMode='screen';
+  assert.ok(y<v);assert.ok(small?x<base:x>base);api.settings.cameraMode='screen';
  }
 });
 test('WoW inventory movement restores drag and never emits a right click',()=>{
@@ -1525,7 +1525,7 @@ test('WoW inventory movement restores drag and never emits a right click',()=>{
  const b=api.wowHoldBridge,dc={},sent=[];
  const feed=kind=>{const data=testInputFrame(kind);b.observe(dc,api.identifyInputFrame(data),data,p=>sent.push(api.identifyInputFrame(p).button));};
  b.begin(1,80,50,{left:0,top:0,width:100,height:100});
- feed('absolute');feed('down');feed('up');advance(500);b.move(1,70,50);
+ feed('absolute');feed('down');feed('up');advance(500);b.move(1,65,50);
  assert.deepEqual(sent,[1]);b.end(1,70,50);assert.deepEqual(sent,[1,1]);
 });
 test('Inventory releases held controls and clears all 14 zones through resize',()=>{
@@ -1564,4 +1564,25 @@ test('Bag progress follows hold timing and clears on drag, cancel and release',(
    assert.deepEqual(progress,[15,15,650]);stop();assert.deepEqual(progress,[]);
  }
  assert.ok(wowEdition.includes('.hold-ring,.hold-ring *{pointer-events:none!important}'));
+});
+test('Use once converts short taps across native event orders and expires',()=>{
+ for(const order of ['early','late']){
+  const {api,fire,byLabel,advance}=playWow();fire(byLabel('Toggle all bags'),'click');advance(120);
+  const use=byLabel('Use or equip next item');assert.equal(use.hidden,false);
+  fire(use,'click');assert.equal(use.getAttribute('aria-pressed'),'true');advance(8100);assert.equal(use.getAttribute('aria-pressed'),'false');
+  const b=api.wowHoldBridge,dc={},sent=[];
+  const pair=()=>{for(const k of ['absolute','down','up']){const v=testInputFrame(k);b.observe(dc,api.identifyInputFrame(v),v,p=>sent.push(api.identifyInputFrame(p).button));}};
+  b.begin(1,80,50,{left:0,top:0,width:100,height:100},true);
+  if(order==='early')pair();advance(60);b.end(1,80,50);if(order==='late')pair();advance(150);assert.deepEqual(sent,[3,3]);
+ }
+});
+test('Toolbar delegates keyboard and paste to labeled stream buttons only',()=>{
+ const {document,byLabel,fire}=playWow();let hits=[];
+ document.querySelectorAll=()=>['Keyboard','Clipboard','Play'].map(title=>({title,getAttribute(){},getClientRects:()=>[1],querySelector(){},click(){hits.push(title);}}));
+ for(const name of ['Open keyboard','Paste via GeForce NOW'])fire(byLabel(name),'click');
+ document.querySelectorAll=()=>[];fire(byLabel('Open keyboard'),'click');assert.deepEqual(hits,['Keyboard','Clipboard']);
+});
+test('Screen axis symmetry at slow and fast speeds',()=>{
+ const {api}=playWow();
+ for(const d of [1,18])assert.equal(Math.abs(api.precisionVector(d,0,25)[0]),Math.abs(api.precisionVector(0,d,25)[1]));
 });
