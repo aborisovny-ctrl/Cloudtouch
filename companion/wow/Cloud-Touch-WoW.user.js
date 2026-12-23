@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         Cloud Touch — WoW Forever
 // @namespace    local.cloudtouch.forever
-// @version      1.1.229
+// @version      1.1.230
 // @description  Touch controls and EUI setup for WoW Forever on GeForce NOW.
 // @match        https://play.geforcenow.com/*
 // @match        https://*.geforcenow.com/*
@@ -232,7 +232,7 @@
     return {setMouseObserver(fn){mouseObserver=typeof fn==='function'?fn:null;}};
   }
   const rtcProbe=installRtcProbe(window);
-  const version='1.1.229';
+  const version='1.1.230';
   const key='cloudtouch-wow-only-v1';
   const defaults = {screenTurnGain:1.65,thumbX:0,thumbY:0,thumbScale:.96,ctUtilities:true,size:1,opacity:.55,axisMode:'snapshot',positions:{},appearance:{},cameraMode:'screen',cameraOrigin:'floating',moveOrigin:'floating',sensitivity:2.2,swipeGain:2.2,swipeStop:35,swipeJitter:.7,deadzone:.06,curve:'linear',moveCurve:'linear',moveTravel:.34,invertX:false,invertY:false,isolateSticks:true,adaptiveCamera:true,lightweight:false,autoRunButton:true,leftHanded:false,fadeControls:false,verticalRatio:.8,wowSwipeThreshold:4,wowHoldMs:450,wowHoldEnabled:true,wowTargetControls:false,wowAbilityModifiers:false,wowModifierToggle:false,wowHoldTravel:12,wowMouseSlop:8,wowMoveSize:1,wowJumpSize:1,wowSteerRun:true,wowPrecision:true,wowHorizontalAssist:true,wowStrictCamera:false,wowInteract:true,wowInteractBinding:"2",wowLayoutPreset:"original",ctBar:true,ctNative:true,thumbDirect:true,zoneLayout:{},thumbKeys:{},thumbOff:{},thumbGuide:false,controlScales:{}};
   const phone={thumbScale:.96,thumbX:0,thumbY:0};
@@ -1266,7 +1266,7 @@ if(!g.claimed){if(Math.hypot(x-g.startX,y-g.startY)<swipeThreshold()||(isWoW()&&
       .hold-ring circle:last-child{animation:bag-progress var(--hold-time) linear both}
       @keyframes bag-progress{from{stroke-dashoffset:100}to{stroke-dashoffset:0}}
       .pip-toggle{position:absolute;right:env(safe-area-inset-right,0px);top:env(safe-area-inset-top,0px);width:44px;height:44px;pointer-events:auto;display:grid;place-items:center;background:none;border:0;padding:0;color:#edf0f2;opacity:.78}
-      .pip-toggle svg{width:22px;height:22px}
+      .pip-toggle svg{width:22px;height:22px;transform:translate(9px,-9px)}
       .pip-toggle:is(:active,[aria-pressed=true]){opacity:1}
       .pip-toggle[aria-pressed=true] .window{fill:currentColor}
       .pip-toggle[hidden]{display:none}
@@ -1555,7 +1555,7 @@ if(!g.claimed){if(Math.hypot(x-g.startX,y-g.startY)<swipeThreshold()||(isWoW()&&
     keyboard.innerHTML='<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6"><rect x="2" y="5" width="20" height="14" rx="2"/><path stroke-dasharray="2 2" d="M5 9h15M5 12h15"/><path d="M8 15h8"/></svg>';
     paste.innerHTML='<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6"><rect x="8" y="2" width="8" height="5" rx="2"/><path d="M8 5H4v16h16V5h-4M12 9v8m-4-4 4 4 4-4"/></svg>';
     bar.append(power,eye,keyboard,paste,gear);bar.append(toolbarToggle);sh.append(bar);
-    panel=make('div','panel');panel.hidden=true;const head=make('div','line');head.append(make('h2','','Touch controls · v1.1.229'),iconButton('close','Close settings',()=>{panel.hidden=true;sync();}));panel.append(head);status=make('div','status');panel.append(status);
+    panel=make('div','panel');panel.hidden=true;const head=make('div','line');head.append(make('h2','','Touch controls · v1.1.230'),iconButton('close','Close settings',()=>{panel.hidden=true;sync();}));panel.append(head);status=make('div','status');panel.append(status);
 
     const euiCopy=createEuiCopy(sh,sync);panel.append(euiCopy.start);
     const versionButton=action('Copy installed version',async()=>{

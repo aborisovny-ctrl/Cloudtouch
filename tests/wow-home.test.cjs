@@ -6,7 +6,7 @@ const read=file=>fs.readFileSync(path.join(dir,file),'utf8');
 const hash=s=>createHash('sha256').update(s).digest('hex');
 const source=read('Cloud-Touch-WoW.user.js');
 const info=(file,version,eui)=>({file,version,eui,sha256:hash(read(file))});
-const current=info('Cloud-Touch-WoW.user.js','1.1.229','v23');
+const current=info('Cloud-Touch-WoW.user.js','1.1.230','v23');
 const previous=info('releases/1.1.223.txt','1.1.223','v19');
 // Older Node CI versions need a raw DEFLATE adapter.
 try{new CompressionStream('deflate-raw');}catch{
@@ -63,7 +63,7 @@ async function boot(store={},corrupt=false){
 }
 test('WoW companion verifies, shares, rolls back and remembers only confirmed versions',async()=>{
  const store={},h=await boot(store),n=h.nodes;
- assert.equal(n.latest.textContent,'1.1.229');assert.equal(n.known.textContent,'Unknown');
+ assert.equal(n.latest.textContent,'1.1.230');assert.equal(n.known.textContent,'Unknown');
  assert.equal(n.preset.textContent,'v23');assert.equal(n.codes.children.length,4);
  n.token.value='Cloud Touch WoW 1.1.223';n.confirm.onclick();assert.match(n.installed.textContent,/Update available/);
  await n.share.onclick();assert.equal(await h.shared().text(),source);assert.equal(n.after.hidden,false);
@@ -146,4 +146,12 @@ test('Inventory v23 changes only swing, meter and target of target',async()=>{
  mods.EllesmereUIUnitFrames.targettarget.leftTextNameFormat='first';
  Object.assign(mods.EllesmereUIDamageMeters.dm,{rightFontSize:16,rightTextColor:{r:1,g:1,b:1},barBgAlpha:.26,barFillAlpha:.42});
  assert.deepEqual(JSON.parse(JSON.stringify(await decode(b))),JSON.parse(JSON.stringify(expected)));
+});
+
+test('230 only offsets PiP artwork and adds a targeted damage outline command',async()=>{
+ assert.equal(source,read('releases/1.1.229.txt').replaceAll('1.1.229','1.1.230').replace('.pip-toggle svg{width:22px;height:22px}', '.pip-toggle svg{width:22px;height:22px;transform:translate(9px,-9px)}'));
+ const h=await boot();
+ await h.nodes.meterEdge.onclick();
+ const cmd=h.copied();
+ assert.ok(cmd.length<=255&&cmd.includes('GetModuleFontEntry("damageMeters")')&&cmd.includes('folder="EllesmereUIDamageMeters"')&&cmd.endsWith('q.outline="thick"'));
 });
