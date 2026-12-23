@@ -1554,3 +1554,14 @@ test('Physical B and Escape track bags without matching synthetic or repeated ke
  assert.ok(!byLabel('Jump').hidden);press();assert.ok(byLabel('Jump').hidden);
  press({code:'Escape'});assert.ok(!byLabel('Jump').hidden);
 });
+test('Bag progress follows hold timing and clears on drag, cancel and release',()=>{
+ const {api,fire,byLabel}=playWow(),bag=byLabel('Toggle all bags');
+ fire(bag,'click');assert.equal(bag.getAttribute('aria-pressed'),'true');
+ let progress;
+ const bridge=api.createWowHoldBridge(()=>0,()=>true,()=>{},()=>1,()=>{},()=>650,()=>9,(...args)=>progress=args);
+ for(const stop of [()=>bridge.move(1,40,15),()=>bridge.cancel(),()=>bridge.end(1,15,15)]){
+   bridge.begin(1,15,15,{left:0,top:0,width:100,height:100});
+   assert.deepEqual(progress,[15,15,650]);stop();assert.deepEqual(progress,[]);
+ }
+ assert.ok(wowEdition.includes('.hold-ring,.hold-ring *{pointer-events:none!important}'));
+});
