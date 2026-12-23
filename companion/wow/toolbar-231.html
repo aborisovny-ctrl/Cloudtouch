@@ -1,0 +1,104 @@
+<!doctype html><html lang="en"><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="theme-color" content="#11171b"><title>Mulgore review · Cloud Touch WoW</title>
+<style>
+*{box-sizing:border-box}body{margin:0;background:#11171b;color:#edf2f4;font:16px/1.45 system-ui;--mint:#90e3c7;--dim:#b5c1c8}
+main,#list,nav,footer>div{max-width:1080px;margin:auto;padding:0 max(16px,env(safe-area-inset-left)) 0 max(16px,env(safe-area-inset-right))}
+header{padding-top:max(24px,env(safe-area-inset-top))}a{color:var(--mint);text-decoration:none;font-weight:650;font-size:14px}h1{font-size:clamp(30px,5vw,44px);letter-spacing:-.04em;margin:14px 0 4px}p{margin:0 0 14px;color:var(--dim);max-width:660px}
+button,select{color:inherit;font:600 14px system-ui;min-height:44px;background:#222d34;border:1px solid #435158;border-radius:12px;padding:0 12px;cursor:pointer;touch-action:manipulation}
+nav,footer>div,.choices,.caption,.tools{display:flex;align-items:center;gap:8px}.tools{flex-wrap:wrap}.bar{position:sticky;top:0;background:#11171bf5;z-index:2;margin-top:10px;border-bottom:1px solid #2b353a}nav{padding-block:10px}select{min-width:0;flex:1}
+section{scroll-margin-top:72px}h2{font-size:21px;letter-spacing:-.02em;margin:24px 0 10px}.grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(100%,300px),1fr));gap:14px}article{display:flex;flex-direction:column;gap:10px;padding:16px;border:1px solid #344047;border-radius:18px;background:#1a2228}article[data-pick=yes]{border-color:var(--mint)}.caption{justify-content:space-between;color:var(--dim);font-size:13px;font-weight:600}.caption span:first-child{font-variant-numeric:tabular-nums}h3{font-size:18px;line-height:1.22;margin:0}article p{font-size:15px;margin:0 0 4px}svg{display:block;width:100%;max-height:108px;background:radial-gradient(ellipse at 65% 120%,#374d45,#16252b 70%,#121b22);border-radius:12px}svg text{font:600 12px system-ui;fill:#eff5f3;stroke:none;text-anchor:middle}.choices{margin-top:auto}.choices button{flex:1}.choices button:before{content:'○ ';color:#b0bec6}.choices button[aria-pressed=true]:before{content:'✓ ';color:inherit}.choices button[aria-pressed=true]{background:#c9d1da;color:#152129}.choices button:first-child[aria-pressed=true],.primary{background:var(--mint);color:#102820;border-color:transparent}.yes{color:var(--mint)}.skip{color:#ffb4a2}.maybe{color:#edcd94}
+footer{position:sticky;bottom:0;background:#11171bfa;border-top:1px solid #38434a;margin-top:24px;padding:12px 0 max(12px,env(safe-area-inset-bottom))}footer>div{justify-content:space-between}small{color:var(--dim);display:block}.primary{min-width:112px;font-size:16px}dialog{background:#1c272e;color:inherit;border:1px solid #495860;border-radius:20px;width:min(92%,480px);padding:20px}dialog::backdrop{background:#060d12cd}dialog h2{margin-top:0}textarea{-webkit-user-select:text;user-select:text;width:100%;font:16px system-ui;padding:10px;background:#11171b;border:1px solid #53636d;color:white;border-radius:10px;resize:vertical;margin-bottom:12px}[hidden]{display:none!important}#summary{max-height:28vh;overflow:auto;padding-left:0;list-style:none}#summary li{padding:6px 0;border-top:1px solid #40505a}button:active{transform:scale(.98)}
+</style>
+<main><header><a href="./">‹ Cloud Touch · WoW Forever</a>
+<h1>Mulgore · Toolbar review</h1><p>Optional changes only. Tap Submit and paste your choices into ChatGPT. Tap Yes to include it or No to skip it. Tap again to clear. Unanswered items stay unchanged.</p>
+<article style="margin-bottom:16px"><div class="caption"><span>Included in 1.1.231</span><span class="yes">No EUI import</span></div>
+<h3>Keyboard and paste</h3><p>Cloud Touch now checks for the sidebar opener and waits for the selected GeForce NOW control. If detection fails, use the left chevron and tap the native icon.</p></article><div class="tools"><button id="top">Select top pick</button><button id="clear">Clear choices</button></div></header></main>
+<div class="bar"><nav><select aria-label="Jump to category" id="category"><option value="">Jump to section</option></select><select aria-label="Filter ideas" id="filter"><option value="all">All ideas</option><option value="yes">My Yes votes</option><option value="no">My No votes</option><option value="open">Unanswered</option><option value="rec">Recommended</option></select></nav></div>
+<div id="list"></div>
+<footer><div><div aria-live="polite"><strong id="count"></strong><small id="left"></small></div><button class="primary" id="submit">Submit ✓</button></div></footer>
+<dialog id="result"><h2>Your update list</h2><p id="status"></p><textarea readonly aria-label="Message for ChatGPT" rows="4"></textarea><div class="tools"><button class="primary" id="copy">Copy list</button><button id="edit">Keep editing</button></div><ul id="summary"></ul></dialog>
+<script>
+const titles=['Optional shortcuts'],starts=[1];
+const rows=`Shortcut test|Show whether the sidebar opener and both icons were detected. Keep the results local and exclude clipboard text.
+Portrait layout|Hide gameplay controls in portrait while keeping the toolbar visible. Restore them in landscape.
+Side hint|Replace the top message with a small hint next to the left arrow.`.split('\n').map(s=>s.split('|'));
+const best=[1],skip=[],optional=[2,3];
+const rec=i=>skip.includes(i)?'skip':optional.includes(i)?'maybe':'yes';
+const $=s=>document.querySelector(s),mint='#90e3c7',ink='#dce7eb',dim='#83959e',gold='#efc27c';
+const text=(x,y,s,c=ink)=>'<text x="'+x+'" y="'+y+'" style="fill:'+c+'">'+s+'</text>';
+const path=(d,c=ink,w=1.7)=>'<path d="'+d+'" stroke="'+c+'" stroke-width="'+w+'"/>';
+const ring=(x,y,r,c=ink,f='none')=>'<circle cx="'+x+'" cy="'+y+'" r="'+r+'" stroke="'+c+'" fill="'+f+'"/>';
+const box=(x,y,w,h,f='#344853',c='none',r=5)=>'<rect x="'+x+'" y="'+y+'" width="'+w+'" height="'+h+'" rx="'+r+'" fill="'+f+'" stroke="'+c+'"/>';
+const fade=(a,s)=>'<g opacity="'+a+'">'+s+'</g>',group=(x,y,s)=>'<g transform="translate('+x+' '+y+')">'+s+'</g>';
+const arrow=(x,y,w=36)=>path('M'+x+' '+y+'h'+w+'m-6 -5 6 5-6 5',mint,2);
+const runes=['M-8 7L6-9 9-9 9-6-6 8M-8 0L0 8','M0-10Q3-3 9 0Q2 3 0 10Q-2 3-9 0Q-3-3 0-10Z','M-8 9Q-7-4 9-9Q9 8-6 6M-6 6L3-2','M-7 9V-4Q0-16 7-4V9M-3 9V-3L4-6V7Z','M-7 8V-5H7V8ZM-3-5V-9H3V-5M-7 0Q0 4 7 0','M-8-6H8M-8 0H8M-8 6H8','M-4-9H4M-2-8V-3Q-13 8 0 9Q13 8 2-3V-8M-6 2H6','M-6 4Q-9-7 2-9Q11-10 8-1Q5 6-4 5L-9 10','M-9 0H9M0-9V9M-6-6L6 6M-6 6L6-6','M-7-1H7V9H-7ZM-4-1V-6A4 4 0 0 1 4-6V-1M0 3V5'];
+const icon=(x,y,n=1,c=ink)=>group(x,y,path(runes[n],c));
+const skill=(x,y,n=0)=>ring(x,y,15,ink,['#814537','#50557d','#536954','#614158','#72533a'][n%5])+icon(x,y,n);
+const chip=(x,y,s,w=82)=>box(x-w/2,y-14,w,28,'#263a43','#62808a',8)+text(x,y+4,s);
+const pair=(a,b)=>group(68,50,a)+arrow(125,50,40)+group(222,50,b);
+const preview=i=>{
+ switch(i){
+ case 1:return chip(145,31,'Keyboard  ✓',170)+chip(145,70,'Clipboard  ?',170);
+ case 2:return box(119,5,52,90,'#15191d',dim)+box(120,36,50,27,'#546956')+icon(145,19,5);
+ case 3:return path('M14 42l8 8-8 8')+chip(105,50,'Keyboard',119);
+ }
+};
+</script>
+<script>
+const key='cloudtouch.wow.toolbar231',choices={},cards=[],sections=[];
+try{const saved=JSON.parse(localStorage.getItem(key));for(let i=1;i<=rows.length;i++)if(['yes','no'].includes(saved?.[i]))choices[i]=saved[i]}catch{}
+const ids=rows.map((_,n)=>n+1),votes=v=>ids.filter(i=>choices[i]===v);
+for(const i of ids){
+ const [title,description]=rows[i-1],category=starts.indexOf(i);
+ if(category!==-1){
+   const section=document.createElement('section');
+   section.innerHTML='<h2>'+titles[category]+'</h2><div class="grid"></div>';
+   $('#list').append(section);sections.push(section);
+   $('#category').add(new Option(titles[category],category));
+ }
+ const card=document.createElement('article');
+ card.innerHTML='<div class="caption"><span>'+String(i).padStart(2,'0')+' / 03</span><span class="'+rec(i)+'">'+(best.includes(i)?'★ Top pick':rec(i)==='yes'?'Recommended':rec(i)==='skip'?'Skip':'Optional')+'</span></div><h3>'+title+'</h3><svg aria-hidden="true" viewBox="0 0 290 100" fill="none" stroke-linecap="round" stroke-linejoin="round">'+preview(i)+'</svg><p>'+description+'</p><div class="choices" role="group" aria-label="'+title+'"><button>Yes</button><button>No</button></div>';
+ for(const b of card.querySelectorAll('button')){
+  const value=b.textContent.toLowerCase();
+  b.onclick=()=>{if(choices[i]===value)delete choices[i];else choices[i]=value;update()};
+ }
+ sections.at(-1).lastChild.append(card);cards[i]=card;
+}
+const empty=document.createElement('p');empty.textContent='No matching ideas. Choose All ideas to see the full list.';$('#list').append(empty);
+function update(){
+ const f=$('#filter').value;
+ for(const i of ids){
+   const card=cards[i],v=choices[i]||'open';
+   card.dataset.pick=v;card.hidden=!(f==='all'||v===f||f==='rec'&&rec(i)==='yes');
+   for(const b of card.querySelectorAll('button'))b.setAttribute('aria-pressed',String(v===b.textContent.toLowerCase()));
+ }
+ sections.forEach(s=>s.hidden=!s.querySelector('article:not([hidden])'));
+ empty.hidden=sections.some(s=>!s.hidden);
+ $('#count').textContent=votes('yes').length+' Yes · '+votes('no').length+' No';
+ $('#left').textContent=votes(undefined).length+' unanswered';
+ try{localStorage.setItem(key,JSON.stringify(choices))}catch{$('#left').textContent+=' · Unsaved'}
+}
+$('#category').onchange=e=>{
+ if(!e.target.value)return;
+ $('#filter').value='all';update();sections[Number(e.target.value)].scrollIntoView();e.target.value='';
+};
+$('#filter').onchange=()=>{update();window.scrollTo(0,0)};
+$('#top').onclick=()=>{for(const i of best)choices[i]??='yes';update()};
+$('#clear').onclick=()=>{if(confirm('Clear your Yes and No choices?')){for(const i of ids)delete choices[i];update()}};
+const field=$('textarea'),result=$('#result');
+async function copyVotes(){
+ try{await navigator.clipboard.writeText(field.value);$('#status').textContent='Copied. Paste the message into our ChatGPT conversation to request these updates.'}
+ catch{field.focus();field.select();field.setSelectionRange(0,field.value.length);$('#status').textContent='Select and copy the message below, then paste it into our ChatGPT conversation.'}
+}
+$('#submit').onclick=()=>{
+ const yes=votes('yes'),no=votes('no');
+ field.value='Cloud Touch WoW · Toolbar 1.1.231 · 3-item checklist. '+(yes.length?'Implement only '+yes.join(', ')+'.':'No updates selected.')+(no.length?' Skip '+no.join(', ')+'.':'')+' Leave all unanswered items unchanged.'+(yes.length?' Selected features — '+yes.map(i=>i+'. '+rows[i-1][0]).join(', '):'');
+ $('#summary').replaceChildren();
+ for(const i of ids)if(choices[i]){
+   const li=document.createElement('li');li.textContent=(choices[i]==='yes'?'✓ Yes':'× No')+' · '+i+'. '+rows[i-1][0];$('#summary').append(li);
+ }
+ result.showModal();copyVotes();
+};
+$('#copy').onclick=copyVotes;$('#edit').onclick=()=>result.close();update();
+</script></html>

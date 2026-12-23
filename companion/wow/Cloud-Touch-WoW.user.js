@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         Cloud Touch — WoW Forever
 // @namespace    local.cloudtouch.forever
-// @version      1.1.230
+// @version      1.1.231
 // @description  Touch controls and EUI setup for WoW Forever on GeForce NOW.
 // @match        https://play.geforcenow.com/*
 // @match        https://*.geforcenow.com/*
@@ -232,7 +232,7 @@
     return {setMouseObserver(fn){mouseObserver=typeof fn==='function'?fn:null;}};
   }
   const rtcProbe=installRtcProbe(window);
-  const version='1.1.230';
+  const version='1.1.231';
   const key='cloudtouch-wow-only-v1';
   const defaults = {screenTurnGain:1.65,thumbX:0,thumbY:0,thumbScale:.96,ctUtilities:true,size:1,opacity:.55,axisMode:'snapshot',positions:{},appearance:{},cameraMode:'screen',cameraOrigin:'floating',moveOrigin:'floating',sensitivity:2.2,swipeGain:2.2,swipeStop:35,swipeJitter:.7,deadzone:.06,curve:'linear',moveCurve:'linear',moveTravel:.34,invertX:false,invertY:false,isolateSticks:true,adaptiveCamera:true,lightweight:false,autoRunButton:true,leftHanded:false,fadeControls:false,verticalRatio:.8,wowSwipeThreshold:4,wowHoldMs:450,wowHoldEnabled:true,wowTargetControls:false,wowAbilityModifiers:false,wowModifierToggle:false,wowHoldTravel:12,wowMouseSlop:8,wowMoveSize:1,wowJumpSize:1,wowSteerRun:true,wowPrecision:true,wowHorizontalAssist:true,wowStrictCamera:false,wowInteract:true,wowInteractBinding:"2",wowLayoutPreset:"original",ctBar:true,ctNative:true,thumbDirect:true,zoneLayout:{},thumbKeys:{},thumbOff:{},thumbGuide:false,controlScales:{}};
   const phone={thumbScale:.96,thumbX:0,thumbY:0};
@@ -1541,21 +1541,63 @@ if(!g.claimed){if(Math.hypot(x-g.startX,y-g.startY)<swipeThreshold()||(isWoW()&&
     window.addEventListener('pagehide',leaving);
     window.addEventListener('pageshow',returning);
     // Delegate to the stream's controls. Never read clipboard contents or type into gameplay.
+    let toolRequest=0;
     function streamTool(kind){
-      const match=kind==='keyboard'?/^(?:(?:show|open|toggle) )?(?:(?:virtual|on.screen|software) )?keyboard$/i:/^(?:(?:show|open|toggle) )?(?:clipboard|paste(?: (?:text|from clipboard|to game))?)$/i;
-      const target=Array.from(document.querySelectorAll('button,[role="button"]')).find(el=>
-        !el.disabled&&el.getAttribute('aria-disabled')!=='true'&&el.getClientRects().length&&
-        [el.getAttribute('aria-label'),el.title,el.textContent,el.querySelector('img')?.alt].some(t=>t&&match.test(t.trim())));
-      toolbarExpanded=false;syncToolbar();
-      if(target)target.click();
-      else message('Open the GeForce NOW sidebar on the left and tap '+(kind==='keyboard'?'Keyboard':'Clipboard')+'.');
+      const request=++toolRequest;
+      toolbarExpanded=false;syncToolbar();notice.hidden=true;retryGame=null;
+      const keyboard=kind==='keyboard',label=keyboard?'Keyboard':'Clipboard';
+      const selector='button,[role="button"],[aria-label],[data-testid],[tabindex],a[title],[class*="keyboard" i],[class*="clipboard" i],[class*="sidebar" i],[class*="chevron" i],[class*="arrow-right" i]';
+      function visible(el){
+        if(el.disabled||el.getAttribute('aria-disabled')==='true'||!el.getClientRects().length)return false;
+        const r=el.getBoundingClientRect?.();
+        return !r||(r.width>0&&r.height>0&&r.right>0&&r.left<innerWidth&&r.bottom>0&&r.top<innerHeight);
+      }
+      function tags(el){
+        const icon=el.querySelector('img,svg,use,[class*="icon"]');
+        return [el,icon].filter(Boolean).flatMap(n=>[
+          n.getAttribute?.('aria-label'),n.title,n.alt,n.id,n.getAttribute?.('class'),
+          n.getAttribute?.('data-testid'),n.getAttribute?.('data-tooltip'),n.getAttribute?.('href'),
+          n.getAttribute?.('src')?.split('/').pop()?.split('?')[0],n.textContent?.length<60?n.textContent:''
+        ]).filter(t=>typeof t==='string'&&t).map(t=>t.replace(/([a-z])([A-Z])/g,'$1 $2').toLowerCase().replace(/[^a-z0-9]+/g,' ').trim());
+      }
+      function find(tryOpen){
+        if(request!==toolRequest||document.hidden)return true;
+        const buttons=Array.from(document.querySelectorAll(selector)).filter(visible);
+        const match=keyboard?/\bkeyboard\b/:/\b(clipboard|paste)\b/;
+        const target=buttons.find(el=>{
+          if(typeof el.click!=="function"||/^(INPUT|TEXTAREA|SELECT)$/.test(el.tagName))return false;
+          const names=tags(el);
+          return !names.some(n=>/\b(shortcuts?|settings|mapping|disable|help|copy|history|delete|clear)\b/.test(n))&&
+            names.some(n=>match.test(n)&&/^(?:(?:gfn|stream|button|btn|icon|toggle|open|show|virtual|on screen|software|mobile|soft|touch|system|game|display|osk|overlay|toolbar) )*(?:keyboard|clipboard|paste)(?: (?:button|btn|toggle|icon|svg|png|from clipboard|text|to game|to clipboard|input|menu))*$/.test(n));
+        });
+        if(target){target.click();return true;}
+        if(tryOpen){
+          const opener=buttons.find(el=>{
+            const r=el.getBoundingClientRect?.();
+            if(typeof el.click!=='function'||!r||r.left>24||r.width>90||r.height>110||el.getAttribute('aria-expanded')==='true')return false;
+            return tags(el).some(n=>/\b(sidebar|side bar|overlay handle|toolbar toggle|chevron right|arrow right|expand menu|show overlay|open overlay)\b/.test(n))&&
+              !tags(el).some(n=>/\b(close|hide|collapse|left|exit)\b/.test(n));
+          });
+          opener?.click();
+        }
+        return false;
+      }
+      if(find(true))return;
+      // Allow the native drawer to mount. Stop after one dispatch or a newer request.
+      let remaining=10;
+      function retry(){
+        if(find(false))return;
+        if(--remaining)setTimeout(retry,100);
+        else message('Tap the left › then '+label+'.');
+      }
+      setTimeout(retry,100);
     }
     const keyboard=iconButton('grid','Open keyboard',()=>streamTool('keyboard'));
     const paste=iconButton('grid','Paste via GeForce NOW',()=>streamTool('paste'));
     keyboard.innerHTML='<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6"><rect x="2" y="5" width="20" height="14" rx="2"/><path stroke-dasharray="2 2" d="M5 9h15M5 12h15"/><path d="M8 15h8"/></svg>';
     paste.innerHTML='<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6"><rect x="8" y="2" width="8" height="5" rx="2"/><path d="M8 5H4v16h16V5h-4M12 9v8m-4-4 4 4 4-4"/></svg>';
     bar.append(power,eye,keyboard,paste,gear);bar.append(toolbarToggle);sh.append(bar);
-    panel=make('div','panel');panel.hidden=true;const head=make('div','line');head.append(make('h2','','Touch controls · v1.1.230'),iconButton('close','Close settings',()=>{panel.hidden=true;sync();}));panel.append(head);status=make('div','status');panel.append(status);
+    panel=make('div','panel');panel.hidden=true;const head=make('div','line');head.append(make('h2','','Touch controls · v1.1.231'),iconButton('close','Close settings',()=>{panel.hidden=true;sync();}));panel.append(head);status=make('div','status');panel.append(status);
 
     const euiCopy=createEuiCopy(sh,sync);panel.append(euiCopy.start);
     const versionButton=action('Copy installed version',async()=>{
