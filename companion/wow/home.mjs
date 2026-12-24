@@ -8,21 +8,6 @@ function save(){
   catch{$('storage').textContent='Storage unavailable. Changes will last for this session only.';}
 }
 let releases=[],current,serial=0,downloadId=0,url,file,model,draft={},applied={},busy=false;
-// EUI replaces the entire font table on import and omits the fixed tooltip anchor.
-const finishCommands={
-  meterEdge:'/run local e=EllesmereUI local d=e.GetFontsDB() local m=d.moduleFonts or {} d.moduleFonts=m local q=e.GetModuleFontEntry("damageMeters") if not q then q={folder="EllesmereUIDamageMeters"} m[#m+1]=q end q.outline="thick"',
-  questEdge:'/run local e=EllesmereUI local d=e.GetFontsDB() local m=d.moduleFonts or {} d.moduleFonts=m local q=e.GetModuleFontEntry("questTracker") if not q then q={folder="EllesmereUIQuestTracker"} m[#m+1]=q end q.outline="thick"',
-  bagTip:'/run if not CTBagTip then CTBagTip=1 GameTooltip:HookScript("OnShow",function(t)local o=t:GetOwner() if o and o.GetBagID and not InCombatLockdown() then t:ClearAllPoints() t:SetPoint("TOPLEFT",UIParent,"TOPLEFT",16,-245) end end) end',
-  worldTip:'/run local p=EllesmereUI.GetActiveProfileData() if p then p.tooltipFixedPos={centerX=280,centerY=-34} end'
-};
-for(const [id,command] of Object.entries(finishCommands)){
-  $(id).onclick=async()=>{
-    const field=$('finishText'),status=$('finishStatus');
-    field.value=command;field.hidden=false;
-    try{await navigator.clipboard.writeText(command);status.textContent='Copied. Paste into WoW chat.';}
-    catch{status.textContent='Select and copy the command below.';field.select();}
-  };
-}
 function versionInfo(){
   $('known').textContent=state.version||'Unknown';
   if(!current)return;

@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         Cloud Touch — WoW Forever
 // @namespace    local.cloudtouch.forever
-// @version      1.1.240
+// @version      1.1.241
 // @description  Touch controls and EUI setup for WoW Forever on GeForce NOW.
 // @match        https://play.geforcenow.com/*
 // @match        https://*.geforcenow.com/*
@@ -234,7 +234,7 @@
     return {setMouseObserver(fn){mouseObserver=typeof fn==='function'?fn:null;}};
   }
   const rtcProbe=installRtcProbe(window);
-  const version='1.1.240';
+  const version='1.1.241';
   const key='cloudtouch-wow-only-v1';
   const defaults = {screenTurnGain:1.65,thumbX:0,thumbY:0,thumbScale:.96,ctUtilities:true,size:1,opacity:.55,axisMode:'snapshot',positions:{},appearance:{},cameraMode:'screen',cameraOrigin:'floating',moveOrigin:'floating',sensitivity:2.2,swipeGain:2.2,swipeStop:35,swipeJitter:.7,deadzone:.06,curve:'linear',moveCurve:'linear',moveTravel:.34,invertX:false,invertY:false,isolateSticks:true,adaptiveCamera:true,lightweight:false,autoRunButton:true,leftHanded:false,fadeControls:false,verticalRatio:.8,wowSwipeThreshold:4,wowHoldMs:450,wowHoldEnabled:true,wowTargetControls:false,wowAbilityModifiers:false,wowModifierToggle:false,wowHoldTravel:12,wowMouseSlop:8,wowMoveSize:1,wowJumpSize:1,wowSteerRun:true,wowPrecision:true,wowHorizontalAssist:true,wowStrictCamera:false,wowInteract:true,wowInteractBinding:"2",wowLayoutPreset:"original",ctBar:true,ctNative:true,thumbDirect:true,zoneLayout:{},thumbKeys:{},thumbOff:{},thumbGuide:false,controlScales:{}};
   const phone={thumbScale:.96,thumbX:0,thumbY:0};
@@ -1361,7 +1361,7 @@ if(!g.claimed){if(Math.hypot(x-g.startX,y-g.startY)<swipeThreshold()||(isWoW()&&
       .ct-action.held .spell-outline{opacity:1}
       .eui-copy{position:absolute;pointer-events:auto;z-index:26;bottom:calc(6px + env(safe-area-inset-bottom));left:calc(8px + env(safe-area-inset-left));width:260px;padding:8px;background:#26292bf5;color:#fafafa;border:1px solid #a6abae;border-radius:14px;font:13px/1.35 system-ui;text-align:center}
       .eui-copy [hidden]{display:none!important}
-      .eui-copy textarea{width:100%;font:16px monospace;user-select:text;-webkit-user-select:text;-webkit-touch-callout:default}
+      .finishing textarea,.eui-copy textarea{width:100%;font:16px monospace;user-select:text;-webkit-user-select:text;-webkit-touch-callout:default}
       .eui-copy button.menu[aria-label="Split codes"]{flex:2;font-size:14px}
       .eui-copy .fg-row{margin-top:6px}
       .eui-copy button.menu{margin:0;min-width:0;width:auto;height:44px;flex:1;padding:0;touch-action:manipulation;border:1px solid #85898e;border-radius:9px;font:600 17px system-ui;background:#40454b;color:white}
@@ -1623,9 +1623,45 @@ if(!g.claimed){if(Math.hypot(x-g.startX,y-g.startY)<swipeThreshold()||(isWoW()&&
     window.addEventListener('pagehide',leaving);
     window.addEventListener('pageshow',returning);
     bar.append(power,eye,gear);bar.append(toolbarToggle);sh.append(bar);
-    panel=make('div','panel');panel.hidden=true;const head=make('div','line');head.append(make('h2','','Touch controls · v1.1.240'),iconButton('close','Close settings',()=>{panel.hidden=true;sync();}));panel.append(head);status=make('div','status');panel.append(status);
+    panel=make('div','panel');panel.hidden=true;const head=make('div','line');head.append(make('h2','','Touch controls · v1.1.241'),iconButton('close','Close settings',()=>{panel.hidden=true;sync();}));panel.append(head);status=make('div','status');panel.append(status);
 
     const euiCopy=createEuiCopy(sh,sync);panel.append(euiCopy.start);
+    // EUI replaces the entire font table on import and omits the fixed tooltip anchor.
+    const finishCommands={
+      meterEdge:'/run local e=EllesmereUI local d=e.GetFontsDB() local m=d.moduleFonts or {} d.moduleFonts=m local q=e.GetModuleFontEntry("damageMeters") if not q then q={folder="EllesmereUIDamageMeters"} m[#m+1]=q end q.outline="thick"',
+      questEdge:'/run local e=EllesmereUI local d=e.GetFontsDB() local m=d.moduleFonts or {} d.moduleFonts=m local q=e.GetModuleFontEntry("questTracker") if not q then q={folder="EllesmereUIQuestTracker"} m[#m+1]=q end q.outline="thick"',
+      bagTip:'/run if not CTBagTip then CTBagTip=1 GameTooltip:HookScript("OnShow",function(t)local o=t:GetOwner() if o and o.GetBagID and not InCombatLockdown() then t:ClearAllPoints() t:SetPoint("TOPLEFT",UIParent,"TOPLEFT",16,-245) end end) end',
+      worldTip:'/run local p=EllesmereUI.GetActiveProfileData() if p then p.tooltipFixedPos={centerX=280,centerY=-34} end'
+    };
+    const finishing=make('details','finishing');
+    finishing.append(make('summary','','EUI finishing touches'),
+      make('p','','Copy one command at a time. Outside combat, paste into WoW chat, review and press Enter. Run /reload after the first three changes, before applying bag comparisons.'));
+    const finishStatus=make('p'),manualCommand=make('textarea');
+    finishStatus.setAttribute('role','status');manualCommand.setAttribute('aria-label','WoW chat command');
+    manualCommand.readOnly=true;manualCommand.rows=4;manualCommand.hidden=true;
+    for(const [key,title,hint] of [
+      ['meterEdge','Copy damage outline','Thicker damage meter text across profiles sharing EUI fonts.'],
+      ['questEdge','Copy quest outline','Thicker quest tracker text across profiles sharing EUI fonts.'],
+      ['worldTip','Copy world tooltip position','Place fixed tooltips above the actions at 1360 × 640. Requires EUI custom tooltips with Anchor to Cursor off.'],
+      ['bagTip','Copy left bag tooltip command','Session only. Move supported bag tooltips below chat on the left. Apply last. Reloading clears this command.']
+    ]){
+      const copy=action(title,async()=>{
+        const value=finishCommands[key];
+        manualCommand.hidden=true;finishStatus.textContent='';
+        try{
+          await navigator.clipboard.writeText(value);
+          finishStatus.textContent='Copied. Close settings and paste into WoW chat.';
+        }catch{
+          finishStatus.textContent='Select and copy this command manually.';
+          manualCommand.value=value;manualCommand.hidden=false;manualCommand.focus?.();manualCommand.select?.();
+        }
+      });
+      copy.setAttribute('aria-label',title);
+      finishing.append(make('p','',hint),copy);
+      copy.addEventListener('click',()=>{finishing.insertBefore(finishStatus,copy.nextSibling);finishing.insertBefore(manualCommand,finishStatus.nextSibling);});
+    }
+    finishing.append(finishStatus,manualCommand);
+    panel.append(finishing);
     const versionButton=action('Copy installed version',async()=>{
       try{await navigator.clipboard.writeText('Cloud Touch WoW '+version);versionButton.textContent='Copied · paste in the WoW app';}
       catch{versionButton.textContent='Installed version '+version;}

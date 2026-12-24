@@ -1644,3 +1644,15 @@ test('Inventory drag preserves remaining one-shot time, repeat ends on resume',(
  assert.deepEqual(sent,[3,3,3,3]);assert.equal(repeat.getAttribute('aria-pressed'),'true');
  fire(byLabel('Resume controls'),'click');assert.equal(repeat.getAttribute('aria-pressed'),'false');
 });
+test('Safari settings copy four EUI finishing commands with manual fallback',async()=>{
+ const {window,byLabel,fire}=mountedOverlay({},wowEdition);
+ let copied;
+ window.navigator.clipboard={writeText:async s=>{copied=s}};
+ for(const [name,part] of [['Copy damage outline','damageMeters'],['Copy quest outline','questTracker'],['Copy world tooltip position','tooltipFixedPos'],['Copy left bag tooltip command','o.GetBagID']]){
+   fire(byLabel(name),'click');await new Promise(r=>setImmediate(r));
+   assert.ok(copied.startsWith('/run ')&&copied.includes(part)&&copied.length<=255);
+ }
+ window.navigator.clipboard.writeText=async()=>{throw Error()};
+ fire(byLabel('Copy left bag tooltip command'),'click');await new Promise(r=>setImmediate(r));
+ assert.equal(byLabel('WoW chat command').value,copied);assert.equal(byLabel('WoW chat command').hidden,false);
+});

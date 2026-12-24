@@ -6,7 +6,7 @@ const read=file=>fs.readFileSync(path.join(dir,file),'utf8');
 const hash=s=>createHash('sha256').update(s).digest('hex');
 const source=read('Cloud-Touch-WoW.user.js');
 const info=(file,version,eui)=>({file,version,eui,sha256:hash(read(file))});
-const current=info('Cloud-Touch-WoW.user.js','1.1.240','v29');
+const current=info('Cloud-Touch-WoW.user.js','1.1.241','v29');
 const previous=info('releases/1.1.223.txt','1.1.223','v19');
 // Older Node CI versions need a raw DEFLATE adapter.
 try{new CompressionStream('deflate-raw');}catch{
@@ -63,7 +63,7 @@ async function boot(store={},corrupt=false){
 }
 test('WoW companion verifies, shares, rolls back and remembers only confirmed versions',async()=>{
  const store={},h=await boot(store),n=h.nodes;
- assert.equal(n.latest.textContent,'1.1.240');assert.equal(n.known.textContent,'Unknown');
+ assert.equal(n.latest.textContent,'1.1.241');assert.equal(n.known.textContent,'Unknown');
  assert.equal(n.preset.textContent,'v29');assert.ok(!n.codes&&!n.opts&&!n.meter);
  n.token.value='Cloud Touch WoW 1.1.223';n.confirm.onclick();assert.match(n.installed.textContent,/Update available/);
  await n.share.onclick();assert.equal(await h.shared().text(),source);assert.equal(n.after.hidden,false);
@@ -125,11 +125,9 @@ test('Mulgore v22 keeps part 2, timestamps, bindings and other frame settings',a
  assert.ok(source.includes('M5 7H27M5 16H27M5 25H27'));
  assert.ok(source.includes('right:env(safe-area-inset-right,0px);top:env(safe-area-inset-top,0px);width:44px;height:44px'));
  const h=await boot();
- for(const [id,field] of [['questEdge','q.outline="thick"'],['worldTip','tooltipFixedPos'],['bagTip','o.GetBagID']]){
-   await h.nodes[id].onclick();
-   assert.ok(h.copied().startsWith('/run ')&&h.copied().length<=255&&h.copied().includes(field));
-   assert.equal(h.nodes.finishText.value,h.copied());
- }
+ for(const id of ['questEdge','bagTip','meterEdge','worldTip','finishText'])assert.equal(h.nodes[id],undefined);
+ assert.ok(!read('home.mjs').includes('finishCommands'));
+
 });
 test('Inventory v23 changes only swing, meter and target of target',async()=>{
  const {preset,unpack}=await layout;
@@ -147,9 +145,7 @@ test('Inventory v23 changes only swing, meter and target of target',async()=>{
 
 test('230 only offsets PiP artwork and adds a targeted damage outline command',async()=>{
  assert.equal(read('releases/1.1.230.txt'),read('releases/1.1.229.txt').replaceAll('1.1.229','1.1.230').replace('.pip-toggle svg{width:22px;height:22px}', '.pip-toggle svg{width:22px;height:22px;transform:translate(9px,-9px)}'));
- const h=await boot();
- await h.nodes.meterEdge.onclick();
- const cmd=h.copied();
+ const cmd=source.match(/meterEdge:'([^']+)'/)[1];
  assert.ok(cmd.length<=255&&cmd.includes('GetModuleFontEntry("damageMeters")')&&cmd.includes('folder="EllesmereUIDamageMeters"')&&cmd.endsWith('q.outline="thick"'));
 });
 
