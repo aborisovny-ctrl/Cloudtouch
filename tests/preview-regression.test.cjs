@@ -21,7 +21,7 @@ function boot(selected='wow',saved={},script=source) {
     insertBefore(item){this.append(item)},replaceChildren(...items){this.children=[];this.append(...items)},
      querySelector(){return null},attachShadow(){return this.shadowRoot=mockElement()},addEventListener(k,f){(events[k]??=[]).push(f)},removeEventListener(){},setPointerCapture(){},getBoundingClientRect:()=>({left:350,top:170,right:410,bottom:250,width:60,height:80})};}
   const document={body:null,hidden:false,querySelectorAll:()=>[],addEventListener(){},elementFromPoint:()=>target,createElement:mockElement,createTextNode:textContent=>({textContent})};
-  const context={Event,window,document,Navigator,ArrayBuffer,navigator:window.navigator,localStorage:{getItem:k=>storage.get(k)??null,setItem:(k,v)=>storage.set(k,v)},performance:{now:()=>now},innerWidth:500,innerHeight:300,setInterval(){return ++next;},clearInterval(){},setTimeout(fn,ms){timers.set(++next,{fn,at:now+ms});return next;},clearTimeout:id=>timers.delete(id),Element:class {}};
+  const context={getComputedStyle:()=>({display:"block",visibility:"visible"}),Event,window,document,Navigator,ArrayBuffer,navigator:window.navigator,localStorage:{getItem:k=>storage.get(k)??null,setItem:(k,v)=>storage.set(k,v)},performance:{now:()=>now},innerWidth:500,innerHeight:300,setInterval(){return ++next;},clearInterval(){},setTimeout(fn,ms){timers.set(++next,{fn,at:now+ms});return next;},clearTimeout:id=>timers.delete(id),Element:class {}};
   const anchor='  if(document.body)mount();';
   assert.ok(source.includes(anchor),'test hook location changed');
   const hook="globalThis.api={mount,gameSurface,document,playingGame,canvasPlayer,floatGame,canReplay,actionBox,slotKey,slotLabel,activeSlots,createActionEditor,guideTest(host,fn){hud={style:{setProperty(){}},getBoundingClientRect:()=>({width:874,height:402})};panel={hidden:false};return createForeverGuide(host,fn);},setToolbarExpanded,wowHoldBridge,nativeSurfaceMode,displayPosition:typeof displayPosition==='function'?displayPosition:null,controlOverlaps:typeof controlOverlaps==='function'?controlOverlaps:null,setIndividualPosition:typeof setIndividualPosition==='function'?setIndividualPosition:null,cameraAxis,resetIndividualLayout:typeof resetIndividualLayout==='function'?resetIndividualLayout:null,setIndividualScale:typeof setIndividualScale==='function'?setIndividualScale:null,applyCompanionLayout,controlScale,isWoW,isWowProfile,retailDefaults,wowHoldEligible,witcherVector,wtStopDelay,swipeThreshold,stampRightPacket,makeRightClickPair,createWowHoldBridge,identifyInputFrame,installRtcProbe,rtcProbe,setWowUiMode,wowNativeUi,screenActive,canControl,fixedProfile,profiles,configs,profileStore,loadProfile,read,btn,reset,driveSteering,driveControlSize,fitCyberPair,cyberVector,claimThreshold,combinedPedalBox,setExtras(on){extras=on;},combinedPressure,pedalOrigin,latestChangedTouch,latestPointerSample,radialVector,applyGameSteering,restoreGameSteering,activeConfig,cyberStopDelay,setContext(mode){reset();contextMode=mode;config=activeConfig();},setMenu(mode){reset();menuMode=!!mode;menuNavMode=mode||'dialogue';config=activeConfig();},fakeButton(id){if(!hud)hud={append(){},style:{setProperty(){}},getBoundingClientRect:()=>({width:800,height:370})};else if(!hud.append)hud.append=()=>{};makeControl(activeConfig().find(c=>c[0]===id)||configs[profile].find(c=>c[0]===id));return nodes.get(id);},get profile(){return profile;},get settings(){return settings;},get cameraClaimed(){return !!screenGesture?.claimed;},activate(){enabled=true;visible=true;panel={hidden:true};root={classList:{add(){},remove(){}}};hitBounds={left:0,top:0,right:500,bottom:300,width:500,height:300};hitAt=Infinity;},suspend(){document.hidden=true;},resume(){document.hidden=false;},setMode(mode){settings.axisMode=mode;},setAxis(x){axes[0]=x;},setVisible(on){visible=on;},setEditing(on){edit=on;}, fakeStick(){hud={getBoundingClientRect:()=>({left:0,top:0,right:500,bottom:300,width:500,height:300})};const e={style:{left:'55px',top:'237px'},getBoundingClientRect:()=>({left:13,top:195,right:97,bottom:279,width:84,height:84}),addEventListener(){},contains:x=>x===e};const knob={style:{}};e.knob=knob;nodes.set('move',e);bindStick(e,'move',knob);return e;}};\n";
@@ -1624,4 +1624,23 @@ test('WoW guides expire without disabling taps and stay on during editing',()=>{
  api.settings.thumbGuide=true;
  fire(byLabel('Touch settings'),'click');fire(byLabel('Edit touch zones'),'click');
  advance(12000);assert.equal(slot.textContent,'1');
+});
+test('Inventory drag preserves remaining one-shot time, repeat ends on resume',()=>{
+ const {api,fire,byLabel,advance,touch}=playWow();
+ fire(byLabel('Toggle all bags'),'click');advance(120);
+ api.document.querySelectorAll=()=>[{getBoundingClientRect:()=>({left:0,top:0,width:500,height:300,right:500,bottom:300})}];
+ const use=byLabel('Use or equip next item'),repeat=byLabel('Repeat right-click while inventory is open'),feedback=byLabel('Inventory input status');
+ const finger=(type,x)=>touch(type,x,150,1,null,true);
+ fire(use,'click');advance(5000);finger('touchstart',400);finger('touchmove',440);finger('touchend',440);
+ assert.equal(feedback.textContent,'Drag canceled');assert.equal(use.getAttribute('aria-pressed'),'true');
+ advance(3001);assert.equal(use.getAttribute('aria-pressed'),'false');assert.equal(feedback.textContent,'Timed out');
+ fire(repeat,'click');advance(9000);
+ const sent=[],dc={};
+ for(let i=0;i<2;i++){
+   finger('touchstart',400);advance(30);finger('touchend',400);
+   for(const k of ['absolute','down','up']){const v=testInputFrame(k);api.wowHoldBridge.observe(dc,api.identifyInputFrame(v),v,p=>sent.push(api.identifyInputFrame(p).button));}
+   advance(110);assert.equal(feedback.textContent,'Click sent');
+ }
+ assert.deepEqual(sent,[3,3,3,3]);assert.equal(repeat.getAttribute('aria-pressed'),'true');
+ fire(byLabel('Resume controls'),'click');assert.equal(repeat.getAttribute('aria-pressed'),'false');
 });

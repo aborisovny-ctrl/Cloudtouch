@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         Cloud Touch — WoW Forever
 // @namespace    local.cloudtouch.forever
-// @version      1.1.239
+// @version      1.1.240
 // @description  Touch controls and EUI setup for WoW Forever on GeForce NOW.
 // @match        https://play.geforcenow.com/*
 // @match        https://*.geforcenow.com/*
@@ -109,11 +109,13 @@
       let up=false;const elapsed=Math.max(0,clock()-p.at);
       try{stampRightPacket(p.up,Math.max(.001,elapsed)+p.lag);p.send(p.up);up=true;}
       catch(_){try{p.send(p.up);up=true;}catch(_){}}
+      p.report?.(up?'Click sent':'Release failed');
       log('direct-right-click',p.x,p.y,{downAccepted:true,upAccepted:up,replacedNativeLeft:true,pulseMs:Math.round(elapsed),releaseReason:reason,freshTimestamps:true});
     }
     function clearGesture(reason,restore=false){
       const h=g;g=null;if(!h)return;progress();
       if(h.timer!==null)unschedule(h.timer);
+      h.report?.(reason==='drag'?'Drag canceled':reason.includes('timeout')?'Timed out':'Click canceled');
       if(h.down){
         let restored=false;
         if(restore)try{h.send(h.down);restored=true;if(h.earlyUp)h.send(h.earlyUp);}catch(_){}
@@ -125,14 +127,14 @@
     function drag(){const h=g;if(!h?.down||!h.earlyUp||h.released!==null){clearGesture('drag',true);return;}
       // If the client already produced a full click pair, restore the down now,
       // but keep its up until the actual finger release so the drag stays held.
-      g=null;progress();unschedule(h.timer);try{h.send(h.down);}catch(_){return;}
+      g=null;progress();unschedule(h.timer);h.report?.('Drag canceled');try{h.send(h.down);}catch(_){return;}
       leftDrag={id:h.id,dc:h.dc,send:h.send,up:h.earlyUp,upAt:h.earlyUpAt,x:h.x,y:h.y,timer:null};
       leftDrag.timer=schedule(()=>releaseLeftDrag('timeout'),30000);log('native-left-drag-start',h.x,h.y,{});
     }
     function protectCamera(x,y){return !!g&&g.released===null&&eligible()&&clock()-g.at>=HOLD_STABLE_MS&&Math.hypot(x-g.x,y-g.y)<=travel();}
-    function begin(id,x,y,bounds,oneTap=false){
+    function begin(id,x,y,bounds,oneTap=false,report=null){
       cancel();if(!eligible()||!bounds||![x,y,bounds.left,bounds.top,bounds.width,bounds.height].every(Number.isFinite)||bounds.width<=0||bounds.height<=0)return;
-      g={id,x,y,oneTap,lastX:x,lastY:y,at:clock(),bounds:{left:bounds.left,top:bounds.top,width:bounds.width,height:bounds.height},dc:null,position:false,down:null,send:null,released:null,timer:null};
+      g={id,x,y,oneTap,report,lastX:x,lastY:y,at:clock(),bounds:{left:bounds.left,top:bounds.top,width:bounds.width,height:bounds.height},dc:null,position:false,down:null,send:null,released:null,timer:null};
       if(!oneTap)progress(x,y,Math.max(450,Math.min(1000,Number(holdMs())||MIN_HOLD)));
       const h=g;h.timer=schedule(()=>{if(g===h)clearGesture('hold-timeout',false);},MAX_HOLD+RELEASE_WINDOW);
     }
@@ -190,7 +192,7 @@
       try{send(stampRightPacket(pair[0],lag));}
       catch(_){clearGesture('right-down-failed',true);return false;}
       g=null;unschedule(h.timer);
-      pending={up:pair[1],send,at,lag,x:h.x,y:h.y,timer:null};
+      pending={report:h.report,up:pair[1],send,at,lag,x:h.x,y:h.y,timer:null};
       log('direct-right-down',h.x,h.y,{downAccepted:true,targetPulseMs:CLICK_MS,replacedNativeLeft:true});
       pending.timer=schedule(()=>releaseRight('timer'),CLICK_MS);
       return true;
@@ -232,7 +234,7 @@
     return {setMouseObserver(fn){mouseObserver=typeof fn==='function'?fn:null;}};
   }
   const rtcProbe=installRtcProbe(window);
-  const version='1.1.239';
+  const version='1.1.240';
   const key='cloudtouch-wow-only-v1';
   const defaults = {screenTurnGain:1.65,thumbX:0,thumbY:0,thumbScale:.96,ctUtilities:true,size:1,opacity:.55,axisMode:'snapshot',positions:{},appearance:{},cameraMode:'screen',cameraOrigin:'floating',moveOrigin:'floating',sensitivity:2.2,swipeGain:2.2,swipeStop:35,swipeJitter:.7,deadzone:.06,curve:'linear',moveCurve:'linear',moveTravel:.34,invertX:false,invertY:false,isolateSticks:true,adaptiveCamera:true,lightweight:false,autoRunButton:true,leftHanded:false,fadeControls:false,verticalRatio:.8,wowSwipeThreshold:4,wowHoldMs:450,wowHoldEnabled:true,wowTargetControls:false,wowAbilityModifiers:false,wowModifierToggle:false,wowHoldTravel:12,wowMouseSlop:8,wowMoveSize:1,wowJumpSize:1,wowSteerRun:true,wowPrecision:true,wowHorizontalAssist:true,wowStrictCamera:false,wowInteract:true,wowInteractBinding:"2",wowLayoutPreset:"original",ctBar:true,ctNative:true,thumbDirect:true,zoneLayout:{},thumbKeys:{},thumbOff:{},thumbGuide:false,controlScales:{}};
   const phone={thumbScale:.96,thumbX:0,thumbY:0};
@@ -302,13 +304,32 @@
   function holdModifier(i,owner,on){let set=modifierOwners.get(i);if(!set){set=new Set();modifierOwners.set(i,set);}if(on)set.add(owner);else set.delete(owner);btn(i,set.size?1:0);if(!set.size)modifierOwners.delete(i);}
 
   let closeUtilities=()=>{},syncUtilities=()=>{};
-  let useTimer,useOnce=false,useButton,openPanel='',cancelZoneDrag=()=>{};
-  function armUse(on){
-    clearTimeout(useTimer);useOnce=on;if(on)useTimer=setTimeout(()=>armUse(false),8000);
+  let useTimer,useOnce=false,useButton,repeatButton,repeatUse=false,useResult,resultTimer,useUntil=0,useSession=0,openPanel='',cancelZoneDrag=()=>{};
+  function feedback(msg){
+    if(!useResult)return;
+    clearTimeout(resultTimer);useResult.textContent=msg;useResult.hidden=!msg;
+    if(msg)resultTimer=setTimeout(()=>{useResult.hidden=true;},1400);
+  }
+  function armUse(on,repeat=false,until=0){
+    clearTimeout(useTimer);useSession++;useOnce=on;repeatUse=repeat;feedback('');
+    useUntil=on?(until||performance.now()+8000):0;
+    if(on)useTimer=setTimeout(()=>{armUse(false);feedback('Timed out');},Math.max(0,useUntil-performance.now()));
     if(useButton){
       useButton.textContent=on?'Tap item ×':'Use / Equip';
       useButton.setAttribute('aria-pressed',String(on));
+      repeatButton.textContent=repeat?'Repeat ON ×':'Repeat';
+      repeatButton.setAttribute('aria-pressed',String(repeat));
     }
+  }
+  function inventoryTap(t,b){
+    const bag=openPanel==='B',once=bag&&useOnce,repeat=bag&&repeatUse,until=useUntil;
+    if(once)armUse(false);
+    const session=useSession;
+    wowHoldBridge.begin(t.identifier,t.clientX,t.clientY,b,once||repeat,bag?(msg)=>{
+      if(session!==useSession||openPanel!=='B')return;
+      if(once&&msg==='Drag canceled'&&performance.now()<until)armUse(true,false,until);
+      if(once||repeat||msg==='Click sent'||msg==='Release failed')feedback(msg);
+    }:null);
   }
   function switchPanel(key){
     armUse(false);
@@ -652,9 +673,7 @@
     if(path.includes(root)||path.some(el=>el instanceof Element&&el.matches('button,a,input,textarea,select,[contenteditable=true],[role=button],[role=dialog]')))return;
     const b=hitStream();
     if(b&&t.clientX>=b.left&&t.clientX<=b.right&&t.clientY>=b.top&&t.clientY<=b.bottom){
-      const once=useOnce&&openPanel==='B';
-      armUse(false);
-      wowHoldBridge.begin(t.identifier,t.clientX,t.clientY,b,once);
+      inventoryTap(t,b);
     }
   },{capture:true,passive:true});
   window.addEventListener('touchmove',ev=>{
@@ -1302,7 +1321,10 @@ if(!g.claimed){if(Math.hypot(x-g.startX,y-g.startY)<swipeThreshold()||(isWoW()&&
     const sh=root.attachShadow({mode:'open'});const css=make('style');css.textContent=`
       *{box-sizing:border-box;-webkit-user-select:none;user-select:none;-webkit-touch-callout:none;font-family:system-ui,sans-serif}button{-webkit-tap-highlight-color:transparent;touch-action:none;cursor:pointer}button svg{width:62%;height:62%;pointer-events:none;filter:drop-shadow(0 1px 1px #000)}
       :host(.wow-simple) .hud>.utility[aria-pressed=true]{outline:1.5px solid #e5edf3;outline-offset:2px;box-shadow:0 0 7px #dae7f495}
-      .use-once{position:absolute;left:calc(50% - 32px);top:max(5px,env(safe-area-inset-top));transform:translateX(-100%);min-height:42px;pointer-events:auto;border:1px solid #bac6ca88;background:#212930e8;color:white;font:600 13px system-ui;padding:0 12px;border-radius:14px}
+      .use-row{position:absolute;display:flex;gap:5px;right:max(18%,env(safe-area-inset-right));top:max(50px,calc(39% - 49px));pointer-events:auto}
+      .use-row[hidden],.use-result[hidden]{display:none!important}
+      .use-result{position:absolute;right:0;bottom:100%;white-space:nowrap;font:600 12px system-ui;color:white;background:#15252bea;padding:4px 8px;border-radius:8px;pointer-events:none}
+      .use-once{min-height:42px;pointer-events:auto;border:1px solid #bac6ca88;background:#212930e8;color:white;font:600 13px system-ui;padding:0 12px;border-radius:14px}
       .use-once[aria-pressed=true]{background:#31594f;border-color:#9ef4d8}
       .use-once[hidden]{display:none!important}
       .hold-ring{position:fixed;transform:translate(-50%,-50%) rotate(-90deg);width:64px;height:64px;z-index:30}
@@ -1479,10 +1501,16 @@ if(!g.claimed){if(Math.hypot(x-g.startX,y-g.startY)<swipeThreshold()||(isWoW()&&
     resume.className='resume-input';resume.setAttribute('aria-label','Resume controls');
     sh.append(resume);
     useButton=iconButton('grid','Use or equip next item',()=>armUse(!useOnce));
-    useButton.className='use-once';useButton.hidden=true;armUse(false);sh.append(useButton);
+    repeatButton=iconButton('grid','Repeat right-click while inventory is open',()=>{
+      armUse(false,!repeatUse);if(repeatUse)feedback('All stream taps right-click');
+    });
+    useResult=make('div','use-result');useResult.setAttribute('role','status');useResult.setAttribute('aria-label','Inventory input status');
+    const useRow=make('div','use-row');useRow.hidden=true;
+    useButton.className=repeatButton.className='use-once';useButton.hidden=true;
+    armUse(false);useRow.append(useButton,repeatButton,useResult);sh.append(useRow);
     const thumb=createThumbZones(hud,sh,sync,()=>{controls.thumbGuide.checked=false;});
     syncUtilities=()=>{
-      useButton.hidden=toolbarExpanded||openPanel!=='B'||!visible||edit||!panel?.hidden||!enabled||settings.wowHoldEnabled===false;
+      useRow.hidden=repeatButton.hidden=useButton.hidden=toolbarExpanded||openPanel!=='B'||!visible||edit||!panel?.hidden||!enabled||settings.wowHoldEnabled===false;
       thumb.render();
       bag.setAttribute('aria-pressed',String(openPanel==='B'));
       resume.hidden=toolbarExpanded||!openPanel||!visible||edit||!panel?.hidden||!enabled;
@@ -1503,7 +1531,7 @@ if(!g.claimed){if(Math.hypot(x-g.startX,y-g.startY)<swipeThreshold()||(isWoW()&&
     let toolbarExpanded=false;
     const toolbarToggle=iconButton('down','Show Cloud Touch toolbar',()=>{toolbarExpanded=!toolbarExpanded;syncToolbar();});
     toolbarToggle.classList.add('toolbar-toggle');
-    function syncToolbar(){if(toolbarExpanded)armUse(false);useButton.hidden=toolbarExpanded||openPanel!=='B'||!visible||edit||!panel?.hidden||!enabled||settings.wowHoldEnabled===false;setToolbarExpanded(bar,toolbarToggle,toolbarExpanded);resume.hidden=toolbarExpanded||!openPanel||!visible||edit||!panel?.hidden||!enabled;modeHint.hidden=visible||!panel.hidden||!toolbarExpanded;}
+    function syncToolbar(){if(toolbarExpanded)armUse(false);useRow.hidden=repeatButton.hidden=useButton.hidden=toolbarExpanded||openPanel!=='B'||!visible||edit||!panel?.hidden||!enabled||settings.wowHoldEnabled===false;setToolbarExpanded(bar,toolbarToggle,toolbarExpanded);resume.hidden=toolbarExpanded||!openPanel||!visible||edit||!panel?.hidden||!enabled;modeHint.hidden=visible||!panel.hidden||!toolbarExpanded;}
     const power=iconButton('power','Connect controller',()=>{toggle(!enabled);toolbarExpanded=false;sync();});
     const eye=iconButton('eye','Hide controls / native touch',()=>{reset();edit=false;visible=!visible;hud.hidden=!visible;hud.classList.remove('editing');panel.hidden=true;toolbarExpanded=false;sync();});
     const gear=iconButton('gear','Touch settings',()=>{reset('settings');panel.hidden=!panel.hidden;toolbarExpanded=false;sync();});
@@ -1595,7 +1623,7 @@ if(!g.claimed){if(Math.hypot(x-g.startX,y-g.startY)<swipeThreshold()||(isWoW()&&
     window.addEventListener('pagehide',leaving);
     window.addEventListener('pageshow',returning);
     bar.append(power,eye,gear);bar.append(toolbarToggle);sh.append(bar);
-    panel=make('div','panel');panel.hidden=true;const head=make('div','line');head.append(make('h2','','Touch controls · v1.1.239'),iconButton('close','Close settings',()=>{panel.hidden=true;sync();}));panel.append(head);status=make('div','status');panel.append(status);
+    panel=make('div','panel');panel.hidden=true;const head=make('div','line');head.append(make('h2','','Touch controls · v1.1.240'),iconButton('close','Close settings',()=>{panel.hidden=true;sync();}));panel.append(head);status=make('div','status');panel.append(status);
 
     const euiCopy=createEuiCopy(sh,sync);panel.append(euiCopy.start);
     const versionButton=action('Copy installed version',async()=>{
