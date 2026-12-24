@@ -113,5 +113,13 @@ h3{font-size:14px;color:#c9d6db;margin:10px 0}
 </details>
 <footer><a href="../">Multi-game companion</a></footer>
 </main>
+<script>
+if(navigator.standalone && (/iPhone|iPad|iPod/.test(navigator.userAgent)||navigator.platform==="MacIntel"&&navigator.maxTouchPoints>1)){
+ for(const link of document.querySelectorAll("a.play")){
+ const fallback=document.createElement("a");fallback.href=link.href;fallback.textContent="Open normally";link.after(fallback);
+ link.removeAttribute("target");link.href="x-safari-"+link.href;
+ }
+}
+</script>
 <script type="module" src="./home.mjs"></script>
 </body></html>
