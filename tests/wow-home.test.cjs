@@ -6,7 +6,7 @@ const read=file=>fs.readFileSync(path.join(dir,file),'utf8');
 const hash=s=>createHash('sha256').update(s).digest('hex');
 const source=read('Cloud-Touch-WoW.user.js');
 const info=(file,version,eui)=>({file,version,eui,sha256:hash(read(file))});
-const current=info('Cloud-Touch-WoW.user.js','1.1.237','v27');
+const current=info('Cloud-Touch-WoW.user.js','1.1.238','v28');
 const previous=info('releases/1.1.223.txt','1.1.223','v19');
 // Older Node CI versions need a raw DEFLATE adapter.
 try{new CompressionStream('deflate-raw');}catch{
@@ -63,8 +63,8 @@ async function boot(store={},corrupt=false){
 }
 test('WoW companion verifies, shares, rolls back and remembers only confirmed versions',async()=>{
  const store={},h=await boot(store),n=h.nodes;
- assert.equal(n.latest.textContent,'1.1.237');assert.equal(n.known.textContent,'Unknown');
- assert.equal(n.preset.textContent,'v27');assert.ok(!n.codes&&!n.opts&&!n.meter);
+ assert.equal(n.latest.textContent,'1.1.238');assert.equal(n.known.textContent,'Unknown');
+ assert.equal(n.preset.textContent,'v28');assert.ok(!n.codes&&!n.opts&&!n.meter);
  n.token.value='Cloud Touch WoW 1.1.223';n.confirm.onclick();assert.match(n.installed.textContent,/Update available/);
  await n.share.onclick();assert.equal(await h.shared().text(),source);assert.equal(n.after.hidden,false);
  assert.equal(n.known.textContent,'1.1.223');
@@ -170,4 +170,10 @@ test('v26 adds only the has-data rule to the meter',async()=>{
  const expected=await unpack(a.codes[2]);
  expected.data.addons.EllesmereUIDamageMeters.dm.visOnlyHasData=true;
  assert.deepEqual(structuredClone(await unpack(b.codes[2])),structuredClone(expected));
+});
+
+test('Compact v28 keeps the four v27 recovery strings intact',async()=>{
+ const {preset}=await layout;
+ const before=await preset(read('releases/1.1.237.txt'));
+ assert.deepEqual((await preset(source)).codes,before.codes);
 });
