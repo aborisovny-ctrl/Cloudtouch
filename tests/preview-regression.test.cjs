@@ -1586,16 +1586,16 @@ test('WoW toolbar leaves keyboard and paste to the native stream',()=>{
  assert.ok(byLabel('Touch settings')&&byLabel('Native mouse / touch mode'));
  assert.ok(!wowEdition.includes('streamTool('));
 });
-test('Compact v27 copy with four fallback codes',async()=>{
+test('Compact v28 copy with four fallback codes',async()=>{
  const {window,byLabel,fire}=mountedOverlay({},wowEdition),copies=[];
  window.navigator.clipboard={writeText:async c=>copies.push(c)};
  const click=async name=>{fire(byLabel(name),'click');await new Promise(r=>setImmediate(r));};
  const row=byLabel('Copy EUI part 1').parentElement;
  assert.equal(copies.length,0);await click('Copy EUI profile');
- assert.ok(row.hidden);assert.equal(copies.length,1);assert.equal(copies[0].length,5637);
+ assert.ok(row.hidden);assert.equal(copies.length,1);assert.equal(copies[0].length,5143);
  const parts=wowEdition.match(/!EUI_[a-zA-Z0-9()]+/g);
- // Digest of the verified 12-module v27 profile.
- assert.equal(require('node:crypto').createHash('sha256').update(copies[0]).digest('hex'),'85cb96c050a51de1ba6dde950d159c4523b75d4c3c1e186ee35905a12fe556c3');
+ // Digest of the verified 11-module v28 profile.
+ assert.equal(require('node:crypto').createHash('sha256').update(copies[0]).digest('hex'),'970212eabd910dc6afbeffc4ba7fbac733439d2587c334ed05821871ce683e86');
  await click('Split codes');assert.equal(row.hidden,false);
  for(let i=1;i<=4;i++)await click('Copy EUI part '+i);
  assert.deepEqual(copies.slice(1),parts);
