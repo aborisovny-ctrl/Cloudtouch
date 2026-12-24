@@ -6,7 +6,7 @@ const read=file=>fs.readFileSync(path.join(dir,file),'utf8');
 const hash=s=>createHash('sha256').update(s).digest('hex');
 const source=read('Cloud-Touch-WoW.user.js');
 const info=(file,version,eui)=>({file,version,eui,sha256:hash(read(file))});
-const current=info('Cloud-Touch-WoW.user.js','1.1.238','v28');
+const current=info('Cloud-Touch-WoW.user.js','1.1.239','v29');
 const previous=info('releases/1.1.223.txt','1.1.223','v19');
 // Older Node CI versions need a raw DEFLATE adapter.
 try{new CompressionStream('deflate-raw');}catch{
@@ -63,8 +63,8 @@ async function boot(store={},corrupt=false){
 }
 test('WoW companion verifies, shares, rolls back and remembers only confirmed versions',async()=>{
  const store={},h=await boot(store),n=h.nodes;
- assert.equal(n.latest.textContent,'1.1.238');assert.equal(n.known.textContent,'Unknown');
- assert.equal(n.preset.textContent,'v28');assert.ok(!n.codes&&!n.opts&&!n.meter);
+ assert.equal(n.latest.textContent,'1.1.239');assert.equal(n.known.textContent,'Unknown');
+ assert.equal(n.preset.textContent,'v29');assert.ok(!n.codes&&!n.opts&&!n.meter);
  n.token.value='Cloud Touch WoW 1.1.223';n.confirm.onclick();assert.match(n.installed.textContent,/Update available/);
  await n.share.onclick();assert.equal(await h.shared().text(),source);assert.equal(n.after.hidden,false);
  assert.equal(n.known.textContent,'1.1.223');
@@ -165,7 +165,7 @@ test('v24 disables only the EUI cursor ring in part 2',async()=>{
 
 test('v26 adds only the has-data rule to the meter',async()=>{
  const {preset,unpack}=await layout;
- const a=await preset(read('releases/1.1.235.txt')),b=await preset(source);
+ const a=await preset(read('releases/1.1.235.txt')),b=await preset(read('releases/1.1.236.txt'));
  assert.deepEqual(b.codes.map((v,i)=>v!==a.codes[i]),[false,false,true,false]);
  const expected=await unpack(a.codes[2]);
  expected.data.addons.EllesmereUIDamageMeters.dm.visOnlyHasData=true;
@@ -175,5 +175,11 @@ test('v26 adds only the has-data rule to the meter',async()=>{
 test('Compact v28 keeps the four v27 recovery strings intact',async()=>{
  const {preset}=await layout;
  const before=await preset(read('releases/1.1.237.txt'));
- assert.deepEqual((await preset(source)).codes,before.codes);
+ const v28=await preset(read('releases/1.1.238.txt'));
+ assert.deepEqual(v28.codes,before.codes);
+});
+test('v29 keeps the meter-enabled recovery codes intact',async()=>{
+ const {preset}=await layout;
+ const before=await preset(read('releases/1.1.238.txt')),after=await preset(source);
+ assert.deepEqual(after.codes,before.codes);
 });

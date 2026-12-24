@@ -1586,16 +1586,16 @@ test('WoW toolbar leaves keyboard and paste to the native stream',()=>{
  assert.ok(byLabel('Touch settings')&&byLabel('Native mouse / touch mode'));
  assert.ok(!wowEdition.includes('streamTool('));
 });
-test('Compact v28 copy with four fallback codes',async()=>{
+test('Compact v29 copy with four fallback codes',async()=>{
  const {window,byLabel,fire}=mountedOverlay({},wowEdition),copies=[];
  window.navigator.clipboard={writeText:async c=>copies.push(c)};
  const click=async name=>{fire(byLabel(name),'click');await new Promise(r=>setImmediate(r));};
  const row=byLabel('Copy EUI part 1').parentElement;
  assert.equal(copies.length,0);await click('Copy EUI profile');
- assert.ok(row.hidden);assert.equal(copies.length,1);assert.equal(copies[0].length,5143);
+ assert.ok(row.hidden);assert.equal(copies.length,1);assert.equal(copies[0].length,5136);
  const parts=wowEdition.match(/!EUI_[a-zA-Z0-9()]+/g);
- // Digest of the verified 11-module v28 profile.
- assert.equal(require('node:crypto').createHash('sha256').update(copies[0]).digest('hex'),'970212eabd910dc6afbeffc4ba7fbac733439d2587c334ed05821871ce683e86');
+ // Digest of the verified 11-module v29 profile.
+ assert.equal(require('node:crypto').createHash('sha256').update(copies[0]).digest('hex'),'3021042033056892d354bd15ae10b746d538fa99797603150513ea60d9f14436');
  await click('Split codes');assert.equal(row.hidden,false);
  for(let i=1;i<=4;i++)await click('Copy EUI part '+i);
  assert.deepEqual(copies.slice(1),parts);
@@ -1612,4 +1612,16 @@ test('Corner centers match measured portrait-free landscape stream',()=>{
   assert.ok(Math.abs(parseFloat(el.style.left)/s*666/640+60.4-x)<3);
   assert.ok(Math.abs((150+320*s-parseFloat(el.style.top))/s*666/640-bottom)<3);
  }
+});
+test('WoW guides expire without disabling taps and stay on during editing',()=>{
+ const {api,advance,byLabel,fire}=playWow();
+ const slot=byLabel('Direct slot 1');
+ api.settings.thumbGuide=true;
+ fire(byLabel('Touch settings'),'click');fire(byLabel('Close settings'),'click');
+ advance(9999);assert.equal(slot.textContent,'1');
+ advance(1);assert.equal(slot.textContent,'');assert.equal(slot.hidden,false);
+ assert.equal(api.settings.thumbGuide,false);
+ api.settings.thumbGuide=true;
+ fire(byLabel('Touch settings'),'click');fire(byLabel('Edit touch zones'),'click');
+ advance(12000);assert.equal(slot.textContent,'1');
 });
