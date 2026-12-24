@@ -1586,3 +1586,19 @@ test('WoW toolbar leaves keyboard and paste to the native stream',()=>{
  assert.ok(byLabel('Touch settings')&&byLabel('Native mouse / touch mode'));
  assert.ok(!wowEdition.includes('streamTool('));
 });
+test('Single v24 copy on tap with four unchanged fallback codes',async()=>{
+ const {window,byLabel,fire}=mountedOverlay({},wowEdition),copies=[];
+ window.navigator.clipboard={writeText:async c=>copies.push(c)};
+ const click=async name=>{fire(byLabel(name),'click');await new Promise(r=>setImmediate(r));};
+ const row=byLabel('Copy EUI part 1').parentElement;
+ assert.equal(copies.length,0);await click('Copy EUI profile');
+ assert.ok(row.hidden);assert.equal(copies.length,1);assert.equal(copies[0].length,6485);
+ const parts=wowEdition.match(/!EUI_[a-zA-Z0-9()]+/g);
+ // Digest of the verified 18-module v24 profile.
+ assert.equal(require('node:crypto').createHash('sha256').update(copies[0]).digest('hex'),'65548124c2c9d08292a7c4794cf192fbfb8e4f28d56e099d53b6f91d6707abcd');
+ await click('Split codes');assert.equal(row.hidden,false);
+ for(let i=1;i<=4;i++)await click('Copy EUI part '+i);
+ assert.deepEqual(copies.slice(1),parts);
+ window.navigator.clipboard.writeText=async()=>{throw Error()};
+ await click('Copy full profile again');assert.equal(byLabel('Manual EUI copy').value,copies[0]);
+});
