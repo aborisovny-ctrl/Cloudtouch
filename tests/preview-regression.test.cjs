@@ -1430,6 +1430,8 @@ test('WoW standalone inventory threshold and import code lengths',()=>{
    }
    return require('node:zlib').inflateRawSync(Buffer.from(bytes)).toString();
  });
+ assert.ok(!decoded.join('').includes('EllesmereUIDamageMeters'));
+ assert.ok(decoded.join('').includes('objectiveFontSizen13;'));
  assert.ok(decoded.every(s=>s.includes('partialImportT')&&s.includes('clients7:forever')));
  for(const field of ['sidebarVisibilitys5:never','customWidthn262;','thicknessn3;','fontScalen74;','groupButtonT','durationOffsetYn-12;','visibilitys6:always','overrideNumRowsn1;'])
    assert.ok(decoded.join('').includes(field),field);
@@ -1586,7 +1588,7 @@ test('WoW toolbar leaves keyboard and paste to the native stream',()=>{
  assert.ok(byLabel('Touch settings')&&byLabel('Native mouse / touch mode'));
  assert.ok(!wowEdition.includes('streamTool('));
 });
-test('Compact v29 copy with four fallback codes',async()=>{
+test('Compact v30 copy with four fallback codes',async()=>{
  const {window,byLabel,fire}=mountedOverlay({},wowEdition),copies=[];
  window.navigator.clipboard={writeText:async c=>copies.push(c)};
  const click=async name=>{fire(byLabel(name),'click');await new Promise(r=>setImmediate(r));};
@@ -1594,8 +1596,8 @@ test('Compact v29 copy with four fallback codes',async()=>{
  assert.equal(copies.length,0);await click('Copy EUI profile');
  assert.ok(row.hidden);assert.equal(copies.length,1);assert.equal(copies[0].length,5136);
  const parts=wowEdition.match(/!EUI_[a-zA-Z0-9()]+/g);
- // Digest of the verified 11-module v29 profile.
- assert.equal(require('node:crypto').createHash('sha256').update(copies[0]).digest('hex'),'3021042033056892d354bd15ae10b746d538fa99797603150513ea60d9f14436');
+ // Digest of the verified 11-module v30 profile.
+ assert.equal(require('node:crypto').createHash('sha256').update(copies[0]).digest('hex'),'08ab256a1d656a8cc8e777586db0c7ac9b5ebba17ffc39c0733d7a99fa63ff4f');
  await click('Split codes');assert.equal(row.hidden,false);
  for(let i=1;i<=4;i++)await click('Copy EUI part '+i);
  assert.deepEqual(copies.slice(1),parts);
@@ -1644,11 +1646,11 @@ test('Inventory drag preserves remaining one-shot time, repeat ends on resume',(
  assert.deepEqual(sent,[3,3,3,3]);assert.equal(repeat.getAttribute('aria-pressed'),'true');
  fire(byLabel('Resume controls'),'click');assert.equal(repeat.getAttribute('aria-pressed'),'false');
 });
-test('Safari settings copy four EUI finishing commands with manual fallback',async()=>{
+test('Safari settings copy three EUI finishing commands with manual fallback',async()=>{
  const {window,byLabel,fire}=mountedOverlay({},wowEdition);
  let copied;
  window.navigator.clipboard={writeText:async s=>{copied=s}};
- for(const [name,part] of [['Copy damage outline','damageMeters'],['Copy quest outline','questTracker'],['Copy world tooltip position','tooltipFixedPos'],['Copy left bag tooltip command','o.GetBagID']]){
+ for(const [name,part] of [['Copy quest outline','questTracker'],['Copy world tooltip position','tooltipFixedPos'],['Copy left bag tooltip command','o.GetBagID']]){
    fire(byLabel(name),'click');await new Promise(r=>setImmediate(r));
    assert.ok(copied.startsWith('/run ')&&copied.includes(part)&&copied.length<=255);
  }
