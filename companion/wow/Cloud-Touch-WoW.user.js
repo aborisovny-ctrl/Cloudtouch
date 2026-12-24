@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         Cloud Touch — WoW Forever
 // @namespace    local.cloudtouch.forever
-// @version      1.1.236
+// @version      1.1.237
 // @description  Touch controls and EUI setup for WoW Forever on GeForce NOW.
 // @match        https://play.geforcenow.com/*
 // @match        https://*.geforcenow.com/*
@@ -232,7 +232,7 @@
     return {setMouseObserver(fn){mouseObserver=typeof fn==='function'?fn:null;}};
   }
   const rtcProbe=installRtcProbe(window);
-  const version='1.1.236';
+  const version='1.1.237';
   const key='cloudtouch-wow-only-v1';
   const defaults = {screenTurnGain:1.65,thumbX:0,thumbY:0,thumbScale:.96,ctUtilities:true,size:1,opacity:.55,axisMode:'snapshot',positions:{},appearance:{},cameraMode:'screen',cameraOrigin:'floating',moveOrigin:'floating',sensitivity:2.2,swipeGain:2.2,swipeStop:35,swipeJitter:.7,deadzone:.06,curve:'linear',moveCurve:'linear',moveTravel:.34,invertX:false,invertY:false,isolateSticks:true,adaptiveCamera:true,lightweight:false,autoRunButton:true,leftHanded:false,fadeControls:false,verticalRatio:.8,wowSwipeThreshold:4,wowHoldMs:450,wowHoldEnabled:true,wowTargetControls:false,wowAbilityModifiers:false,wowModifierToggle:false,wowHoldTravel:12,wowMouseSlop:8,wowMoveSize:1,wowJumpSize:1,wowSteerRun:true,wowPrecision:true,wowHorizontalAssist:true,wowStrictCamera:false,wowInteract:true,wowInteractBinding:"2",wowLayoutPreset:"original",ctBar:true,ctNative:true,thumbDirect:true,zoneLayout:{},thumbKeys:{},thumbOff:{},thumbGuide:false,controlScales:{}};
   const phone={thumbScale:.96,thumbX:0,thumbY:0};
@@ -949,7 +949,7 @@ if(!g.claimed){if(Math.hypot(x-g.startX,y-g.startY)<swipeThreshold()||(isWoW()&&
     const fullProfile='!EUI_'+'Cj5X6nommq4xP1L0yUKEVhxotjclIVqdOLGY1x(LqsBlNmXVhuMXE)JYrMvquqMOrN(Om2K2wd5pw0ecAPZMSzvdoYWzDr0bY1BkdnoWn5r5qJ15ysYkgoWCDiaYsictV)8YeY0f2OOnpWi)SXgH7lZANKbhAAe4IaUBNn6(mTna3KPhO0ldwrWYEOkDjNX62)0ZRppeUrVRcD061)Sf190(giBrqpmDLfnPetZrxYtho80mByp7oaR8PE4OE4BzNGufnodp2qnlBpwAGk6iT(dETqAvE2Cebkzvpkd(HXNR3XzqODGvrE9vyeAZand51u3MSXzOGfyatB1WlS2Uv0lR)5DOZb03S91DUsPJ)l98qT3sd68vzal)AIpYnvEv3r9ZttSlATNO4bgp6GhHTfi5M0M4F1vCdtPpXDanOpuuHpBlJ8eytAslQKBO0FfEOk8WmLdQb)ZxmuNWFY)p92AqYYWyza6sbo6(JRAVIE0eF2feiI(3qpspQzlqUlT1pblsToOV(d9xqfCSHBsVU4dlvbxYboIuv3mDOOBycZHewlkCSPYUeQTUCod)QDDo0UTXv2FL9hi5WEZNMLSL3IDSxlMnLxfwcsMVqrYhjKl3C8)(fZGHqqqsowoTTKttIdagmZGPdivAuIQj1lUIjaqenzcgKGgGJ0MbVYqdb2pZb0QkPzfY5CoWCaTp4888Zp7YF5KFohj9oq4mytXHbCuKgJIAtWiRcMwzTvoVmbjHS5WF9X)Ef83a8Vm5FJp4badKCgnXqmmciXRMBWGEzZQB5swrkEgmFeTV13EbBUuYEyBRK1Kq98YAmG8MRlk5YPOLDKsbO8SoPMgPjv6Vxb)nejqpLo25ZM1XfVT6fYjyb8Dv4mdYKKN3JBZhgSPnpb02M31YOFDBE3pPn)pS5D(NLn)om5DTm5JZYp)ItpE0tXA)hw7PBXAprBT7)4w7bBjcpbCdRDN1T2d(AzTdaKAQ)p1Z(Fukw)nZQ3n8V6w957LvFW3qR(FeJpm7Txaj2d)7w0g3Zdu4IYUgTUvsmBtUWSkGZ2WslF7wA9Exc(4MR4XWULLy(gMC9io8RfIJ(AH44Vwio5RfIt)kG4qaXUoFfWCA2ybRAc3UO1VizlAhv0zBrfD2wuXqROGwU6E2bh9Yw2S74uBjS0wd0zlhxlaU)bB3FT)Udp94XISJCTBh5F(ES3AOGNTJC7W57iWnUZrzxWfFl0c9c3ulKaARfA3TLTxz9Fw0cFaudpRqkSTfJF(rM2zMj2(yWtYbS5Fpjbqpo1SNEhXemO7F4KbQ4I6Uc4KWUPDHzn1fvcjlm84xLF8LGeTLxEbaCZwMKDx1l8cu5uCFvQJrVaEoOk1HWKN7ku5)PqveHjfsciCa)XkRfehMPdsiXckGL0EE6fUaxzhLypONx4fhzsrKz((JMWacnUoEh8aEeNy2I3ZkQkwWAWZZf0)n1)q4SgL5uscwZvdPf8POLeq6yEsjPbTaYj6aKymuyVt0YgiqJ5ymv2rxmgu9CWpgwl9KsQIL1tqpgNvpfIguu1b2Zs1F9iAnvWdSquVamK0JoEcRuYpVmi8ae)tKd8HEG(KpneOgp(zI6g03XeKq6NnYrbeq9SJHzdfbHMusHbVLnraIujdQA2safxBFI5asmhAVqEN8fSxnJhcvzxKNoeesnMd5quOsdaCStaoeijG4sjaVUJBgMdW6sBqYw(lK(mM8bPJ9Lv4XzQsqBDugNv3WMuiafxk9hCAuXfGdKvf(Q1CuxtbG7gvGHCfZbXyM2DEvzrfha5iNdNj(d2YsbQI3u3kyLD5yOCeNVVUEbfCrodphe4HW9KmSErdRvSGxjiFMMgu9(m)iWzv87aJ2Fzkk5O77qoIxwrpOk2coixgwwVC6pLxVCY1)0BVyZqJz)ms3L8Q5IRjH1KLDOMDebUYpialJvqzdHzpHgqf)lzGzCzbzSLIAywZG4KOACmSSq5Y4l4OvDhOR0brtKhSvGvnFzHQfgoVms1XaAW1vDDd1QUURQA0nwNUua4gcPPB2wYjjzDSB4tLgs7RZx)v(wsCqlfxL8huBWtae0SIYsdqG)b4l7Jf8c0cZURPL3aecRSyEL2nhmJ7KQIvo4KVh(B6bi1ZfcPKgOEO5pA5n46fgUI1C805a0Q6koc1Z3u)5sEx9YwmKHkkBtR0PC79wEL7RM2nkYSAALm3jtiz8r1TlyGx4jlL)5UMgGaGbuMY(OMYYkYl3EgyjDvCfks3uw7hYbfOrOqfYL9s55TtYb6Vpb(oD13davJvFcEusrNCYewyDGLZtKRJr)sSQjY0hFBvAGXNGRcpNphE9jZQUHRZQUrwSA868AmXRZ5v8ww5hn5HxSDMyZeM)5ZV8xE)5Vk)WtFqjryLIRnfBJuwBD3cDARyb3sM(O7zG)b7uOdmBkgzECdip(IOnfh)fxcJU0nTWgWqZZe50MtrXrjl(DznAEqjegOHbbJQMtUtbOs3ElxaxC4QjEurxtj7EYl782IPWwdJCikrhw3wXXWGUiqPBbyVg1pRHmrEHOKVY(0ncHRBKREappyaShOlAe3lxjFoOy0L3Jmix)FDz1hgkL3yyTatzWVxFQkw5SMUCTlbvUmamy1NwlfoNnEKjS3u3wo9SXuhBx2(gwB1Q1hRwpb)DQy1vUbja8eQiKdl5TIvvH4lvn5tQRMk9XnwWeDhE1vYurkKC0PSR4Lahbr6A7Q1AU6cyG0fWeSLH2VxrO1Y)9MR5vRkU1H2yyoBpTeFPo9DYDz0OJDspe2eWn5YwoiHGou))ub(slXiJGgdL6dewacjM6GFiAzfLi6Mpz6MMGOpTHyEvRpigeiY84zivR)zSk2CWIfe3tMUyW6LGLQBkWEAW1xTtKJYd0sbgh(5Hepve9yIa7SRF1dsDsNAAUzEq(qj7MSHoJO0SHRGfdlihIiBm111fsWw3JQH(rwnbd(QZWaoH8WLxtHHFSISPUQ3tn99JXfHsxwXinaQNcJWmgn7TUr9it4vcQ8D0rL2wqNA9LunaAaNaa8namaaeyLnoy(Tz(6soJ8DsFqooXpiVM0hasctOlcXUzBpOpV06l6tR4SxtqmoR0tB3NuE)4K6R6jLmsWYzZ0wvq)WHVnoLOPSBRjpNV7NrwY7Oql5DuSL8ok1Uo1WVec8yQ0LGSoSuEI86Y3GG3mT(JylyZ5NXfC0bPx20fFCNvbbOtMUMucHH(vcDcc430Uhm7rvsUr6Eu5bDeY4E5CDwlN6qGB1Ny)m0HgJdOykZpEzjbTtb(6PTN13rhSb(i5mtN9sWtxUhl)GQ5ep(aCpy(tSEZh0RqJJ9PljB2te5PEzXcahawbnxzdpoCc4JqLlcbDpALJlSMrMIgcgi4uWsqQMo7nUDbhsH2cskYXydVSNmAtoM3WAzIAvpDdWdX17qd6za)YK9s0q1CMFSMZcC1CwaWzKdZrfLLGSNk7F)ZK31rbOhjE01mxYNjSeB(zTGAR1ZDWhN6EE32bkuzVkxAj98QlwPcqG93fIRkXCiJ0PSY6kowUfK285NpCup70xkbiqGJl9YvzFdoeGmv)zwh0kP8nRFz41mb2EHjWFSs2Axou8GzRJT987TI8FpOm)lMY3UtEt72xcCLT9pWpftLwzmZNWrcsHWKqb(TuZSK2dvUEU4U6Rx2rCzHwupuJ0qhlAP(GrA88PfIb131lHbJjssmYMGOPUH1O0t)ky93C6sb0jrSqV4(VWrG)qhW7teg3yyOw2uO0EJBOX3a8rfTsz0FC8L5)YWdpfOzJb3dNIjalTQfS7z77CciKqYfC5W7e)g(N06IqIl9exAyv8Yb7B7Vtmx35upIDi9GQkE7Z6sC13gH0ONxnv6dIFnC3GSRW3qtGTmZMP3T7q9w46rEgjj3EsHP01mZWTvsyk(CKbWxxjbaAGijBde3pRgh75ypR9KQIWdfph6qX(Q4PMCANm0VVK3jYBLYtvTTEz))gqEIU0SZbY6kNE8BIYZ8MOawWOxIa3z6cR)j2jGEZy5FqA9F1)hheHwJKsYyQxyFUKNRlHp6U4JWXdjGNXixCe176rdCsB9TVUzKXuhpPTUSeQ)om76Avo5bqxdNYTYezFYvkHW(7RRSKd)5ZbONdXUJ3i3NqAeZmFIjyxsEZ0aoXgWGENCrkvf9kOVpX6B98DtneFM7TRRXauPMwqP6nTGQl6uxzvZPOFb8UbuFi1mHI)4L13QYuQy9npeHq7k9PE7Op17tk(PrI2EWPRvgObsyQEGEP8qBzNek6BW103WRRkeJAHIvHgCPTXvwrZQL84EFf49nQYn0vzQlyTZ5IN7Ta4RSi9i085HSimWJFwZ(IIxyJJOmO5Z82NnA8HJJTBHVlNbb0EE4Yw6spxR1bEk3itLJcNHyJIntzVtiD4B1(54Sg2vhpTqaHQgZ5tPKdb1yQDbekTUMFnRQAOXt5ge9bOk5qIXThIMOt5DfZvDo3r(bHZh3zUnsFrqGUy7iBSgq2RqhzqzNvCVneKUiGUlKMp13sVXQfS70TLjb(kVwWkPbBytNACPfYyb9PMIKL9RRkmRpeumUtVPL1y(84p6838Q96KyFp69quFyzj2KQr2n36j(KeIruP35Xa1cIBne0DV25S9aNSRb0URtveVcXAErZ)B8gLCvtWCBTGEInuZnC)B2i1gbzbKe9tpIM6wXzCX11tHVo(UMc1OipadU6Wok7v0fEy9sfGP(gwBBrD7p10wpPd9DTV33NNBG(UdSmlIHlOhBsg6sRdAWu3hLkiPsVCYFssCOsbL2aqDYJvZ4bQZCt5ZGh1Xrkd2hXKkAttQG1mPcw3KYn65ytfKboD((zsf0BsrcK8Tzu9dJQalJk)elJk)TAubNgfGkQQ2k28IjukO6IKMJyJsbfXZd2RB4Y2o(tBDjMR7OIoo7PUYyZvkTj7QREgK6GsoF6tyDQ8JiBXbFUwI(wwIFQOBUrFvdVrEY2UTy438WB)i8w(Zo8g0)2sjbvw0jt)MIYKd)bIZOEnGAXK(PhQ6KJ5R7ZJIjrk466xcKeExx(QKZZPC9Z1vZKVQGeuAQGQamAJYmYnt0hz7zWE9gJhOJRh9iGm76P5d)IE9En13YBP5yOFErDl8ogW92Nsr1(sxCs0g(oPAdFO4kQipDv1szXwVNIiIghW09WtPHeQORvWPmZtOfyHADFnG7AyDI0lEL3jxBVAHefDbSzJ5Sfyxm03wWRKYu1ZNdoMkA7eBTIplXVJZ2e)UwIF3nf)(7N4)rBV7gY)D(kJJwHMOynAIsPin0sESJs3DCuMe8OhLpUyMSl2u86VnXlc0u8gSP4fa93sHj15GFOk(mLEApV)JYv6M((2SlCGLztjtGrX8CiX0pl5WsGlXg9HUF1BoX)6KVQ6XasP(KjiRtOUuukTinudeqz4aqbYqnvd9YHYbGlipFR6aXeTU51azeeWvl0JJOq3eMvKhGAp15CzT4u(mWbvj)gEjiWnhWqrWZrnLJkMnRyYYsX94UNtvMQUc)XFOO6066p0f3)8c6tRhYC4n65OYpKVSq1pwSXAuB5KdPVcNNWDMHrUOxM7PS7RxkmEOXyz2UoQNaYzmXKRraU0THqqqbe0AxqbgUam5YiGSwrbR8xw0u3sjNmPe6h)k(7H)n';
     const key='cloudtouch.eui.thumb26.lastCopy';
     const dock=make('section','eui-copy'),note=make('div'),row=make('div','fg-row');
-    dock.hidden=true;dock.setAttribute('aria-label','Right-thumb v26 codes');
+    dock.hidden=true;dock.setAttribute('aria-label','Right-thumb v27 codes');
     note.setAttribute('role','status');
     let last=0,busy=false;
     try{const n=Number(localStorage.getItem(key));if(Number.isInteger(n)&&n>=1&&n<=4)last=n;}catch{}
@@ -965,13 +965,13 @@ if(!g.claimed){if(Math.hypot(x-g.startX,y-g.startY)<swipeThreshold()||(isWoW()&&
           try{localStorage.setItem(key,String(n));}catch{}
           highlight();
         }
-        note.textContent=n?'Copied '+n+'/4 · Paste and activate in EUI':'Copied v26 · 5,637 characters. Paste once in EUI → Profiles → Import.';
+        note.textContent=n?'Copied '+n+'/4 · Paste and activate in EUI':'Compact v27 · Paste once in EUI. Check for 5,637 characters before Continue.';
       }catch{
         note.textContent='Select all and copy the code below.';
         manual.value=code;manual.hidden=false;manual.focus?.();manual.select?.();
       }finally{busy=false;}
     }
-    const start=action('Copy EUI compact · v26',()=>{
+    const start=action('Copy EUI compact · v27',()=>{
       if(profile!=='wow'||edit||busy)return;
       reset('eui-copy');panel.hidden=true;onOpen();dock.hidden=false;row.hidden=true;
       copyProfile(fullProfile);
@@ -1206,8 +1206,10 @@ if(!g.claimed){if(Math.hypot(x-g.startX,y-g.startY)<swipeThreshold()||(isWoW()&&
       for(const t of ['touchstart','touchmove','touchend','click','contextmenu'])el.addEventListener(t,e=>{if(e.cancelable)e.preventDefault();e.stopPropagation();},{passive:false});
       host.append(el);zones.push({el,i,x,y,w,h});
     }
-    for(let i=0;i<12;i++)zone(i,-246+(2.5-i%6)*76,90+(Math.floor(i/6)-.5)*76,76,76);
-    zone(12,-124,210,68,68);zone(13,-56,210,68,68);
+    // Measured icon pitch 65.5px vs 76px guide pitch at the default scale.
+    const fit=.862;
+    for(let i=0;i<12;i++)zone(i,4+fit*(-246+(2.5-i%6)*76),fit*(94+(Math.floor(i/6)-.5)*76),76,76);
+    zone(12,-104,182,68,68);zone(13,-36,182,68,68);
     function render(){
       if(draft&&!edit){draft=null;drag=null;tools.hidden=true;root.classList.remove('zones-open');}
       const active=!openPanel&&settings.ctNative&&settings.ctBar&&!edit&&enabled&&visible&&panel?.hidden&&!nativeSurfaceMode();
@@ -1223,7 +1225,24 @@ if(!g.claimed){if(Math.hypot(x-g.startX,y-g.startY)<swipeThreshold()||(isWoW()&&
         if(el.hidden)continue;
         const cx=innerWidth/2+680*s-(rect.left||0)+(x+wowNum('thumbX',0,-100,100))*scale;
         const cy=innerHeight/2-(rect.top||0)+320*s-(y+wowNum('thumbY',0,-100,100))*scale;
-        const cap=Math.min(size,...points.filter(o=>o.i!==i&&!o.el.hidden).map(o=>Math.hypot(x-o.x,y-o.y)));
+        // Keep the outer tap area. Split shared space halfway between neighbors.
+        const cap=size,r=size/2;
+        let poly=[[-r,-r],[r,-r],[r,r],[-r,r]];
+        for(const o of points){
+          if(o.i===i||o.el.hidden)continue;
+          const dx=o.x-x,dy=y-o.y,d2=dx*dx+dy*dy;
+          if(d2>=size*size||d2===0)continue;
+          const out=[];
+          for(let j=0;j<poly.length;j++){
+            const [u,v]=poly[j],[a,b]=poly[(j+1)%poly.length];
+            const m=u*dx+v*dy-d2/2,n=a*dx+b*dy-d2/2;
+            if(m<=0)out.push([u,v]);
+            if((m<=0)!==(n<=0))out.push([u+(a-u)*m/(m-n),v+(b-v)*m/(m-n)]);
+          }
+          poly=out;
+        }
+        el.style.clipPath='polygon('+poly.map(([u,v])=>((r+u)*scale)+'px '+((r+v)*scale)+'px').join(',')+')';
+        el.style.setProperty?.('--guide',Math.min(cap,i<12?52:44)*scale+'px');
         const diameter=cap*scale+'px';
         Object.assign(el.style,{left:cx+'px',top:cy+'px',width:diameter,height:diameter,borderRadius:'50%'});
         el.classList.toggle('guide',!!draft||!!settings.thumbGuide);
@@ -1292,7 +1311,8 @@ if(!g.claimed){if(Math.hypot(x-g.startX,y-g.startY)<swipeThreshold()||(isWoW()&&
       .pip-toggle[hidden]{display:none}
       .utility,.utility-shade,.utility-grid{position:absolute;pointer-events:auto}
       .thumb-zone{position:absolute;transform:translate(-50%,-50%);pointer-events:auto;touch-action:none;display:grid;place-items:center;z-index:2}
-      .thumb-zone.guide{background:#24465099;border:1px dashed white;color:white;font:600 13px system-ui}
+      .thumb-zone.guide{color:white;font:600 13px system-ui}
+      .thumb-zone.guide::before{content:"";position:absolute;inset:0;margin:auto;width:var(--guide);height:var(--guide);box-sizing:border-box;border-radius:50%;background:#24465099;border:1px dashed white;pointer-events:none;z-index:-1}
       .utility{padding:0;display:grid;place-items:center;border-radius:50%;border:1px solid #cfd2d5a6;background:#26292b99;transform:translate(-50%,-50%)}
       .utility:active,.utility[aria-expanded=true]{background:#606970de;border-color:#ffffff}
       .utility-shade{inset:0;touch-action:none;z-index:20}
@@ -1401,7 +1421,7 @@ if(!g.claimed){if(Math.hypot(x-g.startX,y-g.startY)<swipeThreshold()||(isWoW()&&
       :host(.zones-open) .runes,:host(.zones-open) .ctrl{display:none!important}
       :host(.zones-open) .hud{pointer-events:auto;touch-action:none}
       :host(.zones-open) .thumb-zone{touch-action:none}
-      .thumb-zone.guide.chosen{border:2px solid #a6eed8;background:#34645499}
+      .thumb-zone.guide.chosen::before{border:2px solid #a6eed8;background:#34645499}
     `;sh.append(css);hud=make('div','hud');sh.append(hud);allConfig.forEach(makeControl);
     function iconButton(icon,label,fn){const e=make('button','rune');e.type='button';setIcon(e,icon,label);
       let touch=null,lastTouch=-Infinity;
@@ -1564,7 +1584,7 @@ if(!g.claimed){if(Math.hypot(x-g.startX,y-g.startY)<swipeThreshold()||(isWoW()&&
     window.addEventListener('pagehide',leaving);
     window.addEventListener('pageshow',returning);
     bar.append(power,eye,gear);bar.append(toolbarToggle);sh.append(bar);
-    panel=make('div','panel');panel.hidden=true;const head=make('div','line');head.append(make('h2','','Touch controls · v1.1.236'),iconButton('close','Close settings',()=>{panel.hidden=true;sync();}));panel.append(head);status=make('div','status');panel.append(status);
+    panel=make('div','panel');panel.hidden=true;const head=make('div','line');head.append(make('h2','','Touch controls · v1.1.237'),iconButton('close','Close settings',()=>{panel.hidden=true;sync();}));panel.append(head);status=make('div','status');panel.append(status);
 
     const euiCopy=createEuiCopy(sh,sync);panel.append(euiCopy.start);
     const versionButton=action('Copy installed version',async()=>{
@@ -1583,7 +1603,7 @@ if(!g.claimed){if(Math.hypot(x-g.startX,y-g.startY)<swipeThreshold()||(isWoW()&&
     function group(label){
       const section=make('details');section.append(make('summary','',label));panel.append(section);return section;
     }
-    const thumbGroup=group('Right thumb v26');
+    const thumbGroup=group('Right thumb v27');
     thumbGroup.append(make('p','','Tap a slot to turn it on or off. Match bindings to WoW. Crossed-out slots pass touches through.'));
     check('Direct keys','thumbDirect',thumbGroup);
     check('Alignment guides','thumbGuide',thumbGroup);
