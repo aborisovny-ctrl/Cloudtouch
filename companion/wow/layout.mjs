@@ -105,8 +105,8 @@ export async function preset(source){
   check(Object.keys(mods).length===18);
   const frames=[];
   function add(id,name,module,pos,w,h,follow=[]){
-    const baseX=pos.relPoint==='TOPLEFT'?0:pos.relPoint==='TOPRIGHT'?1360:680;
-    const baseY=pos.relPoint==='BOTTOM'?640:0;
+    const baseX=pos.relPoint==='TOPLEFT'?0:['TOPRIGHT','BOTTOMRIGHT'].includes(pos.relPoint)?1360:680;
+    const baseY=pos.relPoint.startsWith('BOTTOM')?640:0;
     const x=baseX+pos.x+(pos.point==='TOPLEFT'?w/2:pos.point==='TOPRIGHT'?-w/2:0);
     const y=baseY-pos.y+(pos.point==='CENTER'?0:h/2);
     check([x,y,w,h].every(Number.isFinite)&&w>0&&h>0);
