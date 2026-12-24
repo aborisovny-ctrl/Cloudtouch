@@ -6,7 +6,7 @@ const read=file=>fs.readFileSync(path.join(dir,file),'utf8');
 const hash=s=>createHash('sha256').update(s).digest('hex');
 const source=read('Cloud-Touch-WoW.user.js');
 const info=(file,version,eui)=>({file,version,eui,sha256:hash(read(file))});
-const current=info('Cloud-Touch-WoW.user.js','1.1.241','v29');
+const current=info('Cloud-Touch-WoW.user.js','1.1.242','v30');
 const previous=info('releases/1.1.223.txt','1.1.223','v19');
 // Older Node CI versions need a raw DEFLATE adapter.
 try{new CompressionStream('deflate-raw');}catch{
@@ -19,7 +19,7 @@ test('EUI validates the stock profile and preserves all untouched parts',async()
  const {preset,generate,unpack}=await layout,model=await preset(source);
  const initial=await generate(model,{});
  assert.deepEqual(initial.map(c=>c.code),model.codes);
- assert.equal(model.frames.length,15);
+ assert.equal(model.frames.length,14);
  const codes=await generate(model,{chat:[18,8]});
  assert.deepEqual(codes.filter(c=>!c.id.startsWith('3')),initial.filter(c=>c.id!=='3'));
  const profiles=await Promise.all(codes.map(c=>unpack(c.code)));
@@ -35,7 +35,8 @@ test('Moved frames round trip through checked clipboard-sized codes',async()=>{
  assert.ok(codes.every(c=>c.code.length<2000));
  const profiles=await Promise.all(codes.map(c=>unpack(c.code)));
  const names=profiles.flatMap(p=>Object.keys(p.data.addons));
- assert.equal(names.length,18);assert.equal(new Set(names).size,18);
+ assert.equal(names.length,17);assert.equal(new Set(names).size,17);
+ assert.ok(!names.includes("EllesmereUIDamageMeters"));
  const addons=Object.assign({},...profiles.map(p=>p.data.addons));
  assert.equal(addons.EllesmereUIResourceBars.primary.unlockPos.x,-96);
  assert.equal(addons.EllesmereUIResourceBars.general.anchorX,-96);
@@ -63,8 +64,8 @@ async function boot(store={},corrupt=false){
 }
 test('WoW companion verifies, shares, rolls back and remembers only confirmed versions',async()=>{
  const store={},h=await boot(store),n=h.nodes;
- assert.equal(n.latest.textContent,'1.1.241');assert.equal(n.known.textContent,'Unknown');
- assert.equal(n.preset.textContent,'v29');assert.ok(!n.codes&&!n.opts&&!n.meter);
+ assert.equal(n.latest.textContent,'1.1.242');assert.equal(n.known.textContent,'Unknown');
+ assert.equal(n.preset.textContent,'v30');assert.ok(!n.codes&&!n.opts&&!n.meter);
  n.token.value='Cloud Touch WoW 1.1.223';n.confirm.onclick();assert.match(n.installed.textContent,/Update available/);
  await n.share.onclick();assert.equal(await h.shared().text(),source);assert.equal(n.after.hidden,false);
  assert.equal(n.known.textContent,'1.1.223');
@@ -145,7 +146,7 @@ test('Inventory v23 changes only swing, meter and target of target',async()=>{
 
 test('230 only offsets PiP artwork and adds a targeted damage outline command',async()=>{
  assert.equal(read('releases/1.1.230.txt'),read('releases/1.1.229.txt').replaceAll('1.1.229','1.1.230').replace('.pip-toggle svg{width:22px;height:22px}', '.pip-toggle svg{width:22px;height:22px;transform:translate(9px,-9px)}'));
- const cmd=source.match(/meterEdge:'([^']+)'/)[1];
+ const cmd=read('releases/1.1.241.txt').match(/meterEdge:'([^']+)'/)[1];
  assert.ok(cmd.length<=255&&cmd.includes('GetModuleFontEntry("damageMeters")')&&cmd.includes('folder="EllesmereUIDamageMeters"')&&cmd.endsWith('q.outline="thick"'));
 });
 
@@ -176,6 +177,6 @@ test('Compact v28 keeps the four v27 recovery strings intact',async()=>{
 });
 test('v29 keeps the meter-enabled recovery codes intact',async()=>{
  const {preset}=await layout;
- const before=await preset(read('releases/1.1.238.txt')),after=await preset(source);
+ const before=await preset(read('releases/1.1.238.txt')),after=await preset(read('releases/1.1.241.txt'));
  assert.deepEqual(after.codes,before.codes);
 });

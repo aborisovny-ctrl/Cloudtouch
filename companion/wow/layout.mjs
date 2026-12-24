@@ -102,7 +102,7 @@ export async function preset(source){
       const k=name.slice('EllesmereUI'.length);check(!mods[k]);owners[k]=i;mods[k]=v;
     }
   });
-  check(Object.keys(mods).length===18);
+  check(Object.keys(mods).length===(mods.DamageMeters?18:17));
   const frames=[];
   function add(id,name,module,pos,w,h,follow=[]){
     const baseX=pos.relPoint==='TOPLEFT'?0:['TOPRIGHT','BOTTOMRIGHT'].includes(pos.relPoint)?1360:680;
@@ -123,10 +123,10 @@ export async function preset(source){
     frames.push({id,name,part,pos,w,h,x,y,follow,paths});
   }
   const chat=mods.Chat.chat,qt=mods.QuestTracker.questTracker,mm=mods.Minimap.minimap;
-  const dm=mods.DamageMeters.dm.windows[1],xp=mods.DataBars.bars[1],uf=mods.UnitFrames;
+  const dm=mods.DamageMeters?.dm.windows[1],xp=mods.DataBars.bars[1],uf=mods.UnitFrames;
   add('chat','Chat','Chat',chat.chatPosition,chat.chatSize.w,chat.chatSize.h);
   add('xp','XP','DataBars',xp.savedPos,xp.length,xp.thickness);
-  add('meter','DPS','DamageMeters',dm.position,dm.width,dm.height);
+  if(dm)add('meter','DPS','DamageMeters',dm.position,dm.width,dm.height);
   add('quests','Quests','QuestTracker',qt.customPos,qt.customWidth,qt.customMaxHeight,[qt.position]);
   add('map','Map','Minimap',mm.position,mm.mapSize,mm.mapSize);
   const buffs=uf.playerAuraBars.defaultBuffs;
