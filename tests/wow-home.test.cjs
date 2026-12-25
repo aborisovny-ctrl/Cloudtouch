@@ -6,7 +6,7 @@ const read=file=>fs.readFileSync(path.join(dir,file),'utf8');
 const hash=s=>createHash('sha256').update(s).digest('hex');
 const source=read('Cloud-Touch-WoW.user.js');
 const info=(file,version,eui)=>({file,version,eui,sha256:hash(read(file))});
-const current=info('Cloud-Touch-WoW.user.js','1.1.248','v33');
+const current=info('Cloud-Touch-WoW.user.js','1.1.249','v34');
 const previous=info('releases/1.1.223.txt','1.1.223','v19');
 // Older Node CI versions need a raw DEFLATE adapter.
 try{new CompressionStream('deflate-raw');}catch{
@@ -64,8 +64,8 @@ async function boot(store={},corrupt=false){
 }
 test('WoW companion verifies, shares, rolls back and remembers only confirmed versions',async()=>{
  const store={},h=await boot(store),n=h.nodes;
- assert.equal(n.latest.textContent,'1.1.248');assert.equal(n.known.textContent,'Unknown');
- assert.equal(n.preset.textContent,'v33');assert.ok(!n.codes&&!n.opts&&!n.meter);
+ assert.equal(n.latest.textContent,'1.1.249');assert.equal(n.known.textContent,'Unknown');
+ assert.equal(n.preset.textContent,'v34');assert.ok(!n.codes&&!n.opts&&!n.meter);
  n.token.value='Cloud Touch WoW 1.1.223';n.confirm.onclick();assert.match(n.installed.textContent,/Update available/);
  await n.share.onclick();assert.equal(await h.shared().text(),source);assert.equal(n.after.hidden,false);
  assert.equal(n.known.textContent,'1.1.223');
@@ -182,6 +182,7 @@ test('v29 keeps the meter-enabled recovery codes intact',async()=>{
 });
 
 test('v32 compact and fallback hide selected frames and separate group and boss frames',async()=>{
+ const source=read('releases/1.1.248.txt');
  const {preset,unpack}=await layout;
  const fullCodec=await import('data:text/javascript;base64,'+Buffer.from(read('layout.mjs').replace('code.length<2000','code.length<10000')).toString('base64'));
  const compact=async s=>(await fullCodec.unpack('!EUI_'+s.split("const fullProfile='!EUI_'+'")[1].split("'")[0])).data.addons;
@@ -226,6 +227,7 @@ test('v32 FTA imports are small and alter only the quest tracker enabled flag',a
 });
 
 test('v33 XP-only import, compact and four recovery codes agree; every other setting remains intact',async()=>{
+ const source=read('releases/1.1.248.txt');
  const {preset,unpack}=await layout;
  const fullCodec=await import('data:text/javascript;base64,'+Buffer.from(read('layout.mjs').replace('code.length<2000','code.length<10000')).toString('base64'));
  const oldSource=read('releases/1.1.246.txt');
@@ -248,5 +250,39 @@ test('v33 XP-only import, compact and four recovery codes agree; every other set
  assert.deepEqual(normalized(mini.data.addons.EllesmereUIDataBars),normalized(full.data.addons.EllesmereUIDataBars));
  oldFull.data.addons.EllesmereUIDataBars=full.data.addons.EllesmereUIDataBars;
  assert.deepEqual(normalized(full),normalized(oldFull));
+ assert.ok(model.codes.every(c=>c.length<2000));
+});
+
+test('v34 updates only the approved layout fields and matches compact with recovery',async()=>{
+ const {preset,unpack}=await layout;
+ const eq=(a,b,k)=>assert.deepEqual(JSON.parse(JSON.stringify(a)),JSON.parse(JSON.stringify(b)),k);
+ const fullCodec=await import('data:text/javascript;base64,'+Buffer.from(read('layout.mjs').replace('code.length<2000','code.length<10000')).toString('base64'));
+ const compact=async s=>(await fullCodec.unpack('!EUI_'+s.split("const fullProfile='!EUI_'+'")[1].split("'")[0])).data.addons;
+ const before=await compact(read('releases/1.1.248.txt')),after=await compact(source);
+ const model=await preset(source);
+ const fallback=Object.assign({},...(await Promise.all(model.codes.map(unpack))).map(p=>p.data.addons));
+ assert.equal(fallback.EllesmereUIDataBars.bars[1].blocks[1].settings.mode,'xp');
+ assert.equal(fallback.EllesmereUIQuestTracker.questTracker.enabled,false);
+ for(const k of ['buffsPos','debuffsPos'])eq(fallback.EllesmereUIUnitFrames.playerAuraBars[k],after.EllesmereUIUnitFrames.playerAuraBars[k]);
+ for(const k of ['partyUnlockPos','unlockPos'])eq(fallback.EllesmereUIRaidFrames[k],after.EllesmereUIRaidFrames[k]);
+ for(const key of ['RepBar','QueueStatus'])eq(fallback.EllesmereUIActionBars.barPositions[key],after.EllesmereUIActionBars.barPositions[key]);
+ eq(fallback.EllesmereUIChat.chat.toastPosition,after.EllesmereUIChat.chat.toastPosition);
+ eq(fallback.EllesmereUIUnitFrames.positions.boss,after.EllesmereUIUnitFrames.positions.boss);
+ for(const k of Object.keys(before))if(!['EllesmereUIActionBars','EllesmereUIDataBars','EllesmereUIChat','EllesmereUIQuestTracker','EllesmereUIUnitFrames','EllesmereUIRaidFrames'].includes(k))eq(before[k],after[k],k);
+ const a=after.EllesmereUIActionBars,u=after.EllesmereUIUnitFrames;
+ assert.equal(a.barPositions.RepBar.y,-220);assert.equal(a.bars.RepBar.alwaysHidden,false);
+ assert.equal(a.barPositions.QueueStatus.x,-102);
+ assert.equal(after.EllesmereUIChat.chat.toastPosition.x,365);
+ assert.equal(after.EllesmereUIDataBars.bars[1].blocks[1].settings.mode,'xp');
+ assert.equal(after.EllesmereUIQuestTracker.questTracker.enabled,false);
+ assert.equal(after.EllesmereUIRaidFrames.partyUnlockPos.x,32);
+ assert.equal(after.EllesmereUIRaidFrames.unlockPos.x,186);
+ assert.equal(u.positions.boss.x,-410);
+ assert.equal(u.playerAuraBars.defaultBuffs.maxRows,2);
+ assert.equal(u.playerAuraBars.defaultDebuffs.maxRows,3);
+ for(const id of ['MainBar','Bar2','Bar3','StanceBar'])eq(a.barPositions[id],before.EllesmereUIActionBars.barPositions[id]);
+ for(const id of ['target','player','playerCastbar','targetCastbar'])eq(u.positions[id],before.EllesmereUIUnitFrames.positions[id]);
+ assert.ok(source.includes('shardTransferPos={centerX=-180,centerY=235}'));
+ assert.ok(source.includes('tooltipFixedPos={centerX=466,centerY=-15}'));
  assert.ok(model.codes.every(c=>c.length<2000));
 });

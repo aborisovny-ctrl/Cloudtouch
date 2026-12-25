@@ -1396,7 +1396,7 @@ test('WoW standalone saves separately, edits individual slots and suspends input
  if(byLabel('Connect controller'))fire(byLabel('Connect controller'),'click');
  const bag=byLabel('Toggle all bags'),one=byLabel('Direct slot 1'),two=byLabel('Direct slot 2');
  assert.ok(one.hidden&&!two.hidden);
- fire(bag,'click');assert.ok(two.hidden&&!api.screenActive());advance(90);
+ fire(bag,'click');assert.ok(two.hidden&&api.screenActive());advance(90);
  fire(bag,'click');assert.ok(one.hidden&&!two.hidden&&api.screenActive());
 });
 test('WoW standalone steers during auto-run, resumes forward and stops on tap',()=>{
@@ -1473,7 +1473,7 @@ test('WoW panel shortcuts pause zones and allow manual resync after a native clo
  const {api,fire,byLabel,advance}=playWow();
  for(const name of ['Character','Spellbook','Talents','World map','Quest log','Social','Inventory bags']){
    const toggle=()=>{fire(byLabel('Micro menu'),'click');fire(byLabel(name),'click');advance(100);};
-   toggle();assert.ok(!api.screenActive()&&byLabel('Direct slot 1').hidden);
+   toggle();assert.ok(api.screenActive()&&byLabel('Direct slot 1').hidden);
    assert.equal(api.wowRightEligible(),false);
    toggle();assert.ok(api.screenActive()&&!byLabel('Direct slot 1').hidden);
  }
@@ -1529,7 +1529,7 @@ test('Inventory releases held controls and clears all 14 zones through resize',(
  const check=hidden=>{
    for(const el of [jump,use,...Array.from({length:14},(_,i)=>byLabel('Direct slot '+(i+1)))])
      assert.equal(!!el.hidden,hidden,el.getAttribute('aria-label'));
-   assert.equal(api.screenActive(),!hidden);
+   assert.equal(api.screenActive(),true);
  };
  check(false);
  const down=()=>jump.events.pointerdown.forEach(f=>f({pointerId:22,button:0,preventDefault(){},stopPropagation(){}}));
@@ -1580,16 +1580,16 @@ test('WoW toolbar leaves keyboard and paste to the native stream',()=>{
  assert.ok(byLabel('Touch settings')&&byLabel('Native mouse / touch mode'));
  assert.ok(!wowEdition.includes('streamTool('));
 });
-test('Compact v33 copy with four fallback codes',async()=>{
+test('Compact v34 copy with four fallback codes',async()=>{
  const {window,byLabel,fire}=mountedOverlay({},wowEdition),copies=[];
  window.navigator.clipboard={writeText:async c=>copies.push(c)};
  const click=async name=>{fire(byLabel(name),'click');await new Promise(r=>setImmediate(r));};
  const row=byLabel('Copy EUI part 1').parentElement;
  assert.equal(copies.length,0);await click('Copy EUI profile');
- assert.ok(row.hidden);assert.equal(copies.length,1);assert.equal(copies[0].length,5708);
+ assert.ok(row.hidden);assert.equal(copies.length,1);assert.equal(copies[0].length,5760);
  const parts=wowEdition.match(/!EUI_[a-zA-Z0-9()]+/g);
- // Digest of the verified 13-module v32 profile.
- assert.equal(require('node:crypto').createHash('sha256').update(copies[0]).digest('hex'),'2bf574cd230b055f338a70e178b4905b98c4bb075847aa9ee7be257d5852be7b');
+ // Digest of the verified 13-module v34 profile.
+ assert.equal(require('node:crypto').createHash('sha256').update(copies[0]).digest('hex'),'8943ac3647c054496e66f2f99b603cdf43d96f5efdd59b95b3d3561e691ed80d');
  await click('Split codes');assert.equal(row.hidden,false);
  for(let i=1;i<=4;i++)await click('Copy EUI part '+i);
  assert.deepEqual(copies.slice(1),parts);
@@ -1795,7 +1795,7 @@ test('XP-only EUI copy exposes a short module-specific code and manual fallback'
  const {window,byLabel,fire}=mountedOverlay({},wowEdition);
  let copied='';window.navigator.clipboard={writeText:async c=>{copied=c}};
  fire(byLabel('Copy XP bar update'),'click');await new Promise(r=>setImmediate(r));
- assert.equal(copied.length,556);assert.match(copied,/^!EUI_/);
+ assert.equal(copied.length,557);assert.match(copied,/^!EUI_/);
  assert.equal(copied,'!EUI_'+wowEdition.split("const xpProfile='!EUI_'+'")[1].split("'")[0]);
  assert.ok(byLabel('Copy EUI part 1').parentElement.hidden);
 });
@@ -1838,4 +1838,63 @@ test('WoW auto-run follows visible joystick and mirrors left-handed geometry wit
  api.settings.leftHanded=true;emit('resize');
  assert.ok(x(move)-x(run)>(w(run)+w(move))/2);assert.ok(x(run)-w(run)/2>=0);
  api.settings.autoRunButton=false;emit('resize');assert.equal(run.hidden,true);
+});
+
+function wowCameraHarness(){
+ const h=playWow();
+ h.document.querySelectorAll=()=>[{getBoundingClientRect:()=>({left:0,top:0,right:500,bottom:300,width:500,height:300})}];
+ h.emit('resize');
+ return {...h,axis:()=>plain(h.api.read().find(Boolean).axes).slice(2)};
+}
+test('WoW swipes still rotate in all panels, preserve taps and survive native closes',()=>{
+ const {touch,advance,byLabel,fire,api,axis}=wowCameraHarness();
+ for(const label of ['Inventory bags','Character','Spellbook','Quest log','World map','Social','Talents']){
+  fire(byLabel('Micro menu'),'click');fire(byLabel(label),'click');advance(120);
+  assert.ok(api.screenActive());
+  assert.ok(byLabel('Direct slot 1').hidden);
+  assert.ok(!touch('touchstart',180,110).prevented);
+  assert.ok(!touch('touchmove',182,112).prevented);
+  assert.ok(!touch('touchend',182,112).prevented);
+  assert.deepEqual(axis(),[0,0]);
+  touch('touchstart',180,110);advance(20);
+  assert.ok(touch('touchmove',230,110).prevented);assert.ok(axis()[0]>0);
+  advance(20);assert.ok(touch('touchmove',230,70).prevented);assert.ok(axis()[1]<0);
+  touch('touchend',230,70);assert.deepEqual(axis(),[0,0]);
+  // A native window can close without a corresponding Cloud Touch shortcut.
+  touch('touchstart',100,100);advance(20);touch('touchmove',135,100);
+  assert.ok(axis()[0]>0);touch('touchcancel',135,100);assert.deepEqual(axis(),[0,0]);
+ }
+});
+test('WoW swipes recover from a missing touchend, including a reused identifier',()=>{
+ const {touch,advance,axis}=wowCameraHarness();
+ for(const id of [1,8,8]){
+  touch('touchstart',130,150,id);advance(16);
+  assert.ok(touch('touchmove',170,150,id).prevented);assert.ok(axis()[0]>0);
+ }
+ touch('touchend',170,150,8);assert.deepEqual(axis(),[0,0]);
+});
+test('WoW pointer-only swipes work without duplicating a paired touch gesture',()=>{
+ for(const pointerFirst of [true,false]){
+  const {touch,pointer,advance,axis,target}=wowCameraHarness();
+  if(pointerFirst)pointer('pointerdown',100,100,1,target);
+  touch('touchstart',100,100,4);
+  if(!pointerFirst)pointer('pointerdown',100,100,1,target);
+  advance(16);pointer('pointermove',140,100,1,target);assert.deepEqual(axis(),[0,0]);
+  touch('touchmove',140,100,4);assert.ok(axis()[0]>0);
+  pointer('pointerup',140,100,1,target);touch('touchend',140,100,4);assert.deepEqual(axis(),[0,0]);
+  pointer('pointerdown',160,100,2,target);advance(16);
+  assert.ok(pointer('pointermove',160,150,2,target).prevented);assert.ok(axis()[1]>0);
+  pointer('pointercancel',160,150,2,target);assert.deepEqual(axis(),[0,0]);
+ }
+});
+test('WoW micro menu dismisses without consuming swipe; explicit right click remains exclusive',()=>{
+ const {touch,advance,byLabel,fire,api,axis}=wowCameraHarness();
+ const shade=byLabel('Inventory bags').parentElement.parentElement;
+ fire(byLabel('Micro menu'),'click');assert.equal(shade.hidden,false);
+ touch('touchstart',200,120);assert.equal(shade.hidden,true);advance(16);
+ assert.ok(touch('touchmove',260,120).prevented);assert.ok(axis()[0]>0);
+ touch('touchend',260,120);
+ api.armUse(true);touch('touchstart',200,120);advance(16);
+ assert.ok(!touch('touchmove',260,120).prevented);assert.deepEqual(axis(),[0,0]);
+ touch('touchend',260,120);api.armUse(false);
 });
