@@ -6,7 +6,7 @@ const read=file=>fs.readFileSync(path.join(dir,file),'utf8');
 const hash=s=>createHash('sha256').update(s).digest('hex');
 const source=read('Cloud-Touch-WoW.user.js');
 const info=(file,version,eui)=>({file,version,eui,sha256:hash(read(file))});
-const current=info('Cloud-Touch-WoW.user.js','1.1.246','v32');
+const current=info('Cloud-Touch-WoW.user.js','1.1.247','v33');
 const previous=info('releases/1.1.223.txt','1.1.223','v19');
 // Older Node CI versions need a raw DEFLATE adapter.
 try{new CompressionStream('deflate-raw');}catch{
@@ -64,8 +64,8 @@ async function boot(store={},corrupt=false){
 }
 test('WoW companion verifies, shares, rolls back and remembers only confirmed versions',async()=>{
  const store={},h=await boot(store),n=h.nodes;
- assert.equal(n.latest.textContent,'1.1.246');assert.equal(n.known.textContent,'Unknown');
- assert.equal(n.preset.textContent,'v32');assert.ok(!n.codes&&!n.opts&&!n.meter);
+ assert.equal(n.latest.textContent,'1.1.247');assert.equal(n.known.textContent,'Unknown');
+ assert.equal(n.preset.textContent,'v33');assert.ok(!n.codes&&!n.opts&&!n.meter);
  n.token.value='Cloud Touch WoW 1.1.223';n.confirm.onclick();assert.match(n.installed.textContent,/Update available/);
  await n.share.onclick();assert.equal(await h.shared().text(),source);assert.equal(n.after.hidden,false);
  assert.equal(n.known.textContent,'1.1.223');
@@ -223,4 +223,30 @@ test('v32 FTA imports are small and alter only the quest tracker enabled flag',a
  assert.equal(off.enabled,false);assert.equal(on.enabled,true);
  assert.deepEqual({...off,enabled:true},{...on});
  assert.equal(on.customWidth,original.questTracker.customWidth);
+});
+
+test('v33 XP-only import, compact and four recovery codes agree; every other setting remains intact',async()=>{
+ const {preset,unpack}=await layout;
+ const fullCodec=await import('data:text/javascript;base64,'+Buffer.from(read('layout.mjs').replace('code.length<2000','code.length<10000')).toString('base64'));
+ const oldSource=read('releases/1.1.246.txt');
+ const decodeNamed=(s,name)=>fullCodec.unpack('!EUI_'+s.split("const "+name+"='!EUI_'+'")[1].split("'")[0]);
+ const oldModel=await preset(oldSource),model=await preset(source);
+ const before=await Promise.all(oldModel.codes.map(unpack)),after=await Promise.all(model.codes.map(unpack));
+ const bar=after[1].data.addons.EllesmereUIDataBars.bars[1];
+ const normalized=x=>JSON.parse(JSON.stringify(x));
+ assert.equal(bar.orientation,'V');assert.equal(bar.thickness,240);assert.equal(bar.length,44);
+ assert.equal(bar.fontScale,130);assert.equal(bar.blocks[1].settings.textFormat,'plain');
+ assert.equal(bar.blocks[1].settings.textDisplay||'percentage','percentage');
+ assert.equal(bar.savedPos.y,-170);assert.equal(bar.visibility,'always');
+ const xp=model.frames.find(f=>f.id==='xp');assert.deepEqual([xp.w,xp.h,xp.x,xp.y],[240,44,152,192]);
+ for(let i of [0,2,3])assert.equal(model.codes[i],oldModel.codes[i]);
+ before[1].data.addons.EllesmereUIDataBars=after[1].data.addons.EllesmereUIDataBars;
+ assert.deepEqual(normalized(after),normalized(before));
+ const oldFull=await decodeNamed(oldSource,'fullProfile'),full=await decodeNamed(source,'fullProfile');
+ const mini=await decodeNamed(source,'xpProfile');
+ assert.deepEqual(Object.keys(mini.data.addons),['EllesmereUIDataBars']);assert.equal(mini.data.partialImport,true);
+ assert.deepEqual(normalized(mini.data.addons.EllesmereUIDataBars),normalized(full.data.addons.EllesmereUIDataBars));
+ oldFull.data.addons.EllesmereUIDataBars=full.data.addons.EllesmereUIDataBars;
+ assert.deepEqual(normalized(full),normalized(oldFull));
+ assert.ok(model.codes.every(c=>c.length<2000));
 });
