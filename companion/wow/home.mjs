@@ -1,188 +1,50 @@
-import {verify,preset,generate,place} from './layout.mjs';
 const $=id=>document.getElementById(id);
-const name='Cloud-Touch-WoW.user.js',key='cloudtouch.wow.manager.1';
-let state={};
-try{state=JSON.parse(localStorage.getItem(key)||'{}')||{};}catch{}
-function save(){
-  try{localStorage.setItem(key,JSON.stringify(state));}
-  catch{$('storage').textContent='Storage unavailable. Changes will last for this session only.';}
+const name='Cloud-Touch-WoW.user.js';
+const safari='https://play.geforcenow.com/';
+let file,url;
+const launch=$('launch');
+if(navigator.standalone&&(/iPhone|iPad|iPod/.test(navigator.userAgent)||navigator.platform==='MacIntel'&&navigator.maxTouchPoints>1)){
+  launch.href='x-safari-'+safari;
+  launch.removeAttribute('target');
 }
-let releases=[],current,serial=0,downloadId=0,url,file,model,draft={},applied={},busy=false;
-function versionInfo(){
-  $('known').textContent=state.version||'Unknown';
-  if(!current)return;
-  $('latest').textContent=current.version;$('preset').textContent=current.eui;
-  const diff=state.version&&current.version.split('.').map((n,i)=>Number(n)-Number(state.version.split('.')[i])).find(Boolean);
-  $('installed').textContent=!state.version?'Confirm your installed version below.':!diff?'Up to date':diff>0?'Update available':'Your confirmed build is newer.';
-}
-function confirmVersion(v){
-  if(!v){$('feedback').textContent='Enter a version such as 1.1.224.';return;}
-  state.version=v;save();versionInfo();$('feedback').textContent='Confirmed '+v+' on this device.';
-}
-$('confirm').onclick=()=>confirmVersion($('token').value.trim().match(/^(?:Cloud Touch WoW )?(\d{1,5}\.\d{1,5}\.\d{1,5})$/)?.[1]);
-$('local').onchange=async e=>{
-  const chosen=e.target.files[0];if(!chosen)return;
-  try{
-    const header=await chosen.slice(0,4096).text();
-    const v=header.match(/^\/\/\s*@version\s+([0-9]+\.[0-9]+\.[0-9]+)\s*$/m)?.[1];
-    if(!v||!/^\/\/\s*@namespace\s+local\.cloudtouch\.forever\s*$/m.test(header))throw Error();
-    const known=releases.find(r=>r.version===v);
-    if(known)await verify(await chosen.arrayBuffer(),known);
-    $('token').value=v;confirmVersion(v);
-  }catch{$('feedback').textContent='Could not confirm this file. Choose an unmodified Cloud Touch WoW userscript.';}
+$('update').onclick=()=>{
+  const next=new URL(location.href);
+  next.searchParams.set('update',String(Date.now()));
+  location.replace(next.href);
+};
+$('share').onclick=async()=>{
+  if(!file)return;
+  try{await navigator.share({files:[file]});}
+  catch(e){if(e.name!=='AbortError')$('status').textContent='Save unavailable. Use Download script.';}
 };
 async function fetchFile(path){
-  const r=await fetch('./'+path,{cache:'no-store'});
-  if(!r.ok)throw Error('Release unavailable');return r;
+  const response=await fetch('./'+path,{cache:'no-store'});
+  if(!response.ok)throw Error('Release unavailable');
+  return response;
 }
-function clearFile(){
-  downloadId++;file=null;
-  if(url)URL.revokeObjectURL(url);url=null;
-  $('download').hidden=$('share').hidden=$('after').hidden=true;
-  $('download').removeAttribute('href');
-}
-async function fetchScript(r){
-  const bytes=await (await fetchFile(r.file)).arrayBuffer();
-  return {bytes,source:await verify(bytes,r)};
-}
-async function offer(r,verified){
-  clearFile();const id=downloadId;
-  $('integrity').textContent='Checking file…';
+async function check(){
+  $('download').hidden=$('share').hidden=true;
   try{
-    const {bytes}=verified||await fetchScript(r);
-    if(id!==downloadId)return;
-    const rollback=r.version!==current.version;
-    $('integrity').textContent='✓ SHA-256 verified · '+r.version+(rollback?' · Older build uses '+r.eui+'. Your in-game EUI remains unchanged. Check item positions.':'');
+    const {current}=await (await fetchFile('versions.json')).json();
+    if(current?.file!==name||!/^\d+\.\d+\.\d+$/.test(current.version)||!(/^[a-f0-9]{64}$/.test(current.sha256)))throw Error('Invalid release');
+    const bytes=await (await fetchFile(name)).arrayBuffer();
+    const hash=Array.from(new Uint8Array(await crypto.subtle.digest('SHA-256',bytes)),v=>v.toString(16).padStart(2,'0')).join('');
+    const source=new TextDecoder().decode(bytes);
+    if(hash!==current.sha256||source.match(/^\/\/\s*@version\s+(\d+\.\d+\.\d+)\s*$/m)?.[1]!==current.version||!/^\/\/\s*@namespace\s+local\.cloudtouch\.forever\s*$/m.test(source))throw Error('Invalid script');
+    $('latest').textContent=current.version;
+    $('status').textContent='Verified download';
+    if(url)URL.revokeObjectURL(url);
     url=URL.createObjectURL(new Blob([bytes],{type:'application/octet-stream'}));
     $('download').href=url;$('download').hidden=false;
-    $('download').textContent=(rollback?'Download rollback ':'Download controller ')+r.version;
     for(const type of ['text/javascript','text/plain']){
       try{
         const candidate=new File([bytes],name,{type});
-        if(navigator.share&&navigator.canShare?.({files:[candidate]})){
-          file=candidate;$('share').hidden=false;break;
-        }
+        if(navigator.share&&navigator.canShare?.({files:[candidate]})){file=candidate;$('share').hidden=false;break;}
       }catch{}
     }
-  }catch{if(id===downloadId)$('integrity').textContent='Verification failed. File blocked. Check again.';}
-}
-$('release').onchange=()=>offer(releases[$('release').selectedIndex]);
-$('download').onclick=()=>{if(url)$('after').hidden=false;};
-$('share').onclick=async()=>{
-  const selected=file;if(!selected)return;
-  try{await navigator.share({files:[selected]});if(selected===file)$('after').hidden=false;}
-  catch(e){if(e.name!=='AbortError')$('installStatus').textContent='Use Download and move the file to your Userscripts folder.';}
-};
-const nodes=new Map();
-function selected(){return model.frames.find(f=>f.id===$('frame').value);}
-function position(f,layout){const [dx,dy]=layout[f.id]||[0,0];return [f.x+dx,f.y+dy];}
-function paint(){
-  $('basis').textContent=state.last?'Last confirmed layout':'Stock layout';
-  for(const f of model.frames){
-    const [x,y]=position(f,draft),[bx,by]=position(f,state.last||{});
-    const [a,b]=nodes.get(f.id);
-    for(const [node,cx,cy] of [[a,bx,by],[b,x,y]]){
-      node.style.left=cx/13.6+'%';node.style.top=cy/6.4+'%';
-    }
-    b.classList.toggle('active',f===selected());b.classList.toggle('changed',x!==bx||y!==by);
-    if(f===selected()){$('x').value=x;$('y').value=y;}
-  }
-  const count=model.frames.filter(f=>String(draft[f.id]||[0,0])!==String(applied[f.id]||[0,0])).length;
-  if(count){$('exports').replaceChildren();$('customText').hidden=true;}
-  $('editState').textContent=count?count+' unsaved frame changes. Save to export changes.':'Ready to edit.';
-}
-function move(f,x,y){
-  if(busy||![x,y].every(Number.isFinite))return;
-  draft[f.id]=place(f,x,y);paint();
-}
-function buildEditor(){
-  nodes.clear();
-  for(const k of ['before','draft','frame'])$(k).replaceChildren();
-  for(const f of model.frames){
-    $('frame').add(new Option(f.name,f.id));
-    const twins=['before','draft'].map(id=>{
-      const el=document.createElement('span');el.dataset.key=f.id;el.textContent=f.id==='StanceBar'?'S':f.name;
-      el.style.width=f.w/13.6+'%';el.style.height=Math.max(f.h/6.4,4)+'%';$(id).append(el);return el;
-    });
-    nodes.set(f.id,twins);
-    const el=twins[1];let drag;
-    el.onpointerdown=e=>{
-      if(busy||e.button!==0||drag)return;e.preventDefault();
-      $('frame').value=f.id;paint();const [x,y]=position(f,draft);
-      drag={x,y,id:e.pointerId,left:e.clientX,top:e.clientY};el.setPointerCapture(e.pointerId);
-    };
-    el.onpointermove=e=>{
-      if(!drag||drag.id!==e.pointerId)return;
-      const r=$('draft').getBoundingClientRect();
-      move(f,drag.x+(e.clientX-drag.left)*1360/r.width,drag.y+(e.clientY-drag.top)*640/r.height);
-    };
-    el.onlostpointercapture=el.onpointerup=el.onpointercancel=e=>{if(drag?.id===e.pointerId)drag=null;};
-  }
-  $('frame').value=model.frames[0].id;$('editor').hidden=false;paint();
-}
-$('frame').onchange=paint;
-$('x').onchange=$('y').onchange=()=>move(selected(),$('x').valueAsNumber,$('y').valueAsNumber);
-$('undo').onclick=()=>{if(!busy){delete draft[selected().id];paint();}};
-$('reset').onclick=()=>{if(!busy){draft={};paint();}};
-$('apply').onclick=async()=>{
-  if(busy)return;
-  busy=true;$('apply').disabled=true;$('editState').textContent='Checking generated codes…';
-  try{
-    const next=await generate(model,draft);
-    const custom=next.filter(c=>!model.codes.includes(c.code));
-    applied={...draft};state.applied=applied;state.grouping=model.grouping;
-    save();paint();
-    $('exports').replaceChildren();$('customText').hidden=true;
-    for(const c of custom){
-      const button=document.createElement('button');
-      button.textContent='Copy custom part '+c.id;
-      button.onclick=async()=>{
-        try{await navigator.clipboard.writeText(c.code);$('editState').textContent='Copied custom part '+c.id;}
-        catch{const area=$('customText');area.value=c.code;area.hidden=false;area.focus();area.select();}
-      };
-      $('exports').append(button);
-    }
-    $('editState').textContent=custom.length?'Custom layout saved.':'Stock layout saved. Use the in-game preset.';
-  }catch{$('editState').textContent='Unable to validate these positions. Check your edits and retry.';}
-  finally{busy=false;$('apply').disabled=false;}
-};
-async function check(){
-  if(busy)return;
-  const id=++serial;clearFile();current=null;releases=[];
-  $('installed').textContent='Checking releases…';$('release').disabled=true;
-  $('editor').hidden=true;$('exports').replaceChildren();$('customText').hidden=true;
-  $('checkState').textContent='Checking release manifest…';$('integrity').textContent='';
-  $('builderStatus').textContent='';
-  $('known').textContent=state.version||'Unknown';$('latest').textContent='…';$('preset').textContent='—';
-  try{
-    const catalog=await (await fetchFile('versions.json')).json();
-    const latest=await fetchScript(catalog.current);
-    if(id!==serial)return;
-    current=catalog.current;releases=[current,...catalog.older];
-    $('release').replaceChildren();
-    for(const r of releases)$('release').add(new Option(r.version+(r===current?' · Latest':' · Rollback'),r.version));
-    $('release').disabled=false;versionInfo();
-    $('checkState').textContent='Checked '+new Date().toLocaleTimeString([], {hour:'2-digit',minute:'2-digit'});
-    await offer(current,latest);
-    const next=await preset(latest.source);
-    const moduleSet=g=>g?.split(/[|,]/).filter(v=>v&&v!=="EllesmereUIDamageMeters").sort().join(',');
-    if(state.grouping && moduleSet(state.grouping)===moduleSet(next.grouping) && state.grouping!==next.grouping){
-      state.grouping=next.grouping;delete state.applied?.meter;delete state.last;save();
-    }
-    const layout=state.grouping===next.grouping?state.applied||{}:{};
-    if(Object.keys(layout).length)await generate(next,layout);
-    if(id!==serial)return;
-    if(state.grouping!==next.grouping)delete state.last;
-    model=next;applied=layout;draft={...layout};
-    buildEditor();
   }catch{
-    if(id!==serial)return;
-    if(!current){
-      $('installed').textContent='Update check failed. Open Install or roll back to retry.';
-      $('checkState').textContent='Release unavailable or checksum mismatch. Download blocked.';
-    }
-    $('builderStatus').textContent='Layout editor unavailable. Check again in Safari.';
+    $('latest').textContent='Unavailable';
+    $('status').textContent='Release check failed. Tap Update app to retry.';
   }
 }
-$('retry').onclick=check;
 check();

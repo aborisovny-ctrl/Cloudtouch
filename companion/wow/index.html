@@ -3,109 +3,37 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
-<meta name="theme-color" content="#15191e">
+<meta name="theme-color" content="#171d21">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <link rel="manifest" href="./manifest.webmanifest">
 <link rel="apple-touch-icon" href="../icon-192.png">
 <title>Cloud Touch · WoW Forever</title>
 <style>
-*{box-sizing:border-box}body{margin:0;background:radial-gradient(ellipse at top right,#29333b,transparent 62%),#15191e;color:#eef2f4;font:16px/1.5 system-ui;min-height:100vh}
-main{max-width:720px;margin:auto;padding:max(26px,env(safe-area-inset-top)) max(22px,env(safe-area-inset-right)) max(40px,env(safe-area-inset-bottom)) max(22px,env(safe-area-inset-left))}
-header,.row{display:flex;align-items:center;gap:12px}header{font-weight:600}img{border-radius:12px}small{margin-left:auto;color:#bac8d2;font-weight:400}
-h1{font-size:clamp(32px,7vw,44px);letter-spacing:-.04em;margin:32px 0 0}h2{font-size:19px;margin:0}p,li{color:#c0cad1;font-size:15px}p{margin:6px 0 18px}
-section,details{border-top:1px solid #ffffff26;padding:21px 0}summary{font-weight:600;cursor:pointer}
-a{color:#d9e6ef}.btn,button{background:#343e47;color:#f4f6f8;text-decoration:none;font:600 15px system-ui;display:block;text-align:center;border:1px solid #ffffff26;border-radius:15px;padding:15px 10px;cursor:pointer}
-.btn{margin-bottom:12px}.play{background:#e1e9ed;color:#192126}.row>*{flex:1}
-button:active,.btn:active{transform:scale(.98)}button:disabled{opacity:.5}button.selected{border-color:#c7e1ef;background:#445c69}
-ol{padding-left:22px}li{margin:10px 0}#status{margin:12px 0 0}textarea{width:100%;margin-top:10px;font-size:16px}footer{font-size:14px}
-#share{width:100%;margin-bottom:10px}button[hidden]{display:none}input{display:block;max-width:100%;font:inherit;margin:10px 0}input[type=text]{width:100%;padding:12px;border-radius:10px;color:inherit;background:#27323b;border:1px solid #62717c}#installed{color:#c6eadf}#codes{gap:6px}#codes button{padding-inline:5px}
-[hidden]{display:none!important}summary{font-size:17px}summary+*{margin-top:14px}button,.btn{min-height:44px}label{display:block;margin:14px 0;font-size:14px;color:#c4d1d7}
-select,input[type=number]{width:100%;padding:11px;background:#26323b;border:1px solid #50606c;border-radius:10px;font-size:16px;color:#fff;margin:5px 0}
-.stats{display:grid;grid-template-columns:1.25fr 1fr 1fr;font-size:13px;color:#b6c6cf;gap:8px;margin:18px 0 12px}
-.stats div{border-top:1px solid #46525b;padding-top:10px}.stats strong{display:block;font-size:18px;color:#edf5f8;font-variant-numeric:tabular-nums}
-#retry,#confirm{padding:10px 14px;font-size:14px}#integrity,#status,#editState{color:#a7e4d1}#storage{color:#fac58d}
-#apply{width:100%}
-h3{font-size:14px;color:#c9d6db;margin:10px 0}
-.stage{position:relative;width:100%;aspect-ratio:1360/640;border-radius:10px;overflow:hidden;isolation:isolate;container-type:inline-size;background:radial-gradient(ellipse at center,#324d46,#182a2f);box-shadow:inset 0 0 0 1px #ffffff25}
-.stage span{position:absolute;transform:translate(-50%,-50%);border:1px solid #bfcbd38c;border-radius:4px;background:#485967cf;color:white;display:grid;place-items:center;font-size:clamp(8px,2.4cqw,14px);line-height:1;user-select:none;-webkit-user-select:none}
-.stage span[data-key=map],.stage span[data-key=StanceBar]{border-radius:50%}
-.stage span[data-key=MainBar],.stage span[data-key=Bar2],.stage span[data-key=Bar3]{background:#845f35bf}
-.stage .changed{border-color:#7af2c6;background-color:#366359}
-.stage.draft span{cursor:grab;touch-action:none}.stage.draft span.active{background:#b7f0dc;color:#12261e;outline:2px solid #aff2dc;z-index:3}
-#x,#y{min-width:0}.row>*{min-width:0}#editor .row button,#opts .row button{padding:10px 6px;font-size:14px}
-@media(min-width:740px){main{max-width:900px}main:has(#builder[open]) .compare{display:grid;grid-template-columns:1fr 1fr;gap:12px}main:not(:has(#builder[open])){max-width:640px}}
+*{box-sizing:border-box}
+body{margin:0;min-height:100dvh;background:radial-gradient(ellipse at top,#2c373c 0%,transparent 65%),#171d21;color:#edf0f2;font:16px/1.5 system-ui}
+main{max-width:460px;margin:auto;padding:max(36px,env(safe-area-inset-top)) max(24px,env(safe-area-inset-right)) max(32px,env(safe-area-inset-bottom)) max(24px,env(safe-area-inset-left))}
+header{display:flex;align-items:center;gap:13px;margin:0 0 32px}img{border-radius:14px}
+h1{font-size:24px;letter-spacing:-.035em;margin:0;line-height:1.2}header p{margin:4px 0 0;color:#aebcc2;font-size:14px}
+button,.button{display:flex;align-items:center;justify-content:center;gap:8px;width:100%;min-height:54px;padding:14px;border:1px solid #ffffff23;border-radius:14px;background:#ffffff0d;color:#edf0f2;font:600 16px system-ui;text-decoration:none;cursor:pointer}
+button:active,.button:active{transform:scale(.99)}button:disabled{opacity:.5}.play{background:#e3e9e8;color:#182326;border:0}
+section{margin-top:30px;padding-top:20px;border-top:1px solid #ffffff1e}
+.version{display:flex;align-items:center;justify-content:space-between;font-size:14px;color:#b4c0c5}.version strong{color:#e0e9e9;font-variant-numeric:tabular-nums;font-size:15px}
+#status{font-size:13px;min-height:20px;margin:8px 0 20px;color:#b4c8c6}
+.actions{display:grid;gap:10px}.actions [hidden]{display:none}
 </style>
 </head>
 <body><main>
-<header><img src="../icon-192.png" width="40" height="40" alt="">Cloud Touch<small>WoW edition</small></header>
-<h1>WoW Forever</h1>
-<p>iPhone · 1360 × 640 · Right thumb</p>
-<div class="stats">
-<div>Last confirmed<strong id="known">Unknown</strong></div>
-<div>Latest<strong id="latest">Checking…</strong></div>
-<div>EUI preset<strong id="preset">—</strong></div>
+<header><img src="../icon-192.png" width="48" height="48" alt=""><div><h1>Cloud Touch</h1><p>WoW Forever</p></div></header>
+<a id="launch" class="button play" href="https://play.geforcenow.com/" target="_blank" rel="noopener">Play in Safari</a>
+<section aria-label="Updates">
+<div class="version"><span>Controller version</span><strong id="latest">Checking…</strong></div>
+<p id="status" role="status">Checking latest release…</p>
+<div class="actions">
+<button id="update">Update app</button>
+<a id="download" class="button" download="Cloud-Touch-WoW.user.js" hidden>Download script</a>
+<button id="share" hidden>Save to Files</button>
 </div>
-<p id="installed" role="status">Checking releases…</p>
-<a class="btn play" href="https://play.geforcenow.com/" target="_blank" rel="noopener">Play in Safari ↗</a>
-<details id="updates"><summary>Install or roll back</summary>
-<p id="checkState" role="status"></p>
-<button id="retry">Check again</button>
-<label>Controller release<select id="release" disabled></select></label>
-<p id="integrity" role="status"></p>
-<button hidden id="share">Share script · Save to Files</button>
-<a hidden class="btn" id="download" download="Cloud-Touch-WoW.user.js">Download verified script</a>
-<p id="installStatus" role="status">Replace Cloud-Touch-WoW.user.js in your Userscripts folder. Keep only one copy enabled.</p>
-<div id="after" hidden>
-<p>After replacing the file, open GeForce NOW and reload the Safari tab. Confirm the running version below.</p>
-<a class="btn play" href="https://play.geforcenow.com/" target="_blank" rel="noopener">Saved · Play in Safari ↗</a>
-</div>
-<h2>Confirm your installation</h2>
-<p>In Cloud Touch settings, tap Copy installed version. Paste it here or select the installed script from Files. Your confirmation stays on this device.</p>
-<input id="token" type="text" placeholder="Paste or type a version" aria-label="Installed version" autocomplete="off" maxlength="60">
-<button id="confirm">Confirm version</button>
-<input id="local" type="file" aria-label="Select installed WoW userscript">
-<p id="feedback" role="status"></p>
-</details>
-<details id="builder"><summary>Compare and edit layout</summary>
-<p>Drag a frame or select it and adjust its position. The diagrams show supported frames at 1360 × 640. Coordinates are measured from the top left to the frame center.</p>
-<p id="builderStatus" role="status"></p><div id="editor" hidden>
-<div class="compare">
-<div><h3 id="basis">Current preset</h3><div class="stage" id="before"></div></div>
-<div><h3>Proposed</h3><div class="stage draft" id="draft"></div></div>
-</div>
-<label>Selected frame<select id="frame"></select></label>
-<div class="row"><label>X<input type="number" inputmode="numeric" id="x" step="0.5"></label><label>Y<input type="number" inputmode="numeric" id="y" step="0.5"></label></div>
-<div class="row"><button id="undo">Reset frame</button><button id="reset">Use stock layout</button></div>
-<p id="editState" role="status"></p>
-<button class="btn play" id="apply">Save custom layout</button>
-<div id="exports"></div><textarea id="customText" hidden readonly rows="3" aria-label="Custom layout"></textarea>
-<p>Health, power, cast and swing bars move independently. Only the EUI profile changes. If you move combat or item bars, align their touch zones in Cloud Touch after importing. Copy only your custom changes here. The standard preset is in Cloud Touch settings during play.</p>
-</div>
-</details>
-<p id="storage" role="alert"></p>
-<details><summary>Set up your bars</summary>
-<p>In WoW, put your health potion and food on Bar 2 in slots 1 and 2. Bind them to F and G, or match your own bindings in Right thumb. Bar 3 holds four noncombat actions beside the menu. Place Hearthstone and your professions there.</p>
-<p>For alignment, open Right thumb → Move and resize touch zones. Drag the guides onto the icons. Tap − or + to resize the selected zone, then Save. This changes touch targets only.</p></details>
-<details><summary>First launch</summary>
-<ol><li>In Safari, use Share → Add to Home Screen on this page to keep WoW separate.</li>
-<li>Enable the Userscripts extension for play.geforcenow.com. Keep just one Cloud Touch script enabled.</li>
-<li>Open the top toolbar in game. Connect, then open Settings → Right thumb. Use the guides to check alignment. Tap unused slots to disable them.</li>
-<li>Match the keys shown in the editor to your WoW bindings. Backpack uses B. Hold an inventory item for 450 ms and release to right-click.</li></ol>
-</details>
-<details><summary>Picture in Picture</summary><p>During play, tap the silver window at the top right. Tap again to return, or use the floating window’s return button. Availability depends on Safari and the stream. Switching apps may still interrupt GeForce NOW.</p></details>
-<details><summary>Movement and inventory</summary>
-<p>Push past the top of the joystick until it locks, then lift. Drag sideways to steer, release to go straight, or tap to stop.</p>
-<p>Opening a panel through Cloud Touch pauses ability zones and camera swipes. Tap the same shortcut or Escape to return. If you close a window inside WoW, tap Resume controls. In bags, tap to select, hold still and release to right-click, or drag to move an item.</p>
-</details>
-<footer><a href="../">Multi-game companion</a></footer>
+</section>
 </main>
-<script>
-if(navigator.standalone && (/iPhone|iPad|iPod/.test(navigator.userAgent)||navigator.platform==="MacIntel"&&navigator.maxTouchPoints>1)){
- for(const link of document.querySelectorAll("a.play")){
- const fallback=document.createElement("a");fallback.href=link.href;fallback.textContent="Open normally";link.after(fallback);
- link.removeAttribute("target");link.href="x-safari-"+link.href;
- }
-}
-</script>
-<script type="module" src="./home.mjs"></script>
+<script type="module" src="./home.mjs?v=251"></script>
 </body></html>

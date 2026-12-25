@@ -1651,17 +1651,10 @@ test('Right-click toggle always available for traders without autoarming or hidi
  fire(use,'click');assert.equal(use.getAttribute('aria-pressed'),'false');assert.ok(!use.parentElement.hidden);
  assert.equal(byLabel('Resume controls'),undefined);assert.equal(api.screenActive(),true);
 });
-test('Safari settings copy four EUI finishing commands with manual fallback',async()=>{
- const {window,byLabel,fire}=mountedOverlay({},wowEdition);
- let copied;
- window.navigator.clipboard={writeText:async s=>{copied=s}};
- for(const [name,part] of [['Copy quest outline','questTracker'],['Copy world tooltip position','tooltipFixedPos'],['Copy upper timer positions','shardTransferPos'],['Copy left bag tooltip command','o.GetBagID']]){
-   fire(byLabel(name),'click');await new Promise(r=>setImmediate(r));
-   assert.ok(copied.startsWith('/run ')&&copied.includes(part)&&copied.length<=255);
- }
- window.navigator.clipboard.writeText=async()=>{throw Error()};
- fire(byLabel('Copy left bag tooltip command'),'click');await new Promise(r=>setImmediate(r));
- assert.equal(byLabel('WoW chat command').value,copied);assert.equal(byLabel('WoW chat command').hidden,false);
+test('Safari settings retain only EUI import and hovering button configuration',()=>{
+ const {byLabel}=mountedOverlay({},wowEdition);
+ for(const name of ['Copy quest outline','Copy world tooltip position','Copy upper timer positions','Copy left bag tooltip command','Copy XP bar update','Copy FTA tracker replacement','Copy installed version','Camera mode','Screen swipe gain','Horizontal correction (%)'])assert.equal(byLabel(name),undefined,name);
+ for(const name of ['Copy EUI profile','Edit touch zones','Copy ability keybindings','Copy bag and menu keybindings','Control size','Control opacity','Control to resize'])assert.ok(byLabel(name),name);
 });
 
 test('Explicit right-click always emits one right pair even if the finger moves',()=>{
@@ -1795,13 +1788,15 @@ test('WoW toolbar cleanup preserves every compact and recovery EUI string byte-f
  }
 });
 
-test('XP-only EUI copy exposes a short module-specific code and manual fallback',async()=>{
+test('EUI recovery can restore quest tracker and copy manually',async()=>{
  const {window,byLabel,fire}=mountedOverlay({},wowEdition);
  let copied='';window.navigator.clipboard={writeText:async c=>{copied=c}};
- fire(byLabel('Copy XP bar update'),'click');await new Promise(r=>setImmediate(r));
- assert.equal(copied.length,557);assert.match(copied,/^!EUI_/);
- assert.equal(copied,'!EUI_'+wowEdition.split("const xpProfile='!EUI_'+'")[1].split("'")[0]);
- assert.ok(byLabel('Copy EUI part 1').parentElement.hidden);
+ const click=async label=>{fire(byLabel(label),'click');await new Promise(r=>setImmediate(r));};
+ await click('Copy EUI profile');await click('Split codes');await click('Restore EUI quest tracker');
+ assert.match(copied,/^!EUI_/);
+ assert.equal(copied,'!EUI_'+wowEdition.split("const trackerOn='!EUI_'+'")[1].split("'")[0]);
+ window.navigator.clipboard.writeText=async()=>{throw Error()};
+ await click('Restore EUI quest tracker');assert.equal(byLabel('Manual EUI copy').value,copied);
 });
 
 test('WoW auto-run button shares joystick lock, steers and stops safely',()=>{
@@ -1913,8 +1908,13 @@ test('WoW utility controls avoid the complete stance, native utility, proc and c
   for(const b of boxes.slice(i+1))assert.ok(r<=b.x-b.w/2||l>=b.x+b.w/2);
  }
 });
-test('WoW v250 relocation leaves EUI compact, recovery and task-specific codes intact',()=>{
- const prior=fs.readFileSync(path.join(__dirname,'../companion/wow/releases/1.1.249.txt'),'utf8');
- const codes=s=>s.match(/!EUI_[A-Za-z0-9()]+|!EUI_'\+'[A-Za-z0-9()]+/g);
+test('WoW v251 cleanup preserves v250 compact and recovery codes byte-for-byte',()=>{
+ const prior=fs.readFileSync(path.join(__dirname,'../companion/wow/releases/1.1.250.txt'),'utf8');
+ const codes=s=>s.match(/!EUI_[A-Za-z0-9()]+/g);
  assert.deepEqual(codes(wowEdition),codes(prior));
+ for(const name of ['fullProfile','trackerOn']){
+  const get=s=>s.split(name+"='!EUI_'+'")[1].split("'")[0];
+  assert.equal(get(wowEdition),get(prior));
+ }
+ assert.ok(!wowEdition.includes('const xpProfile=')&&!wowEdition.includes('const trackerOff='));
 });
