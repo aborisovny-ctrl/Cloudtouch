@@ -6,7 +6,7 @@ const read=file=>fs.readFileSync(path.join(dir,file),'utf8');
 const hash=s=>createHash('sha256').update(s).digest('hex');
 const source=read('Cloud-Touch-WoW.user.js');
 const info=(file,version,eui)=>({file,version,eui,sha256:hash(read(file))});
-const current=info('Cloud-Touch-WoW.user.js','1.1.242','v30');
+const current=info('Cloud-Touch-WoW.user.js','1.1.243','v31');
 const previous=info('releases/1.1.223.txt','1.1.223','v19');
 // Older Node CI versions need a raw DEFLATE adapter.
 try{new CompressionStream('deflate-raw');}catch{
@@ -64,8 +64,8 @@ async function boot(store={},corrupt=false){
 }
 test('WoW companion verifies, shares, rolls back and remembers only confirmed versions',async()=>{
  const store={},h=await boot(store),n=h.nodes;
- assert.equal(n.latest.textContent,'1.1.242');assert.equal(n.known.textContent,'Unknown');
- assert.equal(n.preset.textContent,'v30');assert.ok(!n.codes&&!n.opts&&!n.meter);
+ assert.equal(n.latest.textContent,'1.1.243');assert.equal(n.known.textContent,'Unknown');
+ assert.equal(n.preset.textContent,'v31');assert.ok(!n.codes&&!n.opts&&!n.meter);
  n.token.value='Cloud Touch WoW 1.1.223';n.confirm.onclick();assert.match(n.installed.textContent,/Update available/);
  await n.share.onclick();assert.equal(await h.shared().text(),source);assert.equal(n.after.hidden,false);
  assert.equal(n.known.textContent,'1.1.223');
@@ -179,4 +179,30 @@ test('v29 keeps the meter-enabled recovery codes intact',async()=>{
  const {preset}=await layout;
  const before=await preset(read('releases/1.1.238.txt')),after=await preset(read('releases/1.1.241.txt'));
  assert.deepEqual(after.codes,before.codes);
+});
+
+test('v31 compact and fallback preserve action placement and omit meter while arranging the ten selected features',async()=>{
+ const {preset,unpack}=await layout;
+ const fullCodec=await import('data:text/javascript;base64,'+Buffer.from(read('layout.mjs').replace('code.length<2000','code.length<10000')).toString('base64'));
+ const compact=async s=>(await fullCodec.unpack('!EUI_'+s.split("const fullProfile='!EUI_'+'")[1].split("'")[0])).data.addons;
+ const previousSource=read('releases/1.1.242.txt'),before=await compact(previousSource),after=await compact(source);
+ const m=await preset(source);
+ const fallback=Object.assign({},...(await Promise.all(m.codes.map(unpack))).map(p=>p.data.addons));
+ assert.equal(Object.keys(after).length,13);
+ assert.equal(Object.keys(fallback).length,17);
+ for(const profile of [after,fallback]){
+   assert.equal(profile.EllesmereUIDamageMeters,undefined);
+   const a=profile.EllesmereUIActionBars,u=profile.EllesmereUIUnitFrames,r=profile.EllesmereUIRaidFrames,b=profile.EllesmereUIResourceBars;
+   for(const id of ['Bar1','Bar2','StanceBar'])assert.equal(JSON.stringify(a.barPositions[id]),JSON.stringify(before.EllesmereUIActionBars.barPositions[id]));
+   assert.equal(a.bars.Bar3.buttonWidth,36);assert.equal(a.barPositions.QueueStatus.relPoint,'TOPRIGHT');
+   assert.equal(u.positions.focus.x,-257);assert.equal(u.positions.pet.y,225);
+   assert.equal(u.positions.boss.relPoint,'TOPRIGHT');assert.equal(u.positions.targetCastbar.y,95);
+   assert.equal(u.playerAuraBars.defaultDebuffs.iconsPerRow,6);
+   assert.equal(r.partyFrameWidth,136);assert.equal(r.frameHeight,17);
+   assert.equal(b.castBar.unlockPos.y,195);
+   assert.equal(profile.EllesmereUIAuraBuffReminders.display.yOffset,130);
+ }
+ for(const k of ['EllesmereUIChat','EllesmereUIQuestTracker','EllesmereUIMinimap'])assert.deepEqual(after[k],before[k]);
+ assert.ok(source.includes('tooltipFontScale=.9'));
+ assert.ok(source.includes('d.flightTimer.width=230'));
 });

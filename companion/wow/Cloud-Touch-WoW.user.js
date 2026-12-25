@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         Cloud Touch — WoW Forever
 // @namespace    local.cloudtouch.forever
-// @version      1.1.242
+// @version      1.1.243
 // @description  Touch controls and EUI setup for WoW Forever on GeForce NOW.
 // @match        https://play.geforcenow.com/*
 // @match        https://*.geforcenow.com/*
@@ -103,7 +103,7 @@
   // stationary release replaces both left events with a single right pulse.
   function createWowHoldBridge(clock,eligible,log,schedule=setTimeout,unschedule=clearTimeout,holdMs=()=>450,holdTravel=()=>12,progress=()=>{}){
     const MIN_HOLD=450,MAX_HOLD=5000,TRAVEL=12,RELEASE_WINDOW=300,CLICK_MS=100,HOLD_STABLE_MS=350;
-    let g=null,pending=null,leftDrag=null;const travel=()=>Math.max(8,Math.min(20,Number(holdTravel())||TRAVEL));
+    let g=null,pending=null,leftDrag=null,strictTailUntil=-Infinity;const travel=()=>Math.max(8,Math.min(20,Number(holdTravel())||TRAVEL));
     function releaseRight(reason){
       const p=pending;if(!p)return;pending=null;unschedule(p.timer);
       let up=false;const elapsed=Math.max(0,clock()-p.at);
@@ -115,16 +115,27 @@
     function clearGesture(reason,restore=false){
       const h=g;g=null;if(!h)return;progress();
       if(h.timer!==null)unschedule(h.timer);
-      h.report?.(reason==='drag'?'Drag canceled':reason.includes('timeout')?'Timed out':'Click canceled');
+      if(!h.blocked&&!h.clicked)h.report?.(reason==='drag'?'Drag canceled':reason.includes('timeout')?'Timed out':'Click canceled');
       if(h.down){
         let restored=false;
-        if(restore)try{h.send(h.down);restored=true;if(h.earlyUp)h.send(h.earlyUp);}catch(_){}
+        if(restore&&!h.oneTap)try{h.send(h.down);restored=true;if(h.earlyUp)h.send(h.earlyUp);}catch(_){}
         log(restore?'native-left-restored':'native-left-discarded',h.x,h.y,{reason,restored});
       }
     }
     function releaseLeftDrag(reason){const d=leftDrag;if(!d)return;leftDrag=null;unschedule(d.timer);let sent=false;try{stampRightPacket(d.up,Math.max(0,clock()-d.upAt));d.send(d.up);sent=true;}catch(_){try{d.send(d.up);sent=true;}catch(_){}}log('native-left-drag-end',d.x,d.y,{reason,upAccepted:sent});}
-    function cancel(){clearGesture('cancel');releaseRight('cancel');releaseLeftDrag('cancel');}
-    function drag(){const h=g;if(!h?.down||!h.earlyUp||h.released!==null){clearGesture('drag',true);return;}
+    // Explicit Use/Equip gestures never fall back to a left click. Keep a
+    // canceled gesture alive until release so a delayed native pair is swallowed.
+    function blockStrict(reason){
+      if(!g?.oneTap||g.blocked)return;
+      g.blocked=true;progress();
+      g.report?.(reason==='drag'?'Drag canceled':'Click canceled');
+    }
+    function cancel(newTouch=false){
+      if(g?.oneTap)strictTailUntil=clock()+RELEASE_WINDOW;
+      clearGesture('cancel');releaseRight('cancel');releaseLeftDrag('cancel');
+      if(newTouch)strictTailUntil=-Infinity;
+    }
+    function drag(){const h=g;if(h?.oneTap)return;if(!h?.down||!h.earlyUp||h.released!==null){clearGesture('drag',true);return;}
       // If the client already produced a full click pair, restore the down now,
       // but keep its up until the actual finger release so the drag stays held.
       g=null;progress();unschedule(h.timer);h.report?.('Drag canceled');try{h.send(h.down);}catch(_){return;}
@@ -133,26 +144,70 @@
     }
     function protectCamera(x,y){return !!g&&g.released===null&&eligible()&&clock()-g.at>=HOLD_STABLE_MS&&Math.hypot(x-g.x,y-g.y)<=travel();}
     function begin(id,x,y,bounds,oneTap=false,report=null){
-      cancel();if(!eligible()||!bounds||![x,y,bounds.left,bounds.top,bounds.width,bounds.height].every(Number.isFinite)||bounds.width<=0||bounds.height<=0)return;
+      cancel(true);if(!eligible()||!bounds||![x,y,bounds.left,bounds.top,bounds.width,bounds.height].every(Number.isFinite)||bounds.width<=0||bounds.height<=0)return;
       g={id,x,y,oneTap,report,lastX:x,lastY:y,at:clock(),bounds:{left:bounds.left,top:bounds.top,width:bounds.width,height:bounds.height},dc:null,position:false,down:null,send:null,released:null,timer:null};
       if(!oneTap)progress(x,y,Math.max(450,Math.min(1000,Number(holdMs())||MIN_HOLD)));
-      const h=g;h.timer=schedule(()=>{if(g===h)clearGesture('hold-timeout',false);},MAX_HOLD+RELEASE_WINDOW);
+      const h=g;if(!oneTap)h.timer=schedule(()=>{if(g===h)clearGesture('hold-timeout',false);},MAX_HOLD+RELEASE_WINDOW);
     }
-    function move(id,x,y){if(!g||g.id!==id)return;if(!Number.isFinite(x)||!Number.isFinite(y)){cancel();return;}if(Math.hypot(x-g.x,y-g.y)>travel())drag();else{g.lastX=x;g.lastY=y;}}
+    function move(id,x,y){if(!g||g.id!==id)return;if(g.oneTap)return;if(!Number.isFinite(x)||!Number.isFinite(y)){cancel();return;}if(Math.hypot(x-g.x,y-g.y)>travel())drag();else{g.lastX=x;g.lastY=y;}}
     function end(id,x,y,normal=true){
       if(leftDrag?.id===id){releaseLeftDrag(normal?'touchend':'cancel');return;}
       if(!g||g.id!==id||g.released!==null)return;move(id,x,y);if(leftDrag?.id===id){releaseLeftDrag(normal?'touchend':'cancel');return;}if(!g)return;
       const age=clock()-g.at;
       if(!normal||!eligible()){cancel();return;}
-      if(!g.oneTap&&age<Math.max(450,Math.min(1000,Number(holdMs())||MIN_HOLD))||age>MAX_HOLD){clearGesture('ordinary-release',true);return;}
+      if(g.oneTap&&(g.blocked||g.clicked)){
+        strictTailUntil=clock()+RELEASE_WINDOW;
+        const h=g;g=null;unschedule(h.timer);return;
+      }
+      if(!g.oneTap&&(age<Math.max(450,Math.min(1000,Number(holdMs())||MIN_HOLD))||age>MAX_HOLD)){clearGesture('ordinary-release',true);return;}
       progress();g.released=clock();const h=g;unschedule(h.timer);h.timer=schedule(()=>{if(g===h)clearGesture('release-window-timeout',false);},RELEASE_WINDOW+1);log('direct-hold-ready',g.x,g.y,{durationMs:Math.round(age)});
-      if(h.earlyUp){const up=h.earlyUp,lag=Math.max(0,clock()-h.earlyUpAt);h.earlyUp=null;if(!finishRight(h,up,h.send,lag)){try{h.send(up);}catch(_){}}}
+      if(h.earlyUp&&(!h.oneTap||h.position&&h.down)){const up=h.earlyUp,lag=Math.max(0,clock()-h.earlyUpAt);h.earlyUp=null;if(!finishRight(h,up,h.send,lag)&&!h.oneTap){try{h.send(up);}catch(_){}}}
     }
     // Returns true only when the caller must suppress the native send.
     function observe(dc,frame,data,send){
       if(leftDrag&&leftDrag.dc===dc&&frame?.button===1&&frame.kind==='mouse-up'){const bytes=ArrayBuffer.isView(data)?new Uint8Array(data.buffer,data.byteOffset,data.byteLength):new Uint8Array(data);leftDrag.up=bytes.slice();leftDrag.upAt=clock();leftDrag.send=send;return true;}
-      if(!g)return false;
       const now=clock();
+      if(!g)return now<=strictTailUntil&&(frame?.kind==='mouse-absolute'||(frame?.button===1&&(frame.kind==='mouse-down'||frame.kind==='mouse-up')));
+      if(g.oneTap){
+        const h=g;
+        if(frame?.kind==='gamepad-state')return false;
+        if(!eligible()||(h.released!==null&&now-h.released>RELEASE_WINDOW)){
+          cancel();return frame?.button===1&&(frame.kind==='mouse-down'||frame.kind==='mouse-up');
+        }
+        if(frame?.kind==='mouse-absolute'){
+          if(h.blocked||h.clicked)return true;
+          if(h.dc&&h.dc!==dc){blockStrict('different-channel');return true;}
+          h.dc=dc;
+          if(h.position)return true;
+          // Use the native packet's coordinate extent and measured stream
+          // rectangle, not the cursor's later location after finger motion.
+          const bytes=ArrayBuffer.isView(data)?new Uint8Array(data.buffer,data.byteOffset,data.byteLength):new Uint8Array(data);
+          const packet=bytes.slice(),v=new DataView(packet.buffer);
+          const offset=frame.framing==='single'?10:12;
+          const b=h.bounds,[w,z]=frame.extent;
+          v.setUint16(offset+4,Math.round(Math.max(0,Math.min(1,(h.x-b.left)/b.width))*w),false);
+          v.setUint16(offset+6,Math.round(Math.max(0,Math.min(1,(h.y-b.top)/b.height))*z),false);
+          try{send(packet);h.position=true;}catch(_){blockStrict('position-failed');}
+          if(h.position&&h.earlyUp&&h.down&&!pending)finishRight(h,h.earlyUp,h.send,Math.max(0,now-h.earlyUpAt));
+          return true;
+        }
+        if(frame?.button!==1||!['mouse-down','mouse-up'].includes(frame.kind))return false;
+        // No left event can escape from a recognized explicit right-click gesture.
+        if(h.blocked||h.clicked)return true;
+        if(h.dc&&h.dc!==dc){blockStrict('different-channel');return true;}
+        h.dc=dc;
+        const bytes=ArrayBuffer.isView(data)?new Uint8Array(data.buffer,data.byteOffset,data.byteLength):new Uint8Array(data);
+        if(frame.kind==='mouse-down'){
+          if(!h.down){h.down=bytes.slice();h.send=send;}
+          if(h.position&&h.earlyUp&&!pending)finishRight(h,h.earlyUp,send,Math.max(0,now-h.earlyUpAt));
+          return true;
+        }
+        if(!h.down||!h.position||pending){
+          if(!h.earlyUp){h.earlyUp=bytes.slice();h.earlyUpAt=now;h.send=send;}
+          return true;
+        }
+        return finishRight(h,data,send,0);
+      }
       if(!eligible()){cancel();return false;}
       if(now-g.at>MAX_HOLD+RELEASE_WINDOW||(g.released!==null&&now-g.released>RELEASE_WINDOW)){clearGesture('stale-release',frame?.kind==='mouse-up'&&frame.button===1&&g.dc===dc);return false;}
       if(frame?.kind==='gamepad-state')return false;
@@ -185,13 +240,13 @@
       return finishRight(h,data,send,0);
     }
     function finishRight(h,data,send,lag){
-      const pair=makeRightClickPair(data);if(!pair){clearGesture('invalid-template',true);return false;}
+      const pair=makeRightClickPair(data);if(!pair){if(h.oneTap){blockStrict('invalid-template');return true;}clearGesture('invalid-template',true);return false;}
       const at=clock();
-      // Prepare both frames before changing native input state. If down fails,
-      // restore the original native down and allow the original up.
+      // Prepare both frames before changing native input state. Only ordinary
+      // holds may restore native left input when the right down fails.
       try{send(stampRightPacket(pair[0],lag));}
-      catch(_){clearGesture('right-down-failed',true);return false;}
-      g=null;unschedule(h.timer);
+      catch(_){if(h.oneTap){blockStrict('right-down-failed');return true;}clearGesture('right-down-failed',true);return false;}
+      if(h.oneTap){h.clicked=true;if(h.released!==null){g=null;unschedule(h.timer);strictTailUntil=clock()+RELEASE_WINDOW;}}else{g=null;unschedule(h.timer);}
       pending={report:h.report,up:pair[1],send,at,lag,x:h.x,y:h.y,timer:null};
       log('direct-right-down',h.x,h.y,{downAccepted:true,targetPulseMs:CLICK_MS,replacedNativeLeft:true});
       pending.timer=schedule(()=>releaseRight('timer'),CLICK_MS);
@@ -234,7 +289,7 @@
     return {setMouseObserver(fn){mouseObserver=typeof fn==='function'?fn:null;}};
   }
   const rtcProbe=installRtcProbe(window);
-  const version='1.1.242';
+  const version='1.1.243';
   const key='cloudtouch-wow-only-v1';
   const defaults = {screenTurnGain:1.65,thumbX:0,thumbY:0,thumbScale:.96,ctUtilities:true,size:1,opacity:.55,axisMode:'snapshot',positions:{},appearance:{},cameraMode:'screen',cameraOrigin:'floating',moveOrigin:'floating',sensitivity:2.2,swipeGain:2.2,swipeStop:35,swipeJitter:.7,deadzone:.06,curve:'linear',moveCurve:'linear',moveTravel:.34,invertX:false,invertY:false,isolateSticks:true,adaptiveCamera:true,lightweight:false,autoRunButton:true,leftHanded:false,fadeControls:false,verticalRatio:.8,wowSwipeThreshold:4,wowHoldMs:450,wowHoldEnabled:true,wowTargetControls:false,wowAbilityModifiers:false,wowModifierToggle:false,wowHoldTravel:12,wowMouseSlop:8,wowMoveSize:1,wowJumpSize:1,wowSteerRun:true,wowPrecision:true,wowHorizontalAssist:true,wowStrictCamera:false,wowInteract:true,wowInteractBinding:"2",wowLayoutPreset:"original",ctBar:true,ctNative:true,thumbDirect:true,zoneLayout:{},thumbKeys:{},thumbOff:{},thumbGuide:false,controlScales:{}};
   const phone={thumbScale:.96,thumbX:0,thumbY:0};
@@ -304,37 +359,33 @@
   function holdModifier(i,owner,on){let set=modifierOwners.get(i);if(!set){set=new Set();modifierOwners.set(i,set);}if(on)set.add(owner);else set.delete(owner);btn(i,set.size?1:0);if(!set.size)modifierOwners.delete(i);}
 
   let closeUtilities=()=>{},syncUtilities=()=>{};
-  let useTimer,useOnce=false,useButton,repeatButton,repeatUse=false,useResult,resultTimer,useUntil=0,useSession=0,openPanel='',cancelZoneDrag=()=>{};
+  let rightMode=false,tradeOffer=false,useButton,useResult,resultTimer,useSession=0,openPanel='',cancelZoneDrag=()=>{};
+  const itemContext=()=>openPanel==='B'||openPanel==='T';
   function feedback(msg){
     if(!useResult)return;
     clearTimeout(resultTimer);useResult.textContent=msg;useResult.hidden=!msg;
     if(msg)resultTimer=setTimeout(()=>{useResult.hidden=true;},1400);
   }
-  function armUse(on,repeat=false,until=0){
-    clearTimeout(useTimer);useSession++;useOnce=on;repeatUse=repeat;feedback('');
-    useUntil=on?(until||performance.now()+8000):0;
-    if(on)useTimer=setTimeout(()=>{armUse(false);feedback('Timed out');},Math.max(0,useUntil-performance.now()));
+  function armUse(on){
+    useSession++;rightMode=on;feedback('');
     if(useButton){
-      useButton.textContent=on?'Tap item ×':'Use / Equip';
+      useButton.textContent=on?'Right-click ON ×':'Use / Equip';
       useButton.setAttribute('aria-pressed',String(on));
-      repeatButton.textContent=repeat?'Repeat ON ×':'Repeat';
-      repeatButton.setAttribute('aria-pressed',String(repeat));
     }
   }
   function inventoryTap(t,b){
-    const bag=openPanel==='B',once=bag&&useOnce,repeat=bag&&repeatUse,until=useUntil;
-    if(once)armUse(false);
-    const session=useSession;
-    wowHoldBridge.begin(t.identifier,t.clientX,t.clientY,b,once||repeat,bag?(msg)=>{
-      if(session!==useSession||openPanel!=='B')return;
-      if(once&&msg==='Drag canceled'&&performance.now()<until)armUse(true,false,until);
-      if(once||repeat||msg==='Click sent'||msg==='Release failed')feedback(msg);
+    const item=itemContext(),strict=item&&rightMode,session=useSession;
+    wowHoldBridge.begin(t.identifier,t.clientX,t.clientY,b,strict,item?(msg)=>{
+      if(session===useSession&&itemContext()&&(strict||msg==='Click sent'||msg==='Release failed'))feedback(msg);
     }:null);
   }
+  // The remote stream has no observable merchant-window API. Offer this
+  // control after the user's Interact action without assuming a vendor opened.
+  function offerTradeUse(){if(!openPanel){tradeOffer=true;syncUtilities();}}
   function switchPanel(key){
     armUse(false);
-    openPanel=key;
-    if(key==='B'){
+    openPanel=key;tradeOffer=false;
+    if(itemContext()){
       for(const id of ['jump','interact']){
         const held=nodes.get(id)?.dataset.hold;
         if(held!=null)active.get(Number(held))?.();
@@ -348,12 +399,12 @@
     if(!ev.isTrusted||ev.repeat||ev.isComposing||ev.altKey||ev.ctrlKey||ev.metaKey||ev.shiftKey||edit||!canControl())return;
     if(ev.target?.isContentEditable||/^(INPUT|TEXTAREA|SELECT)$/.test(ev.target?.tagName))return;
     if(ev.code==='KeyB')switchPanel(openPanel==='B'?'':'B');
-    else if(ev.code==='Escape'&&openPanel==='B')switchPanel('');
+    else if(ev.code==='Escape'&&(itemContext()||tradeOffer))switchPanel('');
   },true);
   function inventoryBlocked(id){
-    return openPanel==='B'&&!edit&&(id==='jump'||id==='interact'||id==='look'||slotIDs.includes(id));
+    return itemContext()&&!edit&&(id==='jump'||id==='interact'||id==='look'||slotIDs.includes(id));
   }
-  function reset(reason='manual'){armUse(false);closeUtilities();cancelZoneDrag();if(openPanel&&['settings','disconnect','manual'].includes(reason))switchPanel('');for(const up of [...keyOwners.values()])up(); for(const id of latchedModifiers.keys())unlatchModifier(id);for(const timer of pendingChordReleases)clearTimeout(timer);pendingChordReleases.clear();for(const i of pendingDigitalReleases.keys())cancelDigitalRelease(i);wowHoldBridge.cancel();clearWowGuard();   clearTimeout(sprintTimer);sprintTimer=null;clearScreenGesture(); stopAuto(); for(const release of active.values()) release(); active.clear(); modifierOwners.clear();  axes.fill(0); for(let i=0;i<17;i++)btn(i,0); change(); }
+  function reset(reason='manual'){armUse(false);closeUtilities();cancelZoneDrag();if((openPanel||tradeOffer)&&['settings','disconnect','manual'].includes(reason))switchPanel('');for(const up of [...keyOwners.values()])up(); for(const id of latchedModifiers.keys())unlatchModifier(id);for(const timer of pendingChordReleases)clearTimeout(timer);pendingChordReleases.clear();for(const i of pendingDigitalReleases.keys())cancelDigitalRelease(i);wowHoldBridge.cancel();clearWowGuard();   clearTimeout(sprintTimer);sprintTimer=null;clearScreenGesture(); stopAuto(); for(const release of active.values()) release(); active.clear(); modifierOwners.clear();  axes.fill(0); for(let i=0;i<17;i++)btn(i,0); change(); }
   function stopAuto(){if(!autoRunning)return;nodes.get('move')?.classList?.remove('run-locked');autoRunning=false;axes[0]=axes[1]=0;change();if(autoNode){autoNode.classList.remove('held');setIcon(autoNode,'run','Auto-run');}}
   function toggleAuto(){if(!canControl()||edit||!visible)return;if(autoRunning){stopAuto();return;} // stop any held movement, not camera or jump
     for(const [k,release] of active){if(release.isMove)release();}
@@ -449,7 +500,7 @@
     let timer;
     const up=()=>{if(keyOwners.get(key)!==up)return;clearTimeout(timer);keyOwners.delete(key);emitKey(target,key,'keyup');};
     keyOwners.set(key,up);emitKey(target,key,'keydown');
-    if(key==='Escape'&&openPanel)switchPanel('');
+    if(key==='Escape'&&(openPanel||tradeOffer))switchPanel('');
     return pulse=>{if(pulse)timer=setTimeout(up,85);else up();};
   }
   function actionPress(i){
@@ -650,12 +701,12 @@
   function wowCamera(x,y){return isWoW()&&!menuMode?[clamp(x,-1,1),clamp(y*wowNum('verticalRatio',.8,.25,1.5),-1,1)]:[x,y];}
   let hitBounds=null,hitAt=-Infinity;function hitStream(){const now=performance.now();if(now-hitAt>80){hitBounds=streamBounds();hitAt=now;}return hitBounds;}
   window.addEventListener('resize',()=>{hitAt=-Infinity;});window.visualViewport?.addEventListener('resize',()=>{hitAt=-Infinity;});
-  function wowHoldEligible(){return (!openPanel||openPanel==='B')&&settings.wowHoldEnabled!==false&&isWoW()&&enabled&&!edit&&!!panel?.hidden&&!document.hidden&&active.size===0&&latchedModifiers.size===0;}
+  function wowHoldEligible(){return (!openPanel||itemContext())&&settings.wowHoldEnabled!==false&&isWoW()&&enabled&&!edit&&!!panel?.hidden&&!document.hidden&&active.size===0&&latchedModifiers.size===0;}
   let holdRing;
   function inventoryProgress(x,y,ms){
     if(!holdRing)return;
     holdRing.hidden=true;
-    if(!ms||openPanel!=='B'||!visible||y<0)return;
+    if(!ms||!itemContext()||!visible||y<0)return;
     holdRing.style.left=x+'px';
     holdRing.style.top=y+'px';
     holdRing.style.setProperty('--hold-time',ms+'ms');
@@ -667,7 +718,7 @@
   // Capture only a real, single-finger game-surface gesture. Native events are
   // never prevented here, and drag/multitouch/reset aborts the right-click.
   window.addEventListener('touchstart',ev=>{
-    wowHoldBridge.cancel();
+    wowHoldBridge.cancel(ev.isTrusted&&ev.touches.length===1);
     if(!ev.isTrusted||!wowHoldEligible()||ev.touches.length!==1||ev.changedTouches.length!==1)return;
     const t=ev.changedTouches[0],path=ev.composedPath();
     if(path.includes(root)||path.some(el=>el instanceof Element&&el.matches('button,a,input,textarea,select,[contenteditable=true],[role=button],[role=dialog]')))return;
@@ -951,7 +1002,7 @@ if(!g.claimed){if(Math.hypot(x-g.startX,y-g.startY)<swipeThreshold()||(isWoW()&&
         };
 
       }
-      const end=v=>{route.move=route.end=null;active.delete(p);delete e.dataset.hold;e.removeEventListener('pointermove',onmove);e.removeEventListener('pointerup',onend);e.removeEventListener('pointercancel',onend);e.removeEventListener('lostpointercapture',onend);release(v);};
+      const end=v=>{route.move=route.end=null;active.delete(p);delete e.dataset.hold;e.removeEventListener('pointermove',onmove);e.removeEventListener('pointerup',onend);e.removeEventListener('pointercancel',onend);e.removeEventListener('lostpointercapture',onend);release(v);if(id==='interact'&&!edit&&v?.type==='pointerup')offerTradeUse();};
       const onmove=v=>{if(v.pointerId===p){v.preventDefault();v.stopPropagation();move(v);}};
       const onend=v=>{if(v.pointerId===p){v.stopPropagation();active.delete(p);end(v);}};
       route.move=onmove;route.end=onend;active.set(p,end);e.addEventListener('pointermove',onmove);e.addEventListener('pointerup',onend);e.addEventListener('pointercancel',onend);e.addEventListener('lostpointercapture',onend);
@@ -963,12 +1014,12 @@ if(!g.claimed){if(Math.hypot(x-g.startX,y-g.startY)<swipeThreshold()||(isWoW()&&
   }
 
   function createEuiCopy(host,onOpen){
-    const parts=["!EUI_TN1b3nkoq4)qBbWuSXVwC6BZ(fZ1RYGSrxKL4qI02x(VFAgeoycR3B71xlIpg)XmJMVzqKx(uvu8f0sftkedg)uLFS(6cQ5plR4C4YmIMySYnkwASRKLrvhEvkVkJML8uvymjltkugl88IpKZPQ10s6pC6ZVwNZstyMRWNbvqwWXFIRFSkxE50f)dnvZUGQaSae7GkXkQu8cYAka6HGhkORVEcPeqCrK9wUKDfvDKbWP(3rj6CGhdnPeov48OHMyzeEZeMM3Io0LS0nerMXRuj5LukElG1W7WVuwJERjaDBhG7zCEPWqee7GJ9VvKs6PPsHkbPOsrNWz3CdPmBU(Aofioaq3NtukwQfemDT0adP35q0X5hbj(fa1qQ75eg8C6MgDJxuP1sXpXY05IqVXqiAXoHYwLRTGdSGZmBvmXkHVbCySOAn6ScxWOi46ZKxQeMRaULLmQqtGyeYY5MRVrAa4iHRknjDwjfZbqrI8sbCdWP)rMITGXz6RHQd(LKRvGNzxEcllJk6e2hwhvaQ)DO7XlYjc364kLZsp3SljRwLd2fz5dYytWWtbWUX5Sm6tPxVGjYQlSoV(IJKc9C2nuHRnPag(CsAPmHELobHsLvc9DggcggAqLCia3CdpKHM8)8CIrWymJvMYP1zbzz2MOc9clusUjkeuLc0z5mbwbtfz7tkEgDPgJa71Nb7GaWWyzLE6YZigTX(sUSKjwvZzgtbpHeJ)PzfQAT1kJ4PGKzYZutrtDQkvUEbrdqwFQnmKbBbhUrN)ITQqCdAFdBPcOXygBMcbh47tMMKm95ND6XNy1xqYzY9thTWXuAeMQBdJHkiTIlb5m6cXRGLdWLlGL(4sIzz04BbgS5zuIHmCe4Ilw1ka9IxklPxGnbMSQLCNSYKz3RS0eAhHTZkAH8t5mo1ystURPOakE22vhf24Qnlxaldqh0RUgB6YLkQ(Nfp0yqhWFrGw6hBCpVDR5d8VVMha7rZ72r0VTM391Q5)UM35Bln)RqY72rYhfNmD2Zo8O)pQ9VR2h1JAF4g1(GDR297zcpa2NA3zB1U)hk1oaiR0)LC5Fvxy9vMQ3n4lDvFYBKQ3)JOQ)7Z4dI)5zWl2dRUe14EEqbxyCoQUXmwxjNXwbez3tPL0VsRP7I)l75xSd27OetUNKRH4Gpueh(HI4Opuep8dfXJ(aqCaqSRZhaMhfpxteP0Eo067(Bl2DQOtFtfD6BQyq3PG92Q7nF4OxCvXREovpJL6FqxN84wdWhmU)(1d2X4PDolQNjx92i)DVJ9Ugf8M3iV3X59n4gFYHXZO6pgvHEb9ufIGDRc7CYRDCY6plQcVfkdFoZKS7MgFNMmT7ZJ0ThdUtoHS6tPla1XJA)n9oGOjghsHgdEXmPIb7eD)ODbXfsMqBcH9p8fjhEgKrlP8za49)KjXxjEONFiQGUwmYzRVfWBovJCSm55EhvdEDufAzQMeFlhWIoV1cYrRxh0ssxuGLrnX0dDHOQZuI3e)5HErHT9iRm)nNMaFlnUoEJVf3IhU13WMjyRjf4(5A7621FioPOwonCiEMRcBvWRZxgczN27uGp0KGCchJotRc2R0LKjAumhHVk7rZMF3haFFPSmZwkYLPyhJNlZGPbmHc0Zq5FZD2uPcDG1A5Aui1C354xq39r(bJr(tn348gWb2EAi4gEgeRLfyVJu0rASgJiFl4gRJaRHdbHskMqtljPAiLAcqmz65BNR9MmZbYyo2Nfg72EbVrFmECuv3d51mcc9M23YX6H1vaqJDlWEGlbo3ilWpOOThZbSw1fYpEHwmHKE(QszLa3ohvNO7SvgflliPmnu4AF9h0m7HlGgi3DW3Mkh7)McG7I6bdj1bhmJjtnvWzcka5ySHs0)iPIRXs8czPMWvj4OCKZFvkxBhUySWZbb3lltk2xUUGuQxtf6eqrbpbaGr4NUgicBMd9wPylcBQ92)da", "!EUI_TFv32TTnm4xL(cKEKKTLSPVYX1EnljnPjQRT7MEOLyS5juKAKuX2Xh)UpaizzfV2D626o7MDLib)baFa4du7U0LWEsyDsJw3B8LU(m)2sb85HkLcNMZ98Dx6ctygyFwzUWnBtMQkxKNEPlMXZZnAhUJrSzkLWviSIpCXBGJDo3IlmIPfB8WKlY1HKkwGlaReXKheP5fcxyF2uLPk)vPMQSvV6t3c3AiZyLcTN7bt0fYElilGPe6L(vxBaRjMLv58Mc0yQfR71V)yuV(vYSh1cNJCn4yo5Zs9s6y9z8kVb31dgT)(moC2e8ydGJjke7Wro)wfQHc4ew9LUHmrLCIQCfxh864bJj7REXPgLXIWaZcRfsRXwIdJPHlWHj0q8W9JgVFpztpjDYfsL0Vfrt1A(whQih)jr(TghzhLgP2drQ0BU9QzZtX1Tc1TNknKTr3lI0Xw9zHddgVNSqc)vMShBIaGOhKkvxrXSf4StdluYWa2MsROeneUsUudBE6S3Lo7oChBU5Hh0b0M3IdhnMSEH3dinA99jaQbV3JonSSMxolFjkvB0csAuVU5p3jCMkBMOjhkHvALfC7wASqZxOO8VbS1YCiIhghtoXkHC5kVUgZdyEWXNBSfCpO0SkyWMYs0aWfUx(Sqh2JYuQ0O3)s4(Ox2bTJzNFtA6nxxd2NnQFdAhgqG9iOEX(ykManNavU98L3bX7GHJBN)t48rhNFoMACC6eykCV7rpnJ7WkNVtVgtVsG0RSvg7N0KTDy6N1Nfff8pXx)UDvk3VJRggFIRM8sFnPXxxk0clxTRRpC2x3joLviG92BU7IF9M3Lo5Q91icx5x1f2MxxT5wdPLPsij7em9ptN97n(Bc6dim1TYS((sep(HKnLK8dhHr3Fq3kSZ5u55qyBlRP)AOgW5ktD5rFcT73kRKNb43b6uqkq7vvODqsr7gFJ0vQ4BByzxcTmivdRmHq0PgleONFqxtaAbuxZpSRPCFQ0RehRpdJRvvLgQM1DkCJIWfEl0uAwrPFlCsXsmXWLE4YUhcm)CL(XPaENUNmXoyW7nxTRMoS0L2sjev7kGm80xzaW567N3v2hnwv(13xRL8k7h5w9XZNuF(g5Fgyfb6qDyFKcie4Hmfl4(jkH1pRj38sxpi1uKz0qeF79qATBYIfwXtsWJUIVqOCuZwGcZzErMlAwaFT25H0vXnA12Ad1aJ(4kHgWMCHEofUQv8H90Jv5etvCNJADH2aKtVb0Y85ZcgnbvcstwzficzH4(x0ixQI6mszmbVE4462cylXrb1TpTCPIUULz5FLsqKtBQ0MPeVCrQjqC3WZuJrLBwRVMR5lPkwaUZYlagrO4ss1(0dmYA24FXcUGMYT4GAgOkp1h(V3Lev3rpPXaDNWVarPvqE65k5ZpZTOKJVdQh7rX2UUr7lIgXMEuwcEGuSJ8l2A3CHHmjKerPH9IjwmDvXDM1oQ4oH56uapSHHl100gMskav8lhFrYa4TdWZ(OsqKJ7G1Gj7PuLdknfK6LLZBfCPy7cPgnOOGwtfptBydYLb6B6MJQjQowla(PXcVPcP6ggn(OaKRByVocqYUH97iGy7AiNib1vKJrmEXrUtCslXjoPL1eNGxYGHeVoHMR4L0ZmPC29TXR28L2Ovc7dhKCmw1zBFRiv0)hP(xnsbDcQas4240a251ZpgLA3Y3igrp74)8yux8M(9JU4DCYj4D8OtW7Hd(ra4jn)6sF43JqKQX8CP)bdMy0h2LrFsLLJy)DIcydIgwY86xmSJag7HLM9vJdXJp2(PokS5qd2My02M5rXud3OUGQJUnsa(RbV8xbIQF)dPRMi7G6BOUV7eVNNTAo9YmOhxoLe1LMFh9Ql42R8P1)516vGBNAW3mSJGEtPq)L14Zhs3FWuW(07O0fd8RNw31sNduEDtB5KIM5npFXk(TkHdAJpvb)DBDBt4OWJp9sU6IIsJL0ougOWNidM3dglM3T)3ba", "!EUI_nB1X6Toku4xOPyKKBYRIR3wA2(w3HeNiXec4bWPD)87(WbWkkktVVYW)Px436RV1mm)wqB4kPmDYBnz52h2bUFUAVqGxzul1PfzyUYPNMZaZI7lf7zaB7BndYPmMsACAKqYxieG5gqdV)1RPC2sn9gafr6LFfE(JCMTwoO3eheja9kGxvBLjrSsqi2SJwYLvsccLKxPv73DelfX6hWwRU7zWKa8kT6oBTzC(6xV6vBNF(hpZNa7LCBuuwEen9OfC2g(JGmZ5Mr5gL2EQIHnH1N)UfiK0LPEniKqcSJQTpSSPMC4OTKbrbTQSuVGHbbBQv39XAqUrjulJ6hH3s1vG1GOJcOx4YdnLB3yFqGjJujbN0SG03lfQYRVqH9xx(O4sRBuU98lE3ILBXCwdIl6IsYVxs6pycE6b53M0pBYH36Av7)7YzhWUt79Gz1u7xX9OYWHH5GKwiWLhCQCl3Wl4cU9bCvsCh9bdo09A7shULRK)rZP0KJPK70bFZ3Wzqbv)HMO58OeC7ZycvuDIyxnv277ss8laxPK2W0olmT5mbSKYGfnP(imd9kHR3535gZEDZRLKeIpQPnMnhe0hKjHnKg0nwniRS1Y0Et8QdmUDQ6(JVignPPtSSBcfvTdoj3slEcJeWu7TcUe8B0dpEZlbp0(XwQRvS21gi9JxwHxgeVmfVm0VmJI0ughK2ylzjwbTGNZ1UE0hwSE7RNDY7WCULWzkHs77B6q0WJvHyHhlcrcBIJWsAkT8A8HQK970s8iop7LfDsSV4n)Ksl)wOXjJh04K4Xc8y)OtWzz4DQeetvAgOFEsmkPX(rPn2pkg522Do2QTpi7f3dKsq)hYJnL1GOZH7TGKnTAkuZLST0cK(ij7L9SUfD6WMqKrAcr2tHGeE5K005(JLHJNeicO(W6sSqDUSf47LoaCd0NYDb9XZVYoiVCVXQUXPvVUA9hmRgGdf0nTgkBR5LxlbJjsWEa1iTnd2CnTsjxZzCzvxcSK8AodETCM6McQ9iLwLsFKZUGQnibRPg)Zkiyvw4kuQKSpYLESHESpwZXcRAZEDfSe59Ul83lJI))Ob9rKHGKeidmx)G2NDr8r(hSv0DsVceKcX5Un4YWYxuExUhm2TA36c4BLj5)yBKFFm2U98xswpcPLX)eUHTUlSNU(Bt61qyt6HtOb51XkCio8AZqhQ50Cl3kGNO6sd0sQIFaWnKosghxHUqz(7i9iKO)c)1FYGWCicEknYGhZEssua(XhVF3YwQUPuRecCfPFEn(1v(DJAGYaDNABq(EdmvWF8rQM5xU8ocrNjOgdVSbCu07FrjB3h(Fj)EsVy5IFbKVq826RTOK3BGtklDE1bomITosw3aSQlW0JC4dcRknweVVQZ9g9jJB1(AhBcPLG1b6MoORq00UOtBiHi(34Bv7Ehs75FnzdxCBMgxheeQ78nAb)5bVVhjg141y4IxBfNX(RXxmHnWIQaBhUleWYCyZuAPRzsz89gh6b)xVL6)8sov86B2P02T(3JLco4)qRRuA8ZMo8ta", "!EUI_TJ1HsUoRo4xL7dWPexITd702EVgFAtN1MKWSeWdG32zY7(fb2402(T83MwILqcPpPpA)(yvk6wIurfCE0ghRIr6hQiMFgvZyWNLyn2mQGuKWmojTKO29(cwDjPm)yvccxwk4kZicdq7Yye1uIK8Td)gNQ3tINsavdqvcfvtDdSpAKOO2(pJCkxB8Y27Ew(UxDSkdjjSlAeU1555NFQzUr3Z)Cy)EBa)9bEq)GnMbtTglht0Vn)miU1lr9aVee24MpMZssaNfHQERU4Zl7Jeufd)ar(UDdKxqI1hvRiBZWkfTyO(bgzpJWeq4wm6JpILLEPXnZ5M1s8wyjuAYq0cbFi9rcpmCdRLLgTqnmNCV2QiWoNriLgxCtNu7Wtrv4R3TKQpvusgsiU2LmKAI4oyO5l4YlABpMpvVUE0iLrZCirkk)8loz39YxakIaPoCilSbg(Cq2gaywsu0X8Caq6z(yn(mdS(Qd3)GN0PFooU1RHjl71yKPxwlMULXZwSZsPiC81miLxfidScuxqKxjUJdIsrtX3B(qXdmFLbFLl0ywJYkdfJYhd0tijKI7gwHlajn4)yJODOssHfc7JAsMGu7m9djUQtBmANZ)XzVPkXBT0hAD9MmgajQ9a6VfcMGRig3wqLfmInvUwiljsNP2u1jytEVVKLADLFMhcrla3EjBlyc5vMHoizJvvS)tPylqrFJIbUG35yFU4Z)GGgcwlAg4gW8t7ss3FDs9tOp9aJZc7eyTllAobBbcIDoAcwTtt8VNf0ucP(uIEIOe(A37ROoTqoyv2vStqNjKtXmZIZiAPfJJrC8ucm0FGLsQq(VQKIcLDTlXBCn5WGwEry4s0Iu0ikttm0HzGcvfHXu)20GmWSkN5NSm3QVridh4Co7HHUrmBMJtvsgHRz6DCe2NHsLSkLkEbkv8IuQGK3dNkgbl68)pkvClLQbqYxhP6FivXlrQIYwIufTwsfunOqlQ11NIhtlGt8GKEAiACR3cqx78ZSLTB7API86SlBE72HQi4xRLPZBPHtQe83rOUfJqkFf2bgg2Yf36JYeJwIj(s7UfK8F1T3CnIpbxS))Z3E7F2El)9V92a01mtaXOkZXVB2Lj)4M9zYTNg2dtNBQAe9V4F2uoNbMYn13TWYdl5wbbrTn4(7VeBcCLkV7W55nN1p3FBM8UlKyrtNuNG9w5Ag5ZFqFBApcMRFql1tSxeWAXecMPNCaHoEIMhMzPp6fBrdqvI7iY2X01FEHbPKyQDUJApI6yBfZt87L5j(9g4j(bwqWKYJTxEWAIblwUJUhyqstmAGVZbwR(bURdPVlU6K3CY8Sgdw219BcX9Om2IbzyA3QtblVQw)Mi6cyYgsWt3ZohmYinWApZGP7bTiAOmrLk9Q34Bv4VxV1b)blb)bRc)rVn4pOVpZcs6G)0Ne)dAY2fDtsNBss9UjzqZonotE2szWtukZIFYs5lbZEEXQWB06GxRW5H34vHxq0Fjbt3lh8pTIVx0ZVY7FRwkD11(MnB5xHdyMvmS2UlwyVgy6atgYGSCtw1eSB5x)K7YF)HV4TEWgPrnuqSsNtN2wZc7KoNdCNWXkfcd3qNRVCBJIdle8812dK2eRBTsB2CBce4b90e3w3EpBdpW1HU6mtOpHmcwGIrULWaaFEf(gbaMCdzh6Or0IAM(b7SNB7HNhC3tsj8s3rIhz))YhpUpsvGze4esD3IZ2kajUk3TXNV1aGjqyQPHXwAadTn(9Sw6Wc4y3(3t9fVWUxiCH92xqfEHWzqMoF6CznT4Msj(UfF9VyJr(eXDmwSSyyfMZJsaD(eEpGiYWpiQHxpBZR2g(wIlP1kG)2CZ(7O8sZz8VHYpriUbGoH0a3Y2RfbU6h(X4oFnPMUzrbHRHqZ)SM25Zrh7UltOVLilY3OK5VltnNjkU5eBqAlwyEXeH9zkau(oyvJtX6IjwbbOj2M5ojriOSalaiQH69SgHyPMIzhoTsiBoCxbJAc4U8B2)g"];
+    const parts=["!EUI_TJ156Tkoq0xOTqhBLFfNB8TMYMW2RYGSrBesSirQF5DF1mOqWHuU9(VI4WKJN5WC0a6INRtjhZA0CLugUXZ1reZz1m7Fw2keWLfud1gLFkrzJRHxW0BFAUOTGvK9CDcHwuOKABebbKTfcMUI1W(XNUZzMsEEg3Ef(BWK0fc8FXpIOlvNS3I)LLB4hZ0awmI9Ow5kMsUlTIbGbi42sw1zZOnaIpIS5YL8tz65waVU)pg1uc8yPjNkysVVBITwMI3mJBedOdtjhDtqK9fT6SYggdVfWAY14NO6qV0wG(dlWnTjVsAjcQDiX(VwAd7P5kPodPOvZMj4NFoTP4qZzcgqCmGULGQ18ChieALYcdY7Hq1jeZbHFrh1PKDOC7VZiz0NSO1yuYFMxykLjbBaLOd7jm(QsJdm0bUpTOGlxjJSGtiY2kmzL(qqPW1hOorlHRSCRA4mPHc1iOYL2RpxzbeiHRASIoVHHAa0KOorc3as6FIR5l4cU5mO7qCc9mnKzULpHxuWK3OS3URQa0ORr3uuxsL(D1vUGNFuwzJQDvjexQJpqXMHLNEoM4L8c2ZzNTGll6ASoQ7I5kP5q(5mPVtuGa3HM3OYyNAYqOCvR0CDGjqGjwuLakW(Beam0R)hwsRzABy8MCbRtfunf9vfMfoOSsBvizAn4Zk5sSdMjl2Iw)c2sdwbURpaEccatiQwZElpGkxX2sjunC5Qool4A4xitPegETUZBTIwXQPfwDMzBA6KQCv1cQbGC50qyqbhaN07Z3DToe)4H3OVvzkHBJzpO4GCF2Ezz7TZbp9XpX5VaXz2i5yiokPPOupeglvWArAa7mMcKvWYqC5cyzeUKAxMUXLadoDgTyidZHuCXQbfyazPQHDmUjWSvdS70vwLDZMgBPnh3oREaYpxYfmBioTRVPaAEwpvNM0NQULlGLXycg01JT3YLAM5xKFleW6G)QeJmIytVG73Zhhn2ZJGJ98(3W0VUN3)RE(h0Z79LLN)oS8(3WYNsY2B)xS98xg3(xD7tVf3(KE3E4972dtg72rWXU9jRB2JExz2bavR5Vvl)7U(QpZm9(XFQB6ZELm9rF10)ECeFm5x2hEVEy1jOfpiaA4siLO5guSXwUyIeQSroTSB3PD1Mlrxm()4UzFKtmBKL7kIJFxrCY7kItFxr8K3vep9DaXXaX(EVdyEk5qdvMZg9nRV5VS4OHIrEJhkIGJhkgpAk4OT6ETgogqARVJ5u3(yPBBq3iDCTb4HBmE)Ae)(gpDpZIgn56E2i)nDh7BFuWR9g5JgNF7dUXF5eY(mZ7JUWG4XDHi44UWrh2YT(H1FS0fEj0gUd3k2JLXx)jt3)NJmApg8j5m6QpKPa0hpD4r69iQHch(hgmKf7R0C4jXnpZUysTIln2syRT3nB7dafTHj2hahFIjKtLFBquc6Goto1B4rb8Aq1uphtb(xtv4drvIJPoscJCCe5DZ3Ab5y4Rd6izDuKLPxvtFRpwvdNs8QKpG(KMmmJC28xDAIVQW89cS8ak4p0YAz28Y0QFi2Ma13qT2pn(Qsma2)b7zMS2zIZL8kAn2Gu5wpSHgXP1D(ZjDFexTRT6vpD8c6vCVeS(MmWbCQPHoZG7oKIVB889p86duFlLQPW1Blu54wq7OkGXlCPMxWa)u)D6B9HT0ngvf4m7V7H4jY7)DrO84rYT34ORadDBsIG98esmQA8bsoMixfnwrroW(OtHOHVQc9OCPH1qZnGKAlqumdICdkFvgIbkMN73cRD3MlVshUFmrp6Rg7NPHzZWB55YWUoaysHdytiLGKBQd4h1SHZnbwBVjuezHroJMF0QgvReFCoTtOVXJYuIQMMZnGtW9(uyyUVwb2r66VKUVZ5cusbUR7M0K1vCWqRc9EsbxYaipBmmQ5NOTcd2IxRAmuHodF3aKZFtPQCtRSre4HGBwuOKBPQQPnMkM0K15OcjaaNkEAfqeoDa2SMH754K2l)Fa", "!EUI_TF1HwQoop4xL7dWFjHoMtd4Y0B7mz7vtIgIpJJDwBNbYWH391sjziWD792PrKSSL0NK)Kz7L2HSNbJvOvQUtU02J5kZb)ppwiLOyc3X9wfoKP92zejGDXMyzrcKeDPDaJNKOvw0IXSfsjyZad8(N)w)2MXn4cJzkyJZlCEIkKCXsCb)kDyIgvkEgyd7XMl1fjVjsxeN(Mp6o)PgY0gbOCCNW7Nq2zEDbmjOw5sVwNa(qiUW60zyWuPw1TxVjOFDPI4NuG1IPgUnR4fHAfTTEmEHtJw9Ow5EiM737qCB99BdYGT4xwxPe9qMFhg1L2rmOqmvMNYvb)Vb9XdnSEX5AP2GWaZ4xlKwJTc)Ca95s8ZH0N4M71zYUDum9SWkwkKcxjIMY18sl6il)zi5oTLIJCTq58vQOBV7QfNeHRBa5DhRnKTr1Td5Js1)nCuWKDues4Vuh)evbivpkKY2QgWwIshxwOMH(Sn5gihdeUuSs5nE(IBIwCpAXMBF8rvazCj(54ju0doNhPTBr9z7X7D72rlR45lswHAvAfqA70TD)Z9GvxyIH6EOHSCJiJBkPVbfFPK6)6ZwlsCPQWbdOKifeRsDEXQ6TZN4NOnzCN3PXf(p2KNJbaUWdIxavyxQtPqHz)HWDtw2cTrLZUnk62RRa7)74E1ODyab2JzjCZtryd0jeOYnZwDVVEhmAYRYNIYJ3lpdBn2lo1l6p3DyMgZT4nNVJSUtVoTZAQ9AiJRIt1Mpsf0s6J9TdD6)ljvdAs0X9)EtuSZVDIgo4OeD4Hz6W6mDfOadxUTDgqWB7COthmmoMtiGD2T3F(NC7nrtVAxfEWLU02G2jv31SRfQvrIm4ie971N96o57SrRcsTP61pKJ4XVk9sdh(RocJPF)23VMXPlNJ8MTIi)AigqzPU6YrpcT79QUCESh)QjtrTZ1YImLvfU3W3kS5sEznh7kJibDnUYucrNRnkWCsJVMw40OVoPXQ5CxKWjH93odhu5QcL7eTQ112oDWfotKalYYDL(DcRWgdBuZH9GVWCrH6P5AHkAhgITXG3tF12kYWCB0RecDOub1H7(kThCU(HtAR7d1gzY1pu5LKcZhYnQ97FiT)g9FSNt0covyVrOEplKoBj3nvcg3I6EZlTDdywiwRs4MYhCCND6YLg4zb3bxXxcsmJW5CgR(GoxmS6WekRJRIHBvYYQav7)6dtbLhBsafQlO2Xn20LvyH5sU1sdUWyGLcB8E5KtwemEk6eKKSWaicz819VuHmPsAUi1Xe8)gr3m40aXXbKGZWfs64wfN8UxbjgT5ctSeoCrAeWG2LN5ATmrVwDnxXxH3yr4oojZZh6VCjO7(0ZlIRn8NjJ2GGkgOchnf(N3H0PAE(W6a0Ei)cwLsfjWmP4Lx4gutZRGqK6jOSDA08EiVU571ne3quzo0202qigLIyTIAd7oGyXufz3RxBvHKKT1f4r1mCr66HWytb6Ipy)7r6ZuWZGHUcICCnrd2SJjviPnYR1jYp5vfxcLlfkmG64R3T2ttzd7LbLJo5ovevn3fO8uBsads1nQZK9kofv0TLIzOIETuqSDe5uTcckWC3Nz75orHgItsOH1KeWdP)iIxNqZuEoGbm1ZURPETVFPPA518(vAAvRAB23vLQZVPvQ)Ts5Neu4jHBQtE5zOC7QuJjFx1Oob)zOg1gVh0)i8EWWJW7bJpcVh1)xdaFir0HdzSoePQdpB07eWeJ(O2m6tlmCe7VhY8ga1SKjvVyylbmMMLw8TwhWWQz8tvvyt9a2)BNGkiPSwryxIBUtBu1IhhPabDsWD4G)WkNvxAjeRt9G3Pohpo9e6PzgUibZKd453sp7YF6fUOD0zTofmqKgF0Wwc715G6lxJVFaTOkuWb1BP(fTZBV9AH16DE1uBX0SA563VyGVUaSUBvZLI4NW5M0wZ5gNGlpplxBqVJ3dKcG()HpQnyJ3UVb", "!EUI_nF1v7noku0)qBri5QYtXTm9ITY0EdlrKydb8c42mF()(Y9cgRrz79NS4WLBJdhWF55MH57yAdxjLzx9CtVC7Xnm3p3TviGHvul1zfzyUYzNMxXmZpuk2wXQkEUzqoTQsjnolsj5ZfcM5bMMD7txs5vl00hyWuKK87GVFpVY2i7NELdI4HEcJx3yLKHESsMqSAdTKlRLOzP51A12nNX6by99ylv7pdN5xncFJwT32ygNV8P38KIzV(9VctGTsUnmvV8aA25vWRwX)md9(OCJsBFPQcAclF9lMdqsxMIwqi(eydvBpU4snrYgatmiorSYsXuEOFIvnQ9VVHjxPeQfr7r4cQUMzna6ip6BC5HMYTRShfqYivsMB2E(zVvkuL3)gf0FD5JIlTUTYIx)MxmFrbKZAM4nDrj5hKzyFn)O8BtZ6F1PN76uB)BYxNWEtlwW0gQ9lalQ0)XWCMKUwauhypzh3WxZfC7rGij2tpAWTCWAx2WTCL8pFk5(6e26n8k2AQ(DXO58OK5yZqcTU(AXMgQm57stXT)7usRFVoq24vc2cAfBEm1hHziyeqUZ3lZ6H2M3ijPemQzXLnJjOhd0Gbr0vwntwBBKzjxHMZQ42jQdNznJUk2jw0nHcM2bNKBPRVGr8yQTwbxYq(8WZJWzGpoF(bmoZ1kw6AdK(Hb3adgegmbgmePYWuAAfNjTHwYcScUapJRD9O3nFzXtNE9lWC(YKtvcLg7BAF0GpRXyHFUgJe2ehbL0eA59WXuz1VVvIFc7Nj9Iob7l4YVU0Y3XIoz8GOtgFXjJ7hCcUxINsLmXeLUIP)6KyuAC9JYIRFuiYTx3RHwT9OmjWdKsM(pKhJL1GGZzhSmz1K6jSgUSQGUgeps71TN94IoByme9iXq07sii(toPXo3FSmC8vEHakgwxI5RZfTaVv6aagiMYDbX4Hu2b5LBnw1doRs6A1FWSAaUPKM0EtPOHxEVKzmb51tGfzTvWMPP1k5sEfxw3valnVHxXEQCQ6H1u7zjTAL(SI9AQ2a6RMg4QkMFv98dzLkz175seBiI9(gouy1R2QRzlaDV9(lxgL4pmBaFC(gZuVyG5(JAm7c4JWdS10ns0aciH4C3kGmS4rL3B3Ym2cTJUWWwzA(p2c53PITJN)yX6rGSmEfCuTUdmkx)TPjrbBscSdniV58BcGnV2k0(Aol3YTc2fPUmVSKA9pWagsNzghOq41B)1tpcj4p)f)Pd87dbWxsrf8y2tsdtap942nlAz6QsTsiaks)8g4Tvi3OHrRy6o12G8Tg2eb)ZFMQRqYf6iaDQGAm8Yi4OG3)Ks2Up8)s990Kq5cV)bleCTyTfM5wd76YsM06ahgWwgeRJa30fyYzn8bEQsCfHX30zC0EY4wTV2XMqAnXYOCtB0BqLNUOtIIqe8mEHAZlqzp40K1pWXmnUoitO2JnAb)RdEFejgvCyiCXHX4mghgoX4zGRR9QDixaX65WMQ0sxZKwX3ACONo19j8VI(aBJGAz4R7Dzl(c1N4y3cGHJHiUxjSntO6ZC)b(ZPYZEaJCMhSKASf8hcPdj9cAlhmeZCefsJwNfsX24u3epTuj9QsRVuEeKchY1hF)6LR7YirI5q)nQzrpJPNxH3Yoyxju2xWUZcTA2oMapr2EcmYitpnXBYm(D3Xl3kShXOxG3y3U5UqZzYkdQWEx872QToP9sQGH3NgV2apLafUPWlLep1aTjaSTE5yK4LGRmCH3VGA9G8PZFvX8LrXW2GEPWeVoisvoH9l8pIWPIN(WgL2wGA3LcqdakkLgEI9PFc", "!EUI_TJ1HYURRs4xL7dWTylQHmLtV3J)AtNOKeMdbCa8uN8UFHvutI5xV9VnLuwGp29B3pH1xpxLGEGivubNho6Cves)CjX810kgZ(3cSgBMLFcsyMNKwquh(uoRQGuKDUkgHlkeCLzgb(OdzmIAbrsEZPVHt1hjXli2HgIkfkQMwpXbOPI8k4xg7uU2GY(hEv2H3DUkfjjSBCg376SSRV0S3ON4)NGbjJS)8zUFI3OL2TwJLZi6VoCgg1GsiGIFGdMVpWIJTGfIkj6V54kiyqDCvYWptKFL40pWQP59Xk9eS8BNTJcb48SX23lybErayHUy8BdVvO9GA4C5WVj4ArBiq)rOjc1QfNPOSRV5Utp(KSgq6zg8QWihqMa2lz0sRJnavPi7ZWkfnFS(zg5iJXyRX9y0xEbllATg5OKDRK49WsRhKIO5c(y6leEqWiyLfMrT6OmYtAyaFytdrkno)(oRW0tqL4jhwq1xkkiJjKAjBksnx8ODQzRb5noj6AC2KQPtv3iwLpsSb(fhE060rO1AntKg0Wd(PMFz2bIIoJNvxfvq6HzpoUpOgS(eOgHYRuAXI9midCh8ynchpHbHCpI0hmOUHiVt8i3AkbTa)K5pkUV5FP2)Lj0yMBWsCrbLpJhocccP4XXL4CRfh)pZy6aQKKdu4autLrcStVtIl7gncDW1V7QVQmXxBQpaGExgZsjkt91WAkyoUKyGnNkZzeiuMiKfez9sHqT2WUCV)BAcav7op26TaD3yzFbtiVZm1HXJ6pWXFSb2ZoWaZadRDEa4UyPn(99Dk1g20VEcRUTBy94(wB3WUWdwCAqNbyDPHDgGLKgvd0CS6aN)FeqAkHuFjrpxuy)3HpvsRhfIb7GDj7y0vc5cm7CvaIwaCCeIJxqSt9DyPKkK)RsPixbNFi(kpxmWpQ94JnKfjOPuMMyKdWPkQscJPEL7hmmoEK5R0up3tpnAGR5SNhxpJLlR1ufKP4kM(GAb7Nqsf1xsfVMKkCDjLF83IMkcbp053MKkQrs5iKSTjQ(hrv0gIQW0nevHBtubzdQTefG(s8mA(R26AzRmenRbnF0KACwU562VsQiFzRlD11DavrWFPRmz1vA0Kkb)BWv3JrifFbRdUkxJwCVpJsmUVsm6tQe)CNU5h)t94T6cXpIwCWV8J3(NJ3Y(2pEBiAcZ4qmQY0cK7uMSZDNZKb3gULMU2K1i6pa3QBPDPCt(DpS80cU7g9nf4T9qwFV8SU(JYC9BL12rzwxtHaBwBT2Wr9A1lB1ETGWEQDVEhTqphAOdwXCcMPNFcHoBUMhKcYh96LO(OsXJezZC6QpVri1smf27WMROodYyTcFV0wHV3WwHVpqcMqEg08aSedxSzfTh0uGZhn031wvR(zEDfYGA)QZU7M5PUfSj0dCU4rugBDNmiP7Pt(B(uTbop6g7MnMGxCeShmYuTv1ELHtpYwIOTPjQuPHHxR)V148HRpMJwTfk9sH9tBEEBlT5VrAZVFAl8RlT5pOLr8J7sBjF08MVJLwhM4oyItAHjEiatQBjFYsa)psjqA0NOe4tMEw2QN6tVHBJEbJRsVr9PxW0FrjZauURmUJKGGTFbm8eR)PS9hft79jy6Mtc(7ZJ23(ZI7ZAXXFCwdoLDBc)TYzbBNJwLg3EbA)DhI3uy3hBVxZQxNSq8i3sA(WWTnjcoCG3QV15BRO53xiXpU(BplYI(aKkhZAUgiwMBaIZdJTJL0EDdBHdd)SOsRcr7E3(2)lXf0kLT201z8JuUXNgFpLFHqCVTrBHK8ar20wHfQ31oN67NsQO7MNt4AW1AETGW(vx(01lqqBDtAyBDtABVavCMi)(laN8viw45ZfqB(202J2m2LyD(CWGpAoqXDwcrLZXCBbROIxywMZiwQPy2Plkfs3LJYzucx3fFl))a"];
     // Keep the four literal recovery strings discoverable by the custom layout editor.
-    const fullProfile='!EUI_'+'Cj51Aooimu4xPnLjfMBMEVpPCn2Oy03qK8c4uF5xeS9Rc6phvoNpF8XWy1gWhqMObN(yyOkUVfs)SQZ5KsJoQtQ6nwXjDE0aHR3v76mGz2JHrkTXWuiPOFp11ohewdEy(9NxhrMUq7dsZ9uHV3P9W91jTZsGrQUaCHdpCq7nFg37GBs0te6LoDiG1fyw6AoHLT)PL3EUZLOdvvLrpw9SgL9KFdKUYjhMSYQUyKPLOjAPr9pnX6)t2Da2yJ)eo4NW3sobPgAycorrDRZhl1tenwQ)G3gOuLmB2Jaf1Ihd9(MYMQpWjGlpWgpV9k0d5mqYqElv2K2Vadyf6W4Ej8CB17d5lR88o0ya6)S91fxj0H)HEUR1QPEfFv7W6VMz9CxJv0n(NZtsSlY2li4EklAGhH9vizMLt8Vkf3Wu8t8aq9kHsw4Z6Appd2fNLr1Chf)JWrIWrjk7ed(7)OVmHFN)FA1Tqijd91oOKcS38BxvUIcAMn5cccb5ZqlspkzlqMl1TpbRIfhuQ)aBSzWef3fFD1hAQbUKDShPMYmnyq2WmMDrSniWHQg9AOvBs5mCH2xIQAEDL(hTR1H2Tooo7xL5f4oh1B50sZzkPnj6w))3cJnTJ2RSKwj6u27jV7lbiefnTJVXo70NtZMGuGGG4dnjbqIKjtYGg0GCKggCUPfcSF6jmmvsZkKR5c4WbY(bxKNFXzx99N8D5OO3bkNdwvDyqhvPXOQ2KmEubOvwBLZ3MGIq2m4V(4FVb(Ba(xM8VX79eWbspJqmKdJar8MzghqVSP1TC5rrQEoy2iAFRV)s2mPMD)2w5rts1ZlRXGY7VTOKlxcP70gfGXZYIAAejQ6)Ed83qua9qBm5150oU4dvVrUalIFScxzqMu882mMpmyvmpr0gZ7Ab6xgZ7(vX8)fM35pxy(NbY7Ab5JZYV4YtpE0FH2FjO901G2t0OD)nJ2dwxeEK4QODNLr7b)CH2Leal1)r90)HYW6pyOE3WFVJ6Z3kuFWVGO()kgFy2hUesSh(39ig3Zdm4IYUfr3OgZgYjxBfCYwbPLVEKwV3LGVS6tSjUBHeZxbY1Z4WFUyC0pxmo(NlgN8ZfJt)zGXHaJDD(zGZPzxlyvJ5RPO1xF2I2rfDwxurN1fvm0kkOLRUDo4Ox2IMNjo16dlT(aD2r0mdG7V369x7VHWtBmwKDKRn4i)17XE9Hc2rh52HZFMa34oNKDwHCD22HVENQpFqvl4HuiIK4Sz)AkcWvqQz7OoIjyqJRWfdsXL1DfGPSD)McZAQlQeYJWHhFE(XxbA0wE5LaXvR2p7HQ34fOch(yvQJzzS7aRsDio55oWk)VgRIioPysaXd4pwbCrEyKjdXeBQaxs7ptVXfovwo42g55nEXrMsKC6l5IDGnHbeBCD827j8koXS7KNvuvmN1G3NZP)BA)H0znkSsscwUqdzf81KLeq7yEtjLbTcYjcH8jggSpiAzhiqVHXywyJU8AW0ZbhCyT0jazkwwpgD5Ew9eWrwrvNeQdM)6z0wQGZdHOEoaK0ZE9ywP888TbH7H8FSCIp3t0hj6RiQ5JFMOUbDIogfK(vJNOaIOE1XWQH83riLuzWBzJfGkvEav9jiGCjVnUlbnMdTx4zN8fSv9rg8YAxFI27jknMt5qsOYcaImse2hejq4sjcVTJB6Hg46cBsYUvlK(mg)5zsFov41zQsrBDvgNv3WgxiadxkYnUmkVyWbYqnBAlhvh2bE3OISMRoCqq6jDxuvwuXbsoY1WzI3Xwukqt8M6wbRSlhJcH88t11ZPOZYv45Ge3hAX)H1ZByTI58kb5Z0eq17Z8lWjRI)aaA)(jOMJAvVCgVSIEsvS5CqVCyz9IjFtE9IX3(nF4YvZTi77q5wAZntClPSgVOdTSJiYv(bbyfyckqog4hbqf)NIQz4JfKXwiQHvnfccIMXXWJfkFm(CoIQ7aBLoiAI8ITcq18ffy13YB9ivXU0KlB66gQnDDhk4XnwhPpaCdHY0DRl7UKSo2D8jsG02681x7BXZ1drkUk9py2G3aiPPfLLgKa)dWi7Rf8D)eM9qtlVbeewzXSkTBoyfpinfRCWf)i8309qPNlesnni9qFl06BW1lmDfR54jZaQv1vCKQNVP9Zv8U6fTyidvu2MwPt52hT8k3xiOBuKzHGkDUtMqEWhv3oNbEHhVq(NhAAabaMqbL9rlLfvKxUTmWs6qCfks3ew7NZbdOrOsfsd7k59TtYE6XNaJthgFayAmme8OKIo5IZgZ6aKZl8uhJ(LKrAL5F)HQ0aJHGRcpNxZz9fFuDdx(O6gzDuJx(SgtN1z8kElR8lMNH3S(dXQvC8DxC13)PlopF)tFsPryLIBnvBJq4wOPn2bm0anrkkZO4yiVXXL1ObcLsuGMg4oUAg5qbOkb(lMdV1NHfEurxtj7rYpZS2IjWwdZSpEooSUvEuXAyqIsGbSxJ6x1HmrEHOKpyH6gH01DHtpHNhmb2aR5nIhLpjFgOA6Y7zgKT7pSO6ZhkVtrh7bM6GFQ(0VGRCYI23ZARY1aJy1XHO)rveNk3amyxcLk9(L8wXqU0(osK)46QjsK61cjQB)BUrgqTqkvNYUHxcsveae7Q12060WHGEyAIYaupQIswl)37VLxnuJRdTXWAwFWvF5L)dYDz0OJDs3h2eaSVOLdABOfH)JkWJqj6FhU1Pa4GZnWXEQdoq0Ykkr2nB8KLnKqXaqMhIzhS8KORSitv8HuXwNXQyZ4Tk194jZpy5cjs1vLTLaZ(C2JCu4OfcmAYUXepvCPysa7SRcZdsaqNGvUz0CFOYDZJHoUEA2Hd0IHhihIRS0snTfsWENIMH(rwDHag1zactiFd51uWKnvQi1wZEPPVGyxKk1T4rAcuRfgH59y2CtJSQhZReurOOdnnwqNG4vuMSAcNae8niCaqiWkNY49wxwNYtg5JLgqoyXbK3vAaWKWeQt02D74j99L2ErFBfN9wIIXDLEzp)nL3pR3u)1nL0B(IPt1OkOHKWyJBjAjppAYZ5x97il9DuOL(ok2sFhLAxTv4)lu4Xuc4bzDybPK41LBlWRjXHdVLjWmBhd)X0d5ZNrVRhSATb5UNwVVkR(4mOcXN5MjgoKuzkEE496uDAd0lTQysjFeZ8fFLasiUiSoM7P6OCZKzA65I7QV(XoIlZWHkFpst9Arlvcg1sz(KcXb1pqnA2lzpTMyKTarl1IUBM86zGwF)MxiGIyXmSI7hHZa)HssBBmlCJHPAztGSknAoOVbzzlSL6O3D8v5F)H7FkiZgt(cR)dB2dCKgQ(FlRC0jyGjJQPng(66UJ)vFFBetCPxmydRIxEW225LeZN7cQ9eoKDqvfVDNA9TUrysVi8QjYsf43c91NDd(MhdwvNzFO9J1BrGRElcg2cQEypTMB7KWuQ58mCBLcM6CoYG4BRKealquKTjI7Nvpl8CSx1wkvr4LINdDPy)cmO6RTlV(NwW7e5Ts9PkHuVS)TjLxMln7wGA3TZn2eupZMGchbJYyHtNPlS(pmbbuuKz9piUT(M)fhuHwZKs6yQq3xR456s8t9E08IW5djINXixCK076rtCsB99VTzKXsVECBDzjK0SSdB1QaPbqbRGTKXjy7(OytiU)P6kt9WVjDa65qhxO00LBmAiod2e19hdzSjjgt0UI8MPjCInHd6DYfPmv0pbn(eRX617MAO(m3BxxJjO8dTOsjjArvNPOoDOMtr)cyBPudKwMqgB8Y67vTLVy5npePq7knK2o9q9(KIdjed9oENz8ke77oXmvZhUsEPTOts9PNS)sTFBvHyulKHjuvQgJRqrtRLNXT(TV0xDPBORcQlyTZ4IDTbu(kePhXMxhZIWap(znBllEJnpIYGU(WB3z24dxhRfH)SodcO9C)fTu)2xkFFpLBKjYzH7WHU7qV2GoH0H)avpLJGg2nhpPqaHQUMZNqjhcMXuo(gSuxHL5rfRc5L08AFGQspKm4Wv1RuzCYIzQww5ihq8CZoZTz6Bcc0TdpYMRbeEfkJc1DwX9wrr6Ie6UK3klFI(MGLTuwxlvcmkVwWkPjBytMy0TqzSG(utrXY(lJimRpeumUtVVL1y(rfE0fV)8T4My7V69qwVFzjwz5iRksFPVnSyKv6Dg8YdsAGMc6Ux7C2EItEUj0URtvcVIX6ZI(8VYRh3vTaZT1I6j2un3WDPdbaJUL1Dej)07VTUvCgxCB9ey0Xp0uOMfpdWKdx2rzNtDP06LKblv2q22I62VPPTECh67ABBMVNBGUHFwWIy4Ddj4s4a6sRRHxw29fPbsQ0lN8NKehQuqjgaAd71Qv8evo9e(u49jEKcWUbiv0QqQGLGubldPCJ2fmvqg405xpivqpKIui5)fOADGQalqLFIfOYFTGk42Oamrv1wXMvmMsbvxK0mKBukOiFEY(5oCrBh)L9CjMp3rfDC2l9jJnFsjMSRUAhe1dk58jVGNtLFeHfp41Ie9TqIFTOBUr)SgEJ8KTESy4FfE7x8WB57E4T0SBkLcuzrNm9Bkkt(psXzuFikA1K(REr1jhZpSepkMezGRRFjqk4DD5djNNt56NRRMjFOGeL2ePQimALYmYnt0hp2tH969gVqExp69pB21tZV5a6dhPP(EElTgd7ZlRBHx(iU3(9POoB5YRDs0aFNunWhkUIkYtxvTuxyzrt9QJKXdy6E4PSqcvY1aDkZ8e6bSyTUVgJkklxwi9Ih8o5A7vlKKOlHn7AoBUQlgL8Pca1EUuNsF5gYRPI2oX6Q4Zw974So1VRL63Dv1V)2P(3q3nwV(F9FGBrdSjkwZMOuksd9iB6Q09zUktc28v5MuZA0WFQmVx1EC1oJaAljYxGEw8Ci103jpHLWPeB(ccj0BoD(1beR65akP(ir8tjiVyE)vQ3avdgqrDaQGyOwQHz7HYjGpY981AIetY6QTM3ay6Qv6Xrk3PeNjXdyTN6EUSwaFwNqtO43XlbfU5eggcEoQLCuX0PfJxukEe39CQAH7lQMiZB4ZfvNwx)5U4(VaZ(uTaV5VxVgvmB(IcvpYWMDqTkroLUT6F1UNt5hrFkuNYESEHW47ocl9X1r9vwDgtm(wKGl1H6bk(zq72ady4LsiFmIiRvuWk)(5n1TuaJXLqpshoFp9Fb';
+    const fullProfile='!EUI_'+'Cb5XAsoimq4hPoNyUm5CE6WzSrTrFdg8IWD8LFfqVXtg97sHQo(enrSb8e6S2bN9enue23a8N1TgtSujdswvVjchRZJkGUzxPPvbQ5prJfsLYzjwr)EIBmgGQbpS4Hlkd8iVu6PyZ9e0pALE4Hsw7Cgmw0sWLg8WbPx9vyVbULPJI0RmsIWYmmjT2X442)s72EHXW0HII8ONiErIX9KEdwzHHpS0klAdbNDfQcA74(NXS(Ny3dyLoCco4e8D2jOTYoKHtf2260XA7ffnjw)PBlz5Q4SDEeSbz0JuVUcnxFWXatAGvE32RrpKYGyg62AZBs6xIewGgmSpgEMTY9u6YYpVhvkW(F2(MSRI0H)HEHPrlT9Y(Q0GLFpx7DTv6OUjNMxmXUmzp620HRrf8eSVaTQ5Pe)7CXT81)fEaY(Lp1OWxKLE3CyxyEcv6ATH)iCCu4yM6mrd(7F0NNWFY)V0YgGyzOV0a5uW5v)2v5RiJMRzxybI4mlOr7tXSfSQRKnpdRdzhKR)eR0jWuHRn826pL2k4kNX5rBvEMkKIByoFFbSHIWHIkzn0ivCodxk95OQ0vxid)S9DYwRXXz2xL5b4S4Dh7ZvanHzHTbCVEt)zsebFAhB)BlZYpF97(FvLkfRitOjHzFMRiQKCPQkv7sGGyAYemkbnahTYm4udneC)gMWqvjjTawZziZH0((NLLD2jx8dh99zeP3HcN9hlomGtI0ysuBcMyv00kTTY5)zcrcPlWF6t)8k8Nb0pZHFg))9vedSCMmXimmfjXRwyWGEPxx3kawbep7VykVV13DE(cqYUxBlWAaupV0gdiV)MIsbSeTStRuGkpRtQjrmPQ(jtQjHeb6r6yWX51Dc5hQ(VHfyb8Jv0kdsbYZ75T5ddgBZZaTT5DTm6x3M39FS5)M28o)9YMFdM8UwM8XPzND(Xho9FS2Fjw7jpH1(Kvw7(pV1UF0yRDgOT1(K1n2d(1YyhaGkQFU(6pR0R(lMrVB4F2n6Z2kJ(GFdn6)Nq8HPF4CmVE8x3rM4EEOcxu6nKXnjXSn5G1wHC2ilTSN2st7Cj4XXFXZHDllXSrMCAeh(RfIJ(1cXX)AH4j)AH4KFfqCiIyxNFfWCs6LY8QzIX1S(6tw0oOyGZ4GImq7GIH2rbTD1TJbh9s7B2qCQNoS0gc0zhrZiao6o8P8x7)SHN2CSi7ixB0r(R3J9gcfSZoYTdNVHa30opj9KcyD26HVENQBoOQL5bqerGD2IFpjb8iiXSBuVjxMJ9TIwmsfNx3vGQY2TBkmTPUOscSWbhEA2HxGs0wr55iWXf7NEF1)TxGkC4dvjoMvXUdOkXHXKN7aQ8)wOkIXKcj(bmocCSc4Y4WitggjwqrSKO5P)BxIRmDWTn0dkFIJmPiy6ZfYDanHAgZ1XdXdib)5ErVaOlzF33cBtq(Zuw7ghQzrp00H0zMy2TZtkQkwM3qkil5FBQqJ)gGPm(MOQ)OHvR2EYXXBLe3jI4Vjgwa3lBZ3xsUxJP06ME(LOUSdn4GAWRcRBxwpJ8HFs9C0Zyrvh6HfTN0ZSs1h9gjL1ljlt9SxolVe4N)Nas84KodM4lAG(eqFfWv4Xpvw3qhiZicrVAIJcyGRwDmUASGaYgfegI28zsuKcmOQVdbSp(TX)lkXC49I4D25Yw1xAYTTDbpA3Xe1yoLdtHknamuldypKKqIlHb82oHPlFeR92GGUFlbNqZ(ceQTVIootucARJY406M8zfs0sGtfGwgNOn6rAOiqTMd3XEe3nQq1zkMdJ6pV7SQYIkbcYbwJix(U8(sjPI3u3kZl7YOWAeo)uD9soCpScphc4E4vgCq9YM8w5srLKDcBAqPDc)iYzvqKmyWpmNKCCR)Hz8sl0GQGQ9q5YbL19Z)US6(z38DF48XjRK(9eDd6ClK3WcRz9DKMDedg8lgqL0j5md4mjadOI)nKQe9zbP59YACvxJrvj14y8ZcHptSuqw1DOUshgEcoyRqRArFbvopCQhPQEMNCDvx3WvQUUdvq5gVk1HaWVMsn(2XPlIBux(TI5GH026n33BWvh77uj)r1g(eaaDDrzPbi0)aoY(yHUlPW07BAfniHKxwSOYWnxq69GQyLdT4hWFMq(gbLtjiP7EeHVCqEJUEXPRYBoC(ceAvDLGG65BQ)CHORUVLIbPcB30coLBFWYRSUYs3OiZklvYCNujW4tRBxMJEHN1d)4(MgKaWjuMY(KMsFf7LBlJuLmeOIdDopV9lzOc0usOI51DbCE7G(i4XhHJtggVpQAmme9OKqo5GmGY7qlNnW1EbERX1XKFji0nKq)hQCmgbEkC9cFnSQJMrtcFwg1nCDg1nYIrJxNtJzoDHOs0Mx(ObhWIxdEWZZ5jlG57p7IF4tNDA2Eh)vL8iVuEJPqBkzSfAQHTFoPEobiLfCumc304YAs9Gl1kyfm0zC1c2Dccfm77xI3H0WcFtrxtz(dSxMfqfn4wJZShXhhu3cSkxRhaemlW9AQEvhKlZkKLIb9t3icUrt94j88WjO(HTSr(a8LIfOOPltJmm55FSV6lhahPKB9atzWpxF8JQoW13((8wQvq6cmO1YW)OkEtLBWee(eoZ89kfTYHuZ9Da7EOWT5GDkMPw3ExDfeoTaOQJZVsuIuveAg2vZA0gz1JH8OSoHWtpOIrwd)693iQgkz2H3y9AghA1ho8Vh2LPtp0jzpCtqt9(wbkTXoo(5k0Fqj5Dhp15W3ORn0TEIdnq2MxusOBXS5RRiHKbzxEaLBW6tsoYImfXhW1UDsEv(crRsCpB(Y9xVUKKvf5TJ2Lrok7OEjflz3qINkQumtGD2f15rH)1PxLzgl3hBeGjBOJQdWoyawm(bzyuL1wQPUWeQvSKAOFKvtnWrDggHtyFdz1COKNRYtUlPAQrxFTlbLB(80va4ovaa8CwRxPg5uptuj5AAjhAABHH0dVqNhRgWriaFda7JacSYOen)gNZjWzSpwEa7GLgWEx5biscNWn22U5jFvFEnOVOpTaiVLHyCwzSSnDs59R6j1)CsbEZ7bNW6ZjS)M4yJtjEjB2AYZ537ZiB5DuOL8ok2sEhLyxRv4Vec8yo97G0oQCuM86YgrWJtC4GBYLuETZWFy6HCZ5Z76rRwRqU7j17RYPpofRpCdNmXitYfP45rNRxVkTb(oWkMdfbNBEpAtqkKwevfZDCvuqBBRC9CPD1F1N9gbKHdx8E0kOxkB5cW4oulMxi3V(EUV1EOwoljMAtq8sTG7MchpdW0TVUxILWszyfRhrZG)GtsBBulCJXPAZNJzvA0RrFdWqhXbz07o8ISF4G9ogPzJjFHv)rT6bzPHA)3Y6gDcgqY0AEJX3Q3TIV513XiXLVNXM8kr5w03BENn)UZ4Mt4W6bvvI2DQt6RAdg4frunhkvqCdEnb5xrxKzWyzMnt7hVAlcCxTfbdBbxnSNwYTLuyc3R)CABbctXNtna(2kaaQbsKSnqA)S6yHNJ9Q2sQkIou8C4df77dHRU2U4AOxQDYSwqEQsi1l9Fzc5L5sZUbOw9685BbQNzlqrwWOiwK7mDHPFNdsSOiZ6Fi726R()fOi0AMewgZ15(AjpxxgFQRLZlIMpKbEso7IJPExpEIJARV7Tntnw6LZARllXKMH(RvRcKgGfSI6sMCWw9eBNWy)t1vMYH)q6a0ZHzxS001BlAipd0c19MHzSbaJzyxO9MPbCKnG91o5IuQk6Vqp(iRXRwVBIH4ZCVDDnMGZp0ckNKOfuotrJ0HAoM8lqnLsna0mXm2eL13PAkFX6BEibH3vEiVD8qJ9jHgYwm8vgVW4gj1DNyHQ5dxahA9DauW3G17((TvfYPTygMuvPSnoxv611apU1xMtSU1rXSPUmVDHqUD4zOtB(klspgnVoKfrbE8tBeYDMV88cv8f22hr7wINXmMsmFqENe8tS7s7aFcDoiV9ArMhN3HpZJ7g(me7Em6WtVDK8wHTe(ffFvD3U4S3pGre63hVDWn4LDdoKdyrYE9T6B8WSMlpLR85WSOD0qh24lUPtcbDhG6PCg3KF1HZlKy6cxkeZ5e0rxjCDwgOuxuHPmtvj4l56d8rOkjXKHGEQUvpx0vSq12qhyaJZNxgBHuaxpdwdyFMyPSKSZk3Jrcsxcq35IwOew(vEdn1Fv9StWrz1Y8sEYg(1XWDSfIhRlpGK)2p2LWuTMrmTtVVnVX8DI(MZE)PBXjX2F07rOEVYsQ6(PwDf4LEFKXkuP35lrQLe3Aiuixoa54joAdtmeInrr8AeZ8IM)h)IhCvlWABnHEKnuZnCx6sdIOBY7Edt)8nOx3kpriVPEoo6W7BkuZI8an5WHDu6PCNITUMsCPqtXBlQB)UM26zDu8JT9(u8Cdwf(WYSigVDoPamhOOkDnIYYUhbfKeiAf8NjtCyVNGna2k8lvRG6(mEKjUgVr33OmyFgtQGXMurRzs5VUjLB0UytfKIoD(9ZKkqBsXcKSNYO6FmQcSmQ8Nyzu5)Kgv4PrbQIQQVnFrXSHYxd4YaqSXLbq45R2F3b9TDIx23nX87G7AtK)s)YyZVeSj7QR2bsD)siG8l47uPYX2I7)nSeJgBjg8SwIFROBUr)AgEJve3GTy4)eE738WBz7C4n8nPwceuzrhucehLjd)bgNHFkqAX0Q3DKQBAMpThoJETcoxdPoV8SH6JY46TYwvrz2qrHK0ubvby6Os9YmR1Iy7RX969gpeexp(nay25zZx9b)0DAQVt0YRXq)886w8cGP92xNI6I1BXHZKvg(ojdT4afcuH2dD2aKfwA0C)szAC)8v9rvPHeQORb4CM5t4pWg16ElnTOSCDI0lEW7KRTxTqMIoh3Slf5lvDsQuCTeTApfKP8BNboMkA7K40Rx)3AY8K1Nt3rmVNUADRJnhNN6yZ16yZD8XM)2CS98DMA852gFAIrdOjkEfAIs4iu8N8CQaUBqfysWZRcS5JhJwR83kZIX6XQoWowffP6XkNAVqJfA(pLsjb0uOfmwOHG(RQkOTK13zZsw0p))yS)lLK2zZsAok7tOc)K29EpTDUP0FtIA7DNOPj0UFjMxJ9)vT0LNOMwxKisWwDDg9MbrpKugdEoSBSVh2IsCBOgBRc1XYWbcGnSR0yGiF)bjvwXs9PG3audeepiRrYye7JXZW)FKYEYt1yMwhFTNgbCDxPafhXPjPWmtEiQ9uc)YAj(G5Xg8d3MFjQ3yoHHJAph1sEtX1xxmRVu(aT7zJeUxKxWPJns)iK1eiqgcee2mrzP(mJ1hPNuUggR7sWUyOYd(YqiW49FjVPlrv2bwDbra9vfsEQGugQV(lkMJSiH9juoR8dP8IZo(qeu1QZix24jVv(W0r68rgtO1XjsownbMCp(6cVeeAt51ZGZOt0oe6efuTja113HhhtGA23YpP2xZJ12NFwT9)cHlulyIPwa2FASQRlellWBBwvo6C1Jv9rsa0QNsFdGJlsLF1KCnz3RQhaBCEib4bgGo0P5JbQBQzPLtx3DJr3D1ksHeg43l6EsW5YntjrulOppQG6hPxvmG9EzMYNZD3a8DwnEGQ07RBevF(U62Y54kasH1aEu1lnjS(Utk66Gnx5bVyVL8yUB1Tc6IYpR6a8FbTP6gUDhi1adGVuuDCD9x6I1)BKO7wbsGVF1AuL9k6lux1hDFb8TnGtPFDaFZhba3IbwJ548haw345ttDp01r9uXpjxo7gcGlFr7meI1XBnedFIVTc4ZyGGMDrE5pSSPULR5AwjEvVd83x)pa';
     const key='cloudtouch.eui.thumb26.lastCopy';
     const dock=make('section','eui-copy'),note=make('div'),row=make('div','fg-row');
-    dock.hidden=true;dock.setAttribute('aria-label','Right-thumb v30 codes');
+    dock.hidden=true;dock.setAttribute('aria-label','Right-thumb v31 codes');
     note.setAttribute('role','status');
     let last=0,busy=false;
     try{const n=Number(localStorage.getItem(key));if(Number.isInteger(n)&&n>=1&&n<=4)last=n;}catch{}
@@ -984,13 +1035,13 @@ if(!g.claimed){if(Math.hypot(x-g.startX,y-g.startY)<swipeThreshold()||(isWoW()&&
           try{localStorage.setItem(key,String(n));}catch{}
           highlight();
         }
-        note.textContent=n?'Copied '+n+'/4 · Paste and activate in EUI':'Compact v30 · Paste once in EUI. Check for 5,136 characters before Continue.';
+        note.textContent=n?'Copied '+n+'/4 · Paste and activate in EUI':'Compact v31 · Paste once in EUI. Check for 5,752 characters before Continue.';
       }catch{
         note.textContent='Select all and copy the code below.';
         manual.value=code;manual.hidden=false;manual.focus?.();manual.select?.();
       }finally{busy=false;}
     }
-    const start=action('Copy EUI compact · v30',()=>{
+    const start=action('Copy EUI compact · v31',()=>{
       if(profile!=='wow'||edit||busy)return;
       reset('eui-copy');panel.hidden=true;onOpen();dock.hidden=false;row.hidden=true;
       copyProfile(fullProfile);
@@ -1500,21 +1551,22 @@ if(!g.claimed){if(Math.hypot(x-g.startX,y-g.startY)<swipeThreshold()||(isWoW()&&
     const resume=iconButton('grid','Resume controls',()=>switchPanel(''));
     resume.className='resume-input';resume.setAttribute('aria-label','Resume controls');
     sh.append(resume);
-    useButton=iconButton('grid','Use or equip next item',()=>armUse(!useOnce));
-    repeatButton=iconButton('grid','Repeat right-click while inventory is open',()=>{
-      armUse(false,!repeatUse);if(repeatUse)feedback('All stream taps right-click');
+    useButton=iconButton('grid','Toggle right-click for items',()=>{
+      wowHoldBridge.cancel();
+      if(!itemContext()&&tradeOffer)switchPanel('T');
+      armUse(!rightMode);
     });
     useResult=make('div','use-result');useResult.setAttribute('role','status');useResult.setAttribute('aria-label','Inventory input status');
     const useRow=make('div','use-row');useRow.hidden=true;
-    useButton.className=repeatButton.className='use-once';useButton.hidden=true;
-    armUse(false);useRow.append(useButton,repeatButton,useResult);sh.append(useRow);
+    useButton.className='use-once';useButton.hidden=true;
+    armUse(false);useRow.append(useButton,useResult);sh.append(useRow);
     const thumb=createThumbZones(hud,sh,sync,()=>{controls.thumbGuide.checked=false;});
     syncUtilities=()=>{
-      useRow.hidden=repeatButton.hidden=useButton.hidden=toolbarExpanded||openPanel!=='B'||!visible||edit||!panel?.hidden||!enabled||settings.wowHoldEnabled===false;
+      useRow.hidden=useButton.hidden=toolbarExpanded||!(itemContext()||tradeOffer)||!visible||edit||!panel?.hidden||!enabled||settings.wowHoldEnabled===false;
       thumb.render();
       bag.setAttribute('aria-pressed',String(openPanel==='B'));
       resume.hidden=toolbarExpanded||!openPanel||!visible||edit||!panel?.hidden||!enabled;
-      resume.textContent=openPanel==='B'?'Inventory · Resume controls':'Resume controls';
+      resume.textContent=openPanel==='B'?'Inventory · Resume controls':openPanel==='T'?'Item interaction · Resume controls':'Resume controls';
       bag.hidden=menu.hidden=!(profile==='wow'&&settings.ctNative&&settings.ctBar&&settings.ctUtilities&&enabled&&visible&&!edit&&panel?.hidden);
       if(bag.hidden){closeUtilities();return;}
       const r=hud.getBoundingClientRect(),scale=Math.min(innerWidth/1360,innerHeight/640);
@@ -1531,7 +1583,7 @@ if(!g.claimed){if(Math.hypot(x-g.startX,y-g.startY)<swipeThreshold()||(isWoW()&&
     let toolbarExpanded=false;
     const toolbarToggle=iconButton('down','Show Cloud Touch toolbar',()=>{toolbarExpanded=!toolbarExpanded;syncToolbar();});
     toolbarToggle.classList.add('toolbar-toggle');
-    function syncToolbar(){if(toolbarExpanded)armUse(false);useRow.hidden=repeatButton.hidden=useButton.hidden=toolbarExpanded||openPanel!=='B'||!visible||edit||!panel?.hidden||!enabled||settings.wowHoldEnabled===false;setToolbarExpanded(bar,toolbarToggle,toolbarExpanded);resume.hidden=toolbarExpanded||!openPanel||!visible||edit||!panel?.hidden||!enabled;modeHint.hidden=visible||!panel.hidden||!toolbarExpanded;}
+    function syncToolbar(){if(toolbarExpanded)armUse(false);useRow.hidden=useButton.hidden=toolbarExpanded||!(itemContext()||tradeOffer)||!visible||edit||!panel?.hidden||!enabled||settings.wowHoldEnabled===false;setToolbarExpanded(bar,toolbarToggle,toolbarExpanded);resume.hidden=toolbarExpanded||!openPanel||!visible||edit||!panel?.hidden||!enabled;modeHint.hidden=visible||!panel.hidden||!toolbarExpanded;}
     const power=iconButton('power','Connect controller',()=>{toggle(!enabled);toolbarExpanded=false;sync();});
     const eye=iconButton('eye','Hide controls / native touch',()=>{reset();edit=false;visible=!visible;hud.hidden=!visible;hud.classList.remove('editing');panel.hidden=true;toolbarExpanded=false;sync();});
     const gear=iconButton('gear','Touch settings',()=>{reset('settings');panel.hidden=!panel.hidden;toolbarExpanded=false;sync();});
@@ -1623,24 +1675,26 @@ if(!g.claimed){if(Math.hypot(x-g.startX,y-g.startY)<swipeThreshold()||(isWoW()&&
     window.addEventListener('pagehide',leaving);
     window.addEventListener('pageshow',returning);
     bar.append(power,eye,gear);bar.append(toolbarToggle);sh.append(bar);
-    panel=make('div','panel');panel.hidden=true;const head=make('div','line');head.append(make('h2','','Touch controls · v1.1.242'),iconButton('close','Close settings',()=>{panel.hidden=true;sync();}));panel.append(head);status=make('div','status');panel.append(status);
+    panel=make('div','panel');panel.hidden=true;const head=make('div','line');head.append(make('h2','','Touch controls · v1.1.243'),iconButton('close','Close settings',()=>{panel.hidden=true;sync();}));panel.append(head);status=make('div','status');panel.append(status);
 
     const euiCopy=createEuiCopy(sh,sync);panel.append(euiCopy.start);
     // EUI replaces the entire font table on import and omits the fixed tooltip anchor.
     const finishCommands={
       questEdge:'/run local e=EllesmereUI local d=e.GetFontsDB() local m=d.moduleFonts or {} d.moduleFonts=m local q=e.GetModuleFontEntry("questTracker") if not q then q={folder="EllesmereUIQuestTracker"} m[#m+1]=q end q.outline="thick"',
       bagTip:'/run if not CTBagTip then CTBagTip=1 GameTooltip:HookScript("OnShow",function(t)local o=t:GetOwner() if o and o.GetBagID and not InCombatLockdown() then t:ClearAllPoints() t:SetPoint("TOPLEFT",UIParent,"TOPLEFT",16,-245) end end) end',
-      worldTip:'/run local p=EllesmereUI.GetActiveProfileData() if p then p.tooltipFixedPos={centerX=280,centerY=-34} end'
+      flightLayout:'/run local d=EllesmereUIDB d.flightTimer=d.flightTimer or {} d.flightTimer.pos={point="CENTER",relPoint="CENTER",x=-205,y=180} d.flightTimer.width=230',
+      worldTip:'/run local p=EllesmereUI.GetActiveProfileData() if p then p.tooltipFixedPos={centerX=510,centerY=18} EllesmereUIDB.tooltipFontScale=.9 end'
     };
     const finishing=make('details','finishing');
     finishing.append(make('summary','','EUI finishing touches'),
-      make('p','','Copy one command at a time. Outside combat, paste into WoW chat, review and press Enter. Run /reload after the quest or world tooltip changes, before applying bag comparisons.'));
+      make('p','','Copy one command at a time. Outside combat, paste into WoW chat, review and press Enter. Run /reload after the quest, world tooltip or flight timer changes, before applying bag comparisons.'));
     const finishStatus=make('p'),manualCommand=make('textarea');
     finishStatus.setAttribute('role','status');manualCommand.setAttribute('aria-label','WoW chat command');
     manualCommand.readOnly=true;manualCommand.rows=4;manualCommand.hidden=true;
     for(const [key,title,hint] of [
       ['questEdge','Copy quest outline','Thicker quest tracker text across profiles sharing EUI fonts.'],
-      ['worldTip','Copy world tooltip position','Place fixed tooltips above the actions at 1360 × 640. Requires EUI custom tooltips with Anchor to Cursor off.'],
+      ['worldTip','Copy world tooltip position','Smaller fixed tooltips on the right (90% text scale). Requires EUI custom tooltips with Anchor to Cursor off.'],
+      ['flightLayout','Copy flight timer position','Move the flight timer to the upper area, above reminders. Existing learned flight times are preserved.'],
       ['bagTip','Copy left bag tooltip command','Session only. Move supported bag tooltips below chat on the left. Apply last. Reloading clears this command.']
     ]){
       const copy=action(title,async()=>{
@@ -1676,7 +1730,7 @@ if(!g.claimed){if(Math.hypot(x-g.startX,y-g.startY)<swipeThreshold()||(isWoW()&&
     function group(label){
       const section=make('details');section.append(make('summary','',label));panel.append(section);return section;
     }
-    const thumbGroup=group('Right thumb v30');
+    const thumbGroup=group('Right thumb v31');
     thumbGroup.append(make('p','','Tap a slot to turn it on or off. Match bindings to WoW. Crossed-out slots pass touches through.'));
     check('Direct keys','thumbDirect',thumbGroup);
     check('Alignment guides · 10 s','thumbGuide',thumbGroup);
