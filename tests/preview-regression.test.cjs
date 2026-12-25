@@ -1428,7 +1428,7 @@ test('WoW standalone normal touches have no hold-to-right-click conversion and i
  assert.ok(!decoded.join('').includes('EllesmereUIDamageMeters'));
  assert.ok(decoded.join('').includes('objectiveFontSizen13;'));
  assert.ok(decoded.every(s=>s.includes('partialImportT')&&s.includes('clients7:forever')));
- for(const field of ['sidebarVisibilitys5:never','customWidthn262;','thicknessn3;','fontScalen74;','groupButtonT','durationOffsetYn-12;','visibilitys6:always','overrideNumRowsn1;'])
+ for(const field of ['sidebarVisibilitys5:never','customWidthn262;','thicknessn240;','fontScalen130;','groupButtonT','durationOffsetYn-12;','visibilitys6:always','overrideNumRowsn1;'])
    assert.ok(decoded.join('').includes(field),field);
 });
 
@@ -1580,16 +1580,16 @@ test('WoW toolbar leaves keyboard and paste to the native stream',()=>{
  assert.ok(byLabel('Touch settings')&&byLabel('Native mouse / touch mode'));
  assert.ok(!wowEdition.includes('streamTool('));
 });
-test('Compact v32 copy with four fallback codes',async()=>{
+test('Compact v33 copy with four fallback codes',async()=>{
  const {window,byLabel,fire}=mountedOverlay({},wowEdition),copies=[];
  window.navigator.clipboard={writeText:async c=>copies.push(c)};
  const click=async name=>{fire(byLabel(name),'click');await new Promise(r=>setImmediate(r));};
  const row=byLabel('Copy EUI part 1').parentElement;
  assert.equal(copies.length,0);await click('Copy EUI profile');
- assert.ok(row.hidden);assert.equal(copies.length,1);assert.equal(copies[0].length,5601);
+ assert.ok(row.hidden);assert.equal(copies.length,1);assert.equal(copies[0].length,5708);
  const parts=wowEdition.match(/!EUI_[a-zA-Z0-9()]+/g);
  // Digest of the verified 13-module v32 profile.
- assert.equal(require('node:crypto').createHash('sha256').update(copies[0]).digest('hex'),'c44696824250aaf69fce1daa430b5d5be50a4343603c7bf7a48d87437b4e8532');
+ assert.equal(require('node:crypto').createHash('sha256').update(copies[0]).digest('hex'),'2bf574cd230b055f338a70e178b4905b98c4bb075847aa9ee7be257d5852be7b');
  await click('Split codes');assert.equal(row.hidden,false);
  for(let i=1;i<=4;i++)await click('Copy EUI part '+i);
  assert.deepEqual(copies.slice(1),parts);
@@ -1781,11 +1781,21 @@ test('WoW toolbar keeps Escape and item right-click out of gameplay until expand
 });
 test('WoW toolbar cleanup preserves every compact and recovery EUI string byte-for-byte',()=>{
  const prior=fs.readFileSync(path.join(__dirname,'../companion/wow/releases/1.1.245.txt'),'utf8');
+ const cleaned=fs.readFileSync(path.join(__dirname,'../companion/wow/releases/1.1.246.txt'),'utf8');
  for(const re of [/!EUI_[A-Za-z0-9()]+/g,/!EUI[A-Za-z0-9_()]+/g]){
-  assert.deepEqual(wowEdition.match(re),prior.match(re));
+  assert.deepEqual(cleaned.match(re),prior.match(re));
  }
  for(const name of ['fullProfile','trackerOff','trackerOn']){
   const re=new RegExp('const '+name+'=[^;]+;');
-  assert.equal(wowEdition.match(re)?.[0],prior.match(re)?.[0]);
+  assert.equal(cleaned.match(re)?.[0],prior.match(re)?.[0]);
  }
+});
+
+test('XP-only EUI copy exposes a short module-specific code and manual fallback',async()=>{
+ const {window,byLabel,fire}=mountedOverlay({},wowEdition);
+ let copied='';window.navigator.clipboard={writeText:async c=>{copied=c}};
+ fire(byLabel('Copy XP bar update'),'click');await new Promise(r=>setImmediate(r));
+ assert.equal(copied.length,556);assert.match(copied,/^!EUI_/);
+ assert.equal(copied,'!EUI_'+wowEdition.split("const xpProfile='!EUI_'+'")[1].split("'")[0]);
+ assert.ok(byLabel('Copy EUI part 1').parentElement.hidden);
 });
