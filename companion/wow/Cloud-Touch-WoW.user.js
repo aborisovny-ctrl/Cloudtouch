@@ -115,7 +115,7 @@
     function clearGesture(reason,restore=false){
       const h=g;g=null;if(!h)return;progress();
       if(h.timer!==null)unschedule(h.timer);
-      if(!h.blocked)h.report?.(reason==='drag'?'Drag canceled':reason.includes('timeout')?'Timed out':'Click canceled');
+      if(!h.blocked&&!h.clicked)h.report?.(reason==='drag'?'Drag canceled':reason.includes('timeout')?'Timed out':'Click canceled');
       if(h.down){
         let restored=false;
         if(restore&&!h.oneTap)try{h.send(h.down);restored=true;if(h.earlyUp)h.send(h.earlyUp);}catch(_){}
@@ -135,7 +135,7 @@
       clearGesture('cancel');releaseRight('cancel');releaseLeftDrag('cancel');
       if(newTouch)strictTailUntil=-Infinity;
     }
-    function drag(){const h=g;if(h?.oneTap){blockStrict('drag');return;}if(!h?.down||!h.earlyUp||h.released!==null){clearGesture('drag',true);return;}
+    function drag(){const h=g;if(h?.oneTap)return;if(!h?.down||!h.earlyUp||h.released!==null){clearGesture('drag',true);return;}
       // If the client already produced a full click pair, restore the down now,
       // but keep its up until the actual finger release so the drag stays held.
       g=null;progress();unschedule(h.timer);h.report?.('Drag canceled');try{h.send(h.down);}catch(_){return;}
@@ -147,54 +147,65 @@
       cancel(true);if(!eligible()||!bounds||![x,y,bounds.left,bounds.top,bounds.width,bounds.height].every(Number.isFinite)||bounds.width<=0||bounds.height<=0)return;
       g={id,x,y,oneTap,report,lastX:x,lastY:y,at:clock(),bounds:{left:bounds.left,top:bounds.top,width:bounds.width,height:bounds.height},dc:null,position:false,down:null,send:null,released:null,timer:null};
       if(!oneTap)progress(x,y,Math.max(450,Math.min(1000,Number(holdMs())||MIN_HOLD)));
-      const h=g;h.timer=schedule(()=>{if(g===h){if(h.oneTap)blockStrict('hold-timeout');else clearGesture('hold-timeout',false);}},MAX_HOLD+RELEASE_WINDOW);
+      const h=g;if(!oneTap)h.timer=schedule(()=>{if(g===h)clearGesture('hold-timeout',false);},MAX_HOLD+RELEASE_WINDOW);
     }
-    function move(id,x,y){if(!g||g.id!==id)return;if(!Number.isFinite(x)||!Number.isFinite(y)){if(g.oneTap)blockStrict('invalid-touch');else cancel();return;}if(Math.hypot(x-g.x,y-g.y)>travel())drag();else{g.lastX=x;g.lastY=y;}}
+    function move(id,x,y){if(!g||g.id!==id)return;if(g.oneTap)return;if(!Number.isFinite(x)||!Number.isFinite(y)){cancel();return;}if(Math.hypot(x-g.x,y-g.y)>travel())drag();else{g.lastX=x;g.lastY=y;}}
     function end(id,x,y,normal=true){
       if(leftDrag?.id===id){releaseLeftDrag(normal?'touchend':'cancel');return;}
       if(!g||g.id!==id||g.released!==null)return;move(id,x,y);if(leftDrag?.id===id){releaseLeftDrag(normal?'touchend':'cancel');return;}if(!g)return;
       const age=clock()-g.at;
       if(!normal||!eligible()){cancel();return;}
-      if(g.oneTap&&g.blocked){
+      if(g.oneTap&&(g.blocked||g.clicked)){
         strictTailUntil=clock()+RELEASE_WINDOW;
         const h=g;g=null;unschedule(h.timer);return;
       }
-      if(age>MAX_HOLD&&g.oneTap){cancel();return;}
-      if(!g.oneTap&&age<Math.max(450,Math.min(1000,Number(holdMs())||MIN_HOLD))||age>MAX_HOLD){clearGesture('ordinary-release',true);return;}
+      if(!g.oneTap&&(age<Math.max(450,Math.min(1000,Number(holdMs())||MIN_HOLD))||age>MAX_HOLD)){clearGesture('ordinary-release',true);return;}
       progress();g.released=clock();const h=g;unschedule(h.timer);h.timer=schedule(()=>{if(g===h)clearGesture('release-window-timeout',false);},RELEASE_WINDOW+1);log('direct-hold-ready',g.x,g.y,{durationMs:Math.round(age)});
-      if(h.earlyUp){const up=h.earlyUp,lag=Math.max(0,clock()-h.earlyUpAt);h.earlyUp=null;if(!finishRight(h,up,h.send,lag)&&!h.oneTap){try{h.send(up);}catch(_){}}}
+      if(h.earlyUp&&(!h.oneTap||h.position&&h.down)){const up=h.earlyUp,lag=Math.max(0,clock()-h.earlyUpAt);h.earlyUp=null;if(!finishRight(h,up,h.send,lag)&&!h.oneTap){try{h.send(up);}catch(_){}}}
     }
     // Returns true only when the caller must suppress the native send.
     function observe(dc,frame,data,send){
       if(leftDrag&&leftDrag.dc===dc&&frame?.button===1&&frame.kind==='mouse-up'){const bytes=ArrayBuffer.isView(data)?new Uint8Array(data.buffer,data.byteOffset,data.byteLength):new Uint8Array(data);leftDrag.up=bytes.slice();leftDrag.upAt=clock();leftDrag.send=send;return true;}
       const now=clock();
-      if(!g)return now<=strictTailUntil&&frame?.button===1&&(frame.kind==='mouse-down'||frame.kind==='mouse-up');
+      if(!g)return now<=strictTailUntil&&(frame?.kind==='mouse-absolute'||(frame?.button===1&&(frame.kind==='mouse-down'||frame.kind==='mouse-up')));
       if(g.oneTap){
         const h=g;
         if(frame?.kind==='gamepad-state')return false;
-        if(h.released===null&&now-h.at>MAX_HOLD)blockStrict('hold-timeout');
         if(!eligible()||(h.released!==null&&now-h.released>RELEASE_WINDOW)){
           cancel();return frame?.button===1&&(frame.kind==='mouse-down'||frame.kind==='mouse-up');
         }
         if(frame?.kind==='mouse-absolute'){
-          if(h.blocked)return false;
-          const b=h.bounds,px=b.left+frame.xy[0]*b.width/100,py=b.top+frame.xy[1]*b.height/100;
-          if(h.dc&&h.dc!==dc||!Number.isFinite(px)||!Number.isFinite(py)||Math.min(Math.hypot(px-h.x,py-h.y),Math.hypot(px-h.lastX,py-h.lastY))>Math.max(12,Math.min(22,Math.min(b.width,b.height)*.045))){blockStrict('drag');return false;}
-          h.dc=dc;h.position=true;return false;
+          if(h.blocked||h.clicked)return true;
+          if(h.dc&&h.dc!==dc){blockStrict('different-channel');return true;}
+          h.dc=dc;
+          if(h.position)return true;
+          // Use the native packet's coordinate extent and measured stream
+          // rectangle, not the cursor's later location after finger motion.
+          const bytes=ArrayBuffer.isView(data)?new Uint8Array(data.buffer,data.byteOffset,data.byteLength):new Uint8Array(data);
+          const packet=bytes.slice(),v=new DataView(packet.buffer);
+          const offset=frame.framing==='single'?10:12;
+          const b=h.bounds,[w,z]=frame.extent;
+          v.setUint16(offset+4,Math.round(Math.max(0,Math.min(1,(h.x-b.left)/b.width))*w),false);
+          v.setUint16(offset+6,Math.round(Math.max(0,Math.min(1,(h.y-b.top)/b.height))*z),false);
+          try{send(packet);h.position=true;}catch(_){blockStrict('position-failed');}
+          if(h.position&&h.earlyUp&&h.down&&!pending)finishRight(h,h.earlyUp,h.send,Math.max(0,now-h.earlyUpAt));
+          return true;
         }
         if(frame?.button!==1||!['mouse-down','mouse-up'].includes(frame.kind))return false;
-        // Only known, position-matched native pairs may generate a right click.
-        // Every recognized left event in this explicit gesture is suppressed.
-        if(h.blocked)return true;
+        // No left event can escape from a recognized explicit right-click gesture.
+        if(h.blocked||h.clicked)return true;
         if(h.dc&&h.dc!==dc){blockStrict('different-channel');return true;}
         h.dc=dc;
         const bytes=ArrayBuffer.isView(data)?new Uint8Array(data.buffer,data.byteOffset,data.byteLength):new Uint8Array(data);
         if(frame.kind==='mouse-down'){
           if(!h.down){h.down=bytes.slice();h.send=send;}
+          if(h.position&&h.earlyUp&&!pending)finishRight(h,h.earlyUp,send,Math.max(0,now-h.earlyUpAt));
           return true;
         }
-        if(!h.down||!h.position||pending){blockStrict('unqualified-release');return true;}
-        if(h.released===null){if(!h.earlyUp){h.earlyUp=bytes.slice();h.earlyUpAt=now;}return true;}
+        if(!h.down||!h.position||pending){
+          if(!h.earlyUp){h.earlyUp=bytes.slice();h.earlyUpAt=now;h.send=send;}
+          return true;
+        }
         return finishRight(h,data,send,0);
       }
       if(!eligible()){cancel();return false;}
@@ -235,8 +246,7 @@
       // holds may restore native left input when the right down fails.
       try{send(stampRightPacket(pair[0],lag));}
       catch(_){if(h.oneTap){blockStrict('right-down-failed');return true;}clearGesture('right-down-failed',true);return false;}
-      g=null;unschedule(h.timer);
-      if(h.oneTap)strictTailUntil=clock()+RELEASE_WINDOW;
+      if(h.oneTap){h.clicked=true;if(h.released!==null){g=null;unschedule(h.timer);strictTailUntil=clock()+RELEASE_WINDOW;}}else{g=null;unschedule(h.timer);}
       pending={report:h.report,up:pair[1],send,at,lag,x:h.x,y:h.y,timer:null};
       log('direct-right-down',h.x,h.y,{downAccepted:true,targetPulseMs:CLICK_MS,replacedNativeLeft:true});
       pending.timer=schedule(()=>releaseRight('timer'),CLICK_MS);
@@ -349,37 +359,33 @@
   function holdModifier(i,owner,on){let set=modifierOwners.get(i);if(!set){set=new Set();modifierOwners.set(i,set);}if(on)set.add(owner);else set.delete(owner);btn(i,set.size?1:0);if(!set.size)modifierOwners.delete(i);}
 
   let closeUtilities=()=>{},syncUtilities=()=>{};
-  let useTimer,useOnce=false,useButton,repeatButton,repeatUse=false,useResult,resultTimer,useUntil=0,useSession=0,openPanel='',cancelZoneDrag=()=>{};
+  let rightMode=false,tradeOffer=false,useButton,useResult,resultTimer,useSession=0,openPanel='',cancelZoneDrag=()=>{};
+  const itemContext=()=>openPanel==='B'||openPanel==='T';
   function feedback(msg){
     if(!useResult)return;
     clearTimeout(resultTimer);useResult.textContent=msg;useResult.hidden=!msg;
     if(msg)resultTimer=setTimeout(()=>{useResult.hidden=true;},1400);
   }
-  function armUse(on,repeat=false,until=0){
-    clearTimeout(useTimer);useSession++;useOnce=on;repeatUse=repeat;feedback('');
-    useUntil=on?(until||performance.now()+8000):0;
-    if(on)useTimer=setTimeout(()=>{armUse(false);feedback('Timed out');},Math.max(0,useUntil-performance.now()));
+  function armUse(on){
+    useSession++;rightMode=on;feedback('');
     if(useButton){
-      useButton.textContent=on?'Right-click item ×':'Use / Equip';
+      useButton.textContent=on?'Right-click ON ×':'Use / Equip';
       useButton.setAttribute('aria-pressed',String(on));
-      repeatButton.textContent=repeat?'Repeat ON ×':'Repeat';
-      repeatButton.setAttribute('aria-pressed',String(repeat));
     }
   }
   function inventoryTap(t,b){
-    const bag=openPanel==='B',once=bag&&useOnce,repeat=bag&&repeatUse,until=useUntil;
-    if(once)armUse(false);
-    const session=useSession;
-    wowHoldBridge.begin(t.identifier,t.clientX,t.clientY,b,once||repeat,bag?(msg)=>{
-      if(session!==useSession||openPanel!=='B')return;
-      if(once&&(msg==='Drag canceled'||msg==='Click canceled')&&performance.now()<until)armUse(true,false,until);
-      if(once||repeat||msg==='Click sent'||msg==='Release failed')feedback(msg);
+    const item=itemContext(),strict=item&&rightMode,session=useSession;
+    wowHoldBridge.begin(t.identifier,t.clientX,t.clientY,b,strict,item?(msg)=>{
+      if(session===useSession&&itemContext()&&(strict||msg==='Click sent'||msg==='Release failed'))feedback(msg);
     }:null);
   }
+  // The remote stream has no observable merchant-window API. Offer this
+  // control after the user's Interact action without assuming a vendor opened.
+  function offerTradeUse(){if(!openPanel){tradeOffer=true;syncUtilities();}}
   function switchPanel(key){
     armUse(false);
-    openPanel=key;
-    if(key==='B'){
+    openPanel=key;tradeOffer=false;
+    if(itemContext()){
       for(const id of ['jump','interact']){
         const held=nodes.get(id)?.dataset.hold;
         if(held!=null)active.get(Number(held))?.();
@@ -393,12 +399,12 @@
     if(!ev.isTrusted||ev.repeat||ev.isComposing||ev.altKey||ev.ctrlKey||ev.metaKey||ev.shiftKey||edit||!canControl())return;
     if(ev.target?.isContentEditable||/^(INPUT|TEXTAREA|SELECT)$/.test(ev.target?.tagName))return;
     if(ev.code==='KeyB')switchPanel(openPanel==='B'?'':'B');
-    else if(ev.code==='Escape'&&openPanel==='B')switchPanel('');
+    else if(ev.code==='Escape'&&(itemContext()||tradeOffer))switchPanel('');
   },true);
   function inventoryBlocked(id){
-    return openPanel==='B'&&!edit&&(id==='jump'||id==='interact'||id==='look'||slotIDs.includes(id));
+    return itemContext()&&!edit&&(id==='jump'||id==='interact'||id==='look'||slotIDs.includes(id));
   }
-  function reset(reason='manual'){armUse(false);closeUtilities();cancelZoneDrag();if(openPanel&&['settings','disconnect','manual'].includes(reason))switchPanel('');for(const up of [...keyOwners.values()])up(); for(const id of latchedModifiers.keys())unlatchModifier(id);for(const timer of pendingChordReleases)clearTimeout(timer);pendingChordReleases.clear();for(const i of pendingDigitalReleases.keys())cancelDigitalRelease(i);wowHoldBridge.cancel();clearWowGuard();   clearTimeout(sprintTimer);sprintTimer=null;clearScreenGesture(); stopAuto(); for(const release of active.values()) release(); active.clear(); modifierOwners.clear();  axes.fill(0); for(let i=0;i<17;i++)btn(i,0); change(); }
+  function reset(reason='manual'){armUse(false);closeUtilities();cancelZoneDrag();if((openPanel||tradeOffer)&&['settings','disconnect','manual'].includes(reason))switchPanel('');for(const up of [...keyOwners.values()])up(); for(const id of latchedModifiers.keys())unlatchModifier(id);for(const timer of pendingChordReleases)clearTimeout(timer);pendingChordReleases.clear();for(const i of pendingDigitalReleases.keys())cancelDigitalRelease(i);wowHoldBridge.cancel();clearWowGuard();   clearTimeout(sprintTimer);sprintTimer=null;clearScreenGesture(); stopAuto(); for(const release of active.values()) release(); active.clear(); modifierOwners.clear();  axes.fill(0); for(let i=0;i<17;i++)btn(i,0); change(); }
   function stopAuto(){if(!autoRunning)return;nodes.get('move')?.classList?.remove('run-locked');autoRunning=false;axes[0]=axes[1]=0;change();if(autoNode){autoNode.classList.remove('held');setIcon(autoNode,'run','Auto-run');}}
   function toggleAuto(){if(!canControl()||edit||!visible)return;if(autoRunning){stopAuto();return;} // stop any held movement, not camera or jump
     for(const [k,release] of active){if(release.isMove)release();}
@@ -494,7 +500,7 @@
     let timer;
     const up=()=>{if(keyOwners.get(key)!==up)return;clearTimeout(timer);keyOwners.delete(key);emitKey(target,key,'keyup');};
     keyOwners.set(key,up);emitKey(target,key,'keydown');
-    if(key==='Escape'&&openPanel)switchPanel('');
+    if(key==='Escape'&&(openPanel||tradeOffer))switchPanel('');
     return pulse=>{if(pulse)timer=setTimeout(up,85);else up();};
   }
   function actionPress(i){
@@ -695,12 +701,12 @@
   function wowCamera(x,y){return isWoW()&&!menuMode?[clamp(x,-1,1),clamp(y*wowNum('verticalRatio',.8,.25,1.5),-1,1)]:[x,y];}
   let hitBounds=null,hitAt=-Infinity;function hitStream(){const now=performance.now();if(now-hitAt>80){hitBounds=streamBounds();hitAt=now;}return hitBounds;}
   window.addEventListener('resize',()=>{hitAt=-Infinity;});window.visualViewport?.addEventListener('resize',()=>{hitAt=-Infinity;});
-  function wowHoldEligible(){return (!openPanel||openPanel==='B')&&settings.wowHoldEnabled!==false&&isWoW()&&enabled&&!edit&&!!panel?.hidden&&!document.hidden&&active.size===0&&latchedModifiers.size===0;}
+  function wowHoldEligible(){return (!openPanel||itemContext())&&settings.wowHoldEnabled!==false&&isWoW()&&enabled&&!edit&&!!panel?.hidden&&!document.hidden&&active.size===0&&latchedModifiers.size===0;}
   let holdRing;
   function inventoryProgress(x,y,ms){
     if(!holdRing)return;
     holdRing.hidden=true;
-    if(!ms||openPanel!=='B'||!visible||y<0)return;
+    if(!ms||!itemContext()||!visible||y<0)return;
     holdRing.style.left=x+'px';
     holdRing.style.top=y+'px';
     holdRing.style.setProperty('--hold-time',ms+'ms');
@@ -996,7 +1002,7 @@ if(!g.claimed){if(Math.hypot(x-g.startX,y-g.startY)<swipeThreshold()||(isWoW()&&
         };
 
       }
-      const end=v=>{route.move=route.end=null;active.delete(p);delete e.dataset.hold;e.removeEventListener('pointermove',onmove);e.removeEventListener('pointerup',onend);e.removeEventListener('pointercancel',onend);e.removeEventListener('lostpointercapture',onend);release(v);};
+      const end=v=>{route.move=route.end=null;active.delete(p);delete e.dataset.hold;e.removeEventListener('pointermove',onmove);e.removeEventListener('pointerup',onend);e.removeEventListener('pointercancel',onend);e.removeEventListener('lostpointercapture',onend);release(v);if(id==='interact'&&!edit&&v?.type==='pointerup')offerTradeUse();};
       const onmove=v=>{if(v.pointerId===p){v.preventDefault();v.stopPropagation();move(v);}};
       const onend=v=>{if(v.pointerId===p){v.stopPropagation();active.delete(p);end(v);}};
       route.move=onmove;route.end=onend;active.set(p,end);e.addEventListener('pointermove',onmove);e.addEventListener('pointerup',onend);e.addEventListener('pointercancel',onend);e.addEventListener('lostpointercapture',onend);
@@ -1545,21 +1551,22 @@ if(!g.claimed){if(Math.hypot(x-g.startX,y-g.startY)<swipeThreshold()||(isWoW()&&
     const resume=iconButton('grid','Resume controls',()=>switchPanel(''));
     resume.className='resume-input';resume.setAttribute('aria-label','Resume controls');
     sh.append(resume);
-    useButton=iconButton('grid','Use or equip next item',()=>armUse(!useOnce));
-    repeatButton=iconButton('grid','Repeat right-click while inventory is open',()=>{
-      armUse(false,!repeatUse);if(repeatUse)feedback('Right-click only · no dragging');
+    useButton=iconButton('grid','Toggle right-click for items',()=>{
+      wowHoldBridge.cancel();
+      if(!itemContext()&&tradeOffer)switchPanel('T');
+      armUse(!rightMode);
     });
     useResult=make('div','use-result');useResult.setAttribute('role','status');useResult.setAttribute('aria-label','Inventory input status');
     const useRow=make('div','use-row');useRow.hidden=true;
-    useButton.className=repeatButton.className='use-once';useButton.hidden=true;
-    armUse(false);useRow.append(useButton,repeatButton,useResult);sh.append(useRow);
+    useButton.className='use-once';useButton.hidden=true;
+    armUse(false);useRow.append(useButton,useResult);sh.append(useRow);
     const thumb=createThumbZones(hud,sh,sync,()=>{controls.thumbGuide.checked=false;});
     syncUtilities=()=>{
-      useRow.hidden=repeatButton.hidden=useButton.hidden=toolbarExpanded||openPanel!=='B'||!visible||edit||!panel?.hidden||!enabled||settings.wowHoldEnabled===false;
+      useRow.hidden=useButton.hidden=toolbarExpanded||!(itemContext()||tradeOffer)||!visible||edit||!panel?.hidden||!enabled||settings.wowHoldEnabled===false;
       thumb.render();
       bag.setAttribute('aria-pressed',String(openPanel==='B'));
       resume.hidden=toolbarExpanded||!openPanel||!visible||edit||!panel?.hidden||!enabled;
-      resume.textContent=openPanel==='B'?'Inventory · Resume controls':'Resume controls';
+      resume.textContent=openPanel==='B'?'Inventory · Resume controls':openPanel==='T'?'Item interaction · Resume controls':'Resume controls';
       bag.hidden=menu.hidden=!(profile==='wow'&&settings.ctNative&&settings.ctBar&&settings.ctUtilities&&enabled&&visible&&!edit&&panel?.hidden);
       if(bag.hidden){closeUtilities();return;}
       const r=hud.getBoundingClientRect(),scale=Math.min(innerWidth/1360,innerHeight/640);
@@ -1576,7 +1583,7 @@ if(!g.claimed){if(Math.hypot(x-g.startX,y-g.startY)<swipeThreshold()||(isWoW()&&
     let toolbarExpanded=false;
     const toolbarToggle=iconButton('down','Show Cloud Touch toolbar',()=>{toolbarExpanded=!toolbarExpanded;syncToolbar();});
     toolbarToggle.classList.add('toolbar-toggle');
-    function syncToolbar(){if(toolbarExpanded)armUse(false);useRow.hidden=repeatButton.hidden=useButton.hidden=toolbarExpanded||openPanel!=='B'||!visible||edit||!panel?.hidden||!enabled||settings.wowHoldEnabled===false;setToolbarExpanded(bar,toolbarToggle,toolbarExpanded);resume.hidden=toolbarExpanded||!openPanel||!visible||edit||!panel?.hidden||!enabled;modeHint.hidden=visible||!panel.hidden||!toolbarExpanded;}
+    function syncToolbar(){if(toolbarExpanded)armUse(false);useRow.hidden=useButton.hidden=toolbarExpanded||!(itemContext()||tradeOffer)||!visible||edit||!panel?.hidden||!enabled||settings.wowHoldEnabled===false;setToolbarExpanded(bar,toolbarToggle,toolbarExpanded);resume.hidden=toolbarExpanded||!openPanel||!visible||edit||!panel?.hidden||!enabled;modeHint.hidden=visible||!panel.hidden||!toolbarExpanded;}
     const power=iconButton('power','Connect controller',()=>{toggle(!enabled);toolbarExpanded=false;sync();});
     const eye=iconButton('eye','Hide controls / native touch',()=>{reset();edit=false;visible=!visible;hud.hidden=!visible;hud.classList.remove('editing');panel.hidden=true;toolbarExpanded=false;sync();});
     const gear=iconButton('gear','Touch settings',()=>{reset('settings');panel.hidden=!panel.hidden;toolbarExpanded=false;sync();});
