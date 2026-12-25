@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         Cloud Touch — WoW Forever
 // @namespace    local.cloudtouch.forever
-// @version      1.1.247
+// @version      1.1.248
 // @description  Touch controls and EUI setup for WoW Forever on GeForce NOW.
 // @match        https://play.geforcenow.com/*
 // @match        https://*.geforcenow.com/*
@@ -224,7 +224,7 @@
     return {setMouseObserver(fn){mouseObserver=typeof fn==='function'?fn:null;}};
   }
   const rtcProbe=installRtcProbe(window);
-  const version='1.1.247';
+  const version='1.1.248';
   const key='cloudtouch-wow-only-v1';
   const defaults = {screenTurnGain:1.65,thumbX:0,thumbY:0,thumbScale:.96,ctUtilities:true,size:1,opacity:.55,axisMode:'snapshot',positions:{},cameraMode:'screen',cameraOrigin:'floating',moveOrigin:'floating',sensitivity:2.2,swipeGain:2.2,swipeStop:35,swipeJitter:.7,deadzone:.06,curve:'linear',moveCurve:'linear',moveTravel:.34,invertX:false,invertY:false,isolateSticks:true,adaptiveCamera:true,lightweight:false,autoRunButton:true,leftHanded:false,fadeControls:false,verticalRatio:.8,wowSwipeThreshold:4,rightOffsetX:0,rightOffsetY:0,rightClickMarker:false,wowMouseSlop:8,wowMoveSize:1,wowJumpSize:1,wowSteerRun:true,wowPrecision:true,wowHorizontalAssist:true,wowInteract:true,wowInteractBinding:"2",thumbDirect:true,zoneLayout:{},thumbKeys:{},thumbOff:{},thumbGuide:false,controlScales:{}};
   const phone={thumbScale:.96,thumbX:0,thumbY:0};
@@ -258,7 +258,7 @@
   let axes = [0,0,0,0];
   let stamp = performance.now(), enabled = false, installed = false, edit = false, visible = false;
   let slot = 0, root, hud, status, panel;
-  let fadeDeadline=0;let autoRunning=false, fadeTimer;
+  let fadeDeadline=0;let autoRunning=false, autoButton, fadeTimer;
   const canControl=()=>!document.hidden&&!nativeSurfaceMode()&&((enabled&&visible&&(!panel||panel.hidden)));
 
   function latestChangedTouch(ev,id){const ts=ev.changedTouches||[];for(let i=ts.length-1;i>=0;i--)if(ts[i]&&ts[i].identifier===id)return ts[i];return null;}
@@ -305,6 +305,7 @@
   function switchPanel(key){
     armUse(false);
     openPanel=key;
+    if(key){stopAuto();for(const end of [...active.values()])if(end.isMove)end(false);}
     if(itemContext()){
       for(const id of ['jump','interact']){
         const held=nodes.get(id)?.dataset.hold;
@@ -325,7 +326,22 @@
     return (itemContext()||rightMode)&&!edit&&(id==='jump'||id==='interact'||id==='look');
   }
   function reset(reason='manual'){const wasRight=rightMode;armUse(false);closeUtilities();cancelZoneDrag();if(openPanel&&['settings','disconnect','manual'].includes(reason))switchPanel('');for(const up of [...keyOwners.values()])up(); for(const i of pendingDigitalReleases.keys())cancelDigitalRelease(i);wowRightBridge.cancel();clearWowGuard();   clearScreenGesture(); stopAuto(); for(const release of active.values()) release(); active.clear();  axes.fill(0); for(let i=0;i<17;i++)btn(i,0); change();if(wasRight&&hud)layout(); }
-  function stopAuto(){if(!autoRunning)return;nodes.get('move')?.classList?.remove('run-locked');autoRunning=false;axes[0]=axes[1]=0;change();}
+  function paintAuto(){
+    nodes.get('move')?.classList?.toggle('run-locked',autoRunning);
+    if(autoButton){
+      setIcon(autoButton,autoRunning?'runPause':'run','Toggle auto-run');
+      autoButton.setAttribute('aria-pressed',String(autoRunning));
+      autoButton.title=autoRunning?'Stop auto-run':'Start auto-run';
+    }
+  }
+  function startAuto(){autoRunning=true;axes[0]=0;axes[1]=-1;change();paintAuto();wake();}
+  function stopAuto(){if(!autoRunning)return;autoRunning=false;axes[0]=axes[1]=0;change();paintAuto();}
+  function toggleAuto(){
+    if(!canControl()||edit||openPanel||rightMode||!settings.autoRunButton)return;
+    const run=!autoRunning;
+    for(const end of [...active.values()])if(end.isMove)end(false);
+    if(run)startAuto();else stopAuto();
+  }
   function announce(type){try {window.dispatchEvent(new GamepadEvent(type,{gamepad:pad}));} catch (_) {const e=new Event(type); Object.defineProperty(e,'gamepad',{value:pad}); window.dispatchEvent(e);} }
   function toggle(on){ if (!installed || enabled===on) return; reset(on?'connect':'disconnect'); enabled=on; if(on){let real=[];try{real=Array.from(native()||[]);}catch(_){} slot=real.findIndex(x=>!x);if(slot<0)slot=real.length;} announce(on?'gamepadconnected':'gamepaddisconnected'); update(); }
   const fadingEnabled=()=>settings.fadeControls;
@@ -373,6 +389,7 @@
     keyOwners.get('Escape')?.();
     if(openPanel||rightMode)switchPanel('');
     closeUtilities();
+    stopAuto();
     keyPress('Escape')(true,110);
   }
   let config;
@@ -400,6 +417,7 @@
     jump:'<path d="M4 19h16M12 16V4m-5 5 5-5 5 5"/>',
     run:'<circle cx="15" cy="4" r="2"/><path d="m7 11 5-4 4 4 4 1M12 8l-3 6 5 3 2 5M9 14l-5 4H2"/>',
     stop:'<rect x="6" y="6" width="12" height="12" rx="1" fill="currentColor"/>',
+    runPause:'<path d="M9 5v14M15 5v14"/>',
     gear:'<path d="M10 3h4l1 3 3 1 3 3v4l-3 1-1 3-3 3h-4l-1-3-3-1-3-3v-4l3-1 1-3z"/><circle cx="12" cy="12" r="3"/>',
     eye:'<path d="M2 12s4-7 10-7 10 7 10 7-4 7-10 7S2 12 2 12z"/><circle cx="12" cy="12" r="3"/>',
     hidden:'<path d="m3 3 18 18M3 12s3-5 7-6m5 0c4 1 7 6 7 6s-2 3-5 5M7 17c-3-2-5-5-5-5"/>',
@@ -449,7 +467,7 @@
       e.classList.toggle('ct-quiet',['move','jump','interact'].includes(id));
       e.classList.toggle('ct-edge',['jump','interact'].includes(id));
       if(id==='jump'||id==='interact')setIcon(e,id==='jump'?'ctWing':'ctSpark',id==='jump'?'Jump':'Interact');
-      if(id==='move')e.setAttribute('aria-label','Movement');
+      if(id==='move'){e.setAttribute('aria-label','Movement');e.classList.add('movement-stick');}
       const individual=id==='move'?wowNum('wowMoveSize',1,.65,1.5):id==='jump'?wowNum('wowJumpSize',1,.65,1.5):1;
       const nominal=Math.min(w*settings.size*individual,r.height*((id==='move'||id==='look')?.25:.145));
       const size=Math.min(r.width||Infinity,r.height||Infinity,nominal*controlScale(id));
@@ -457,7 +475,7 @@
       e.hidden=id==='look'&&!['swipe','joystick'].includes(settings.cameraMode)||id==='interact'&&!settings.wowInteract&&!edit||inventoryBlocked(id);
       if(id==='look')e.classList.toggle('swipe',settings.cameraMode==='swipe');
       e.style.left=r.width?xp+'px':pos[0]+'%';e.style.top=r.height?yp+'px':pos[1]+'%';
-      e.style.width=e.style.height=size+'px';e.style.opacity=settings.opacity;e.style.setProperty('--normal-opacity',e.style.opacity);
+      e.style.width=e.style.height=size+'px';e.style.opacity=id==='move'?Math.max(.72,settings.opacity):settings.opacity;e.style.setProperty('--normal-opacity',e.style.opacity);
       geometry.push({id,x:xp,y:yp,w:size,h:size,hidden:e.hidden});
     }
     syncUtilities();
@@ -628,7 +646,7 @@ if(!g.claimed){if(Math.hypot(x-g.startX,y-g.startY)<swipeThreshold())return fals
       e.classList?.remove('run-ready');
     }
     function trackRun(dx,dy){
-      if(id!=='move'||profile!=='wow'||!settings.autoRunButton||edit)return;
+      if(id!=='move'||!settings.autoRunButton||edit||openPanel||rightMode)return;
       if(-dy*radius<sprintBoundary+6||Math.abs(dx)>-dy*.48){clearRunHint();return;}
       if(runTimer!==null||runReady)return;
       runTimer=setTimeout(()=>{
@@ -683,11 +701,11 @@ if(!g.claimed){if(Math.hypot(x-g.startX,y-g.startY)<swipeThreshold())return fals
       if(camera&&settings.cameraMode==='swipe'&&!edit){setAxis(0,0);}else move(x,y);return true;
     }
     function end(normal=false){if(current===null)return;
-      const latch=runReady&&normal===true&&canControl()&&!edit&&profile==='wow'&&settings.autoRunButton;
+      const latch=runReady&&normal===true&&canControl()&&!edit&&!openPanel&&!rightMode&&settings.autoRunButton;
       clearRunHint();
       if(id==='move')e.classList?.remove('moving');
       active.delete(current);current=null;clearTimeout(swipeTimer);swipeTimer=null;
-      if(latch){autoRunning=true;setAxis(0,-1);e.classList?.add('run-locked');}
+      if(latch){startAuto();}
       else if(isWoW()&&id==='move'&&autoRunning&&settings.wowSteerRun&&!edit&&normal&&steered)setAxis(0,-1);else{if(id==='move'&&autoRunning)stopAuto();setAxis(0,0);}knob.style.transition='';knob.style.transform='';if(edit)save();}
     end.isMove=!camera;
     const consume=ev=>{if(ev.cancelable)ev.preventDefault();ev.stopPropagation();};
@@ -705,7 +723,7 @@ if(!g.claimed){if(Math.hypot(x-g.startX,y-g.startY)<swipeThreshold())return fals
     for(const type of ['pointerup','pointercancel','lostpointercapture'])e.addEventListener(type,ev=>{if(current==='pointer:'+ev.pointerId){consume(ev);end(type==='pointerup');}});
     e.addEventListener('contextmenu',ev=>ev.preventDefault());
   }
-  function makeControl(spec){const [id,code,originalLabel,,,,icon]=spec;const label=originalLabel;const stick=code==='stick';const e=make('button','ctrl'+(stick?' stick':''),stick?'':label);e.type='button';e.setAttribute('aria-label',label); const knob=stick?make('span','knob'):null;if(knob){e.append(knob);setIcon(knob,'compass',label);}else setIcon(e,icon||(id==='autorun'?'run':id),label);
+  function makeControl(spec){const [id,code,originalLabel,,,,icon]=spec;const label=originalLabel;const stick=code==='stick';const e=make('button','ctrl'+(stick?' stick':''),stick?'':label);e.type='button';e.setAttribute('aria-label',label); const knob=stick?make('span','knob'):null;if(knob){e.append(knob);setIcon(knob,'compass',label);}else setIcon(e,icon||id,label);
     nodes.set(id,e);hud.append(e);
     if(stick){bindStick(e,id,knob);return;}
     const route={down:null,move:null,end:null};
@@ -1184,7 +1202,15 @@ if(!g.claimed){if(Math.hypot(x-g.startX,y-g.startY)<swipeThreshold())return fals
       :host(.wow-simple) .hud .ctrl.ct-quiet svg,:host(.wow-simple) .hud .utility svg,.pip-toggle svg,.rune svg{filter:drop-shadow(0 1px 1px #0a0d11db) drop-shadow(0 0 2px #11182085)}
       :host(.wow-simple) .hud .ctrl.ct-quiet.ct-edge svg{filter:drop-shadow(0 0 .65px #10150fee) drop-shadow(0 0 .65px #10150fee) drop-shadow(0 1px 1px #10150fcc)}
       :host(.wow-simple) .hud .ctrl.ct-quiet.stick{transition:background-color 105ms,border-color 105ms}
-      :host(.wow-simple) .hud:not(.editing) .ctrl.ct-quiet.stick:not(.moving){background:transparent;border-color:transparent}
+      :host(.wow-simple) .hud .ctrl.ct-quiet.movement-stick{background:#20252a24;border:1.5px solid #e2e6e8c9;box-shadow:0 0 0 1px #10151b80}
+      :host(.wow-simple) .hud .ctrl.ct-quiet.movement-stick .knob{background:radial-gradient(circle,#e6eaeddb 0 32%,#10151b88 33% 38%,transparent 41%);border:0}
+      :host(.wow-simple) .hud .ctrl.ct-quiet.movement-stick.moving{background:#30363a39;border-color:#f1f3f5e0}
+      :host(.wow-simple) .hud.idle .ctrl.movement-stick:not(.held){opacity:.48!important}
+      :host(.wow-simple) .hud .ctrl.ct-quiet.movement-stick.run-locked{border-color:#a6dfc9}
+      .autorun-toggle{position:absolute;transform:translate(-50%,-50%);display:grid;place-items:center;border-radius:50%;padding:0;pointer-events:auto;touch-action:none;border:1px solid #d1d7dbc4;background:#252b3052;color:#eef1f2;box-shadow:0 0 0 1px #14181a50;z-index:2}
+      .autorun-toggle svg{width:57%;height:57%;filter:drop-shadow(0 1px 1px #111a)}
+      .autorun-toggle[aria-pressed=true]{background:#356553be;border-color:#afebd1;color:#edfff6}
+      .autorun-toggle[hidden],:host(.zones-open) .autorun-toggle,:host(.settings-open) .autorun-toggle{display:none!important}
       :host(.wow-simple) .hud .ctrl.ct-quiet.stick.moving{transition:none}
       :host(.wow-simple) .hud .ctrl.ct-quiet.stick.run-locked::after{top:27%;width:19px;height:19px;background-size:16px;transform:translate(-50%,-50%)}
       .zone-tools{position:absolute;top:max(5px,env(safe-area-inset-top));pointer-events:auto;color:#f2f5f6;background:#222c32ed;border:1px solid #83919a88;z-index:12;border-radius:14px;font-size:13px}
@@ -1247,21 +1273,37 @@ if(!g.claimed){if(Math.hypot(x-g.startX,y-g.startY)<swipeThreshold())return fals
     const escape=make('button','rune toolbar-escape');escape.type='button';
     escape.innerHTML=spellOutline(['','#f5f5f2','M6 27V14a10 10 0 0 1 20 0v13M11 29V15Q11 13 13 12L21 8V26ZM14 20v.35']);
     escape.setAttribute('aria-label','Escape');escape.title='Escape';
-    // Keep the fast pointer path and the independent trusted-touch fallback.
-    // Ignore the compatibility click generated by either one.
-    let escPointerAt=-Infinity,escTouchFallback=false,escActivatedAt=-Infinity;
-    const escapeAvailable=()=>toolbarExpanded&&canControl()&&!edit&&!escape.disabled;
-    const activateEscape=()=>{if(!escapeAvailable())return;escActivatedAt=performance.now();escapePress();};
-    const escapeRoute={
-      down(ev){if(!escapeAvailable()||ev.button>0)return;ev.preventDefault();ev.stopPropagation();escPointerAt=performance.now();if(!escTouchFallback)activateEscape();},
-      touchDown(){if(!escapeAvailable()||performance.now()-escPointerAt<250||escTouchFallback)return;escTouchFallback=true;activateEscape();},
-      touchEnd(){escTouchFallback=false;escPointerAt=-Infinity;},
-      end(){},move(){}
-    };
-    buttonRoutes.set(escape,escapeRoute);
-    escape.addEventListener('pointerdown',escapeRoute.down);
-    escape.addEventListener('pointerup',escapeRoute.end);
-    escape.addEventListener('click',ev=>{ev.preventDefault();if(performance.now()-escActivatedAt>=450)activateEscape();});
+    // Same immediate, deduplicated input route for Escape and auto-run.
+    function bindInstantControl(button,available,activate){
+      let pointerAt=-Infinity,touchFallback=false,activatedAt=-Infinity;
+      const press=()=>{if(!available())return;activatedAt=performance.now();activate();};
+      const route={
+        down(ev){if(!available()||ev.button>0)return;ev.preventDefault();ev.stopPropagation();pointerAt=performance.now();if(!touchFallback)press();},
+        touchDown(){if(!available()||performance.now()-pointerAt<250||touchFallback)return;touchFallback=true;press();},
+        touchEnd(){touchFallback=false;pointerAt=-Infinity;},
+        end(){},move(){}
+      };
+      buttonRoutes.set(button,route);
+      button.addEventListener('pointerdown',route.down);
+      button.addEventListener('pointerup',route.end);
+      button.addEventListener('click',ev=>{ev.preventDefault();if(performance.now()-activatedAt>=450)press();});
+    }
+    bindInstantControl(escape,()=>toolbarExpanded&&canControl()&&!edit&&!escape.disabled,escapePress);
+    autoButton=make('button','autorun-toggle');autoButton.type='button';autoButton.hidden=true;hud.append(autoButton);
+    bindInstantControl(autoButton,()=>!autoButton.hidden&&canControl()&&!edit&&!openPanel&&!rightMode&&settings.autoRunButton,toggleAuto);
+    paintAuto();
+    function syncAutoButton(){
+      const mv=nodes.get('move');
+      autoButton.hidden=!settings.autoRunButton||!canControl()||edit||!!openPanel||rightMode||!mv||mv.hidden;
+      if(autoButton.hidden)return;
+      const r=hud.getBoundingClientRect(),x=parseFloat(mv.style.left),y=parseFloat(mv.style.top),d=parseFloat(mv.style.width);
+      const size=Math.min(48,Math.max(44,d*.48)),gap=d/2+size/2+8,dir=settings.leftHanded?-1:1;
+      let ax=x+dir*gap,ay=y-d*.22;
+      if(ax-size/2<0||ax+size/2>r.width)ax=x-dir*gap;
+      if(ax-size/2<0||ax+size/2>r.width){ax=x;ay=y-gap;}
+      Object.assign(autoButton.style,{left:hudCenter(r.width,ax/r.width*100,size)+'px',top:hudCenter(r.height,ay/r.height*100,size)+'px',width:size+'px',height:size+'px'});
+      paintAuto();
+    }
     useButton=iconButton('mouseright','Toggle right-click for items',()=>{
       if(!toolbarExpanded||!canControl()||edit)return;
       const next=!rightMode;
@@ -1280,6 +1322,7 @@ if(!g.claimed){if(Math.hypot(x-g.startX,y-g.startY)<swipeThreshold())return fals
     const thumb=createThumbZones(hud,sh,sync,()=>{controls.thumbGuide.checked=false;});
     syncUtilities=()=>{
       syncRightToggle();
+      syncAutoButton();
       thumb.render();
       bag.setAttribute('aria-pressed',String(openPanel==='B'));
       bag.hidden=menu.hidden=!(profile==='wow'&&settings.ctUtilities&&enabled&&visible&&!edit&&panel?.hidden);
@@ -1388,7 +1431,7 @@ if(!g.claimed){if(Math.hypot(x-g.startX,y-g.startY)<swipeThreshold())return fals
     window.addEventListener('pagehide',leaving);
     window.addEventListener('pageshow',returning);
     bar.append(escape,useButton,power,eye,gear,toolbarToggle);sh.append(bar);
-    panel=make('div','panel');panel.hidden=true;const head=make('div','line');head.append(make('h2','','Touch controls · v1.1.247'),iconButton('close','Close settings',()=>{panel.hidden=true;sync();}));panel.append(head);status=make('div','status');panel.append(status);
+    panel=make('div','panel');panel.hidden=true;const head=make('div','line');head.append(make('h2','','Touch controls · v1.1.248'),iconButton('close','Close settings',()=>{panel.hidden=true;sync();}));panel.append(head);status=make('div','status');panel.append(status);
 
     const euiCopy=createEuiCopy(sh,sync);panel.append(euiCopy.start,euiCopy.xpOnly);
     // EUI replaces the entire font table on import and omits the fixed tooltip anchor.
@@ -1503,7 +1546,7 @@ if(!g.claimed){if(Math.hypot(x-g.startX,y-g.startY)<swipeThreshold())return fals
     const wowSettings=group('WoW controls');
     check('Backpack and menu','ctUtilities',wowSettings);
     check('Auto-run','autoRunButton',wowSettings);
-    const runHelp=make('p','','Push past the top edge for 0.32 s. Lift when the lock appears. Drag sideways to steer. Tap or pull down to stop.');
+    const runHelp=make('p','','Tap the running icon beside the joystick to start or stop. Or push past the top edge for 0.32 s and lift. Drag sideways to steer; tap or pull down to stop.');
     wowSettings.append(runHelp);
     check('Steer while running','wowSteerRun',wowSettings);
     check('Show Interact','wowInteract',wowSettings);

@@ -1799,3 +1799,43 @@ test('XP-only EUI copy exposes a short module-specific code and manual fallback'
  assert.equal(copied,'!EUI_'+wowEdition.split("const xpProfile='!EUI_'+'")[1].split("'")[0]);
  assert.ok(byLabel('Copy EUI part 1').parentElement.hidden);
 });
+
+test('WoW auto-run button shares joystick lock, steers and stops safely',()=>{
+ const {api,byLabel,fire,advance,emit}=playWow(),run=byLabel('Toggle auto-run'),stick=byLabel('Movement');
+ const axes=()=>plain(api.read().find(Boolean).axes).slice(0,2);
+ assert.equal(run.hidden,false);assert.equal(run.getAttribute('aria-pressed'),'false');
+ fire(run,'click');assert.deepEqual(axes(),[0,-1]);assert.equal(run.getAttribute('aria-pressed'),'true');
+ assert.ok(stick.classList.contains('run-locked'));
+ const send=(type,x=380,y=210)=>stick.events['pointer'+type].forEach(fn=>fn({pointerType:'mouse',pointerId:77,clientX:x,clientY:y,stopPropagation(){},preventDefault(){}}));
+ send('down');send('move',403);assert.ok(axes()[0]>0&&axes()[1]<0);send('up');assert.deepEqual(axes(),[0,-1]);
+ send('down');send('up');assert.deepEqual(axes(),[0,0]);assert.equal(run.getAttribute('aria-pressed'),'false');
+ advance(500);fire(run,'click');advance(500);fire(run,'click');assert.deepEqual(axes(),[0,0]);
+ advance(500);fire(run,'click');fire(byLabel('Toggle all bags'),'click');
+ assert.equal(run.hidden,true);assert.deepEqual(axes(),[0,0]);assert.equal(run.getAttribute('aria-pressed'),'false');
+ advance(120);fire(byLabel('Toggle all bags'),'click');assert.equal(run.hidden,false);
+ advance(500);fire(run,'click');emit('blur');assert.deepEqual(axes(),[0,0]);assert.equal(run.getAttribute('aria-pressed'),'false');
+});
+test('WoW auto-run responds to trusted touch only and deduplicates pointer plus touch',()=>{
+ for(const pointerFirst of [false,true]){
+  const {api,byLabel,touch,pointer,advance}=playWow(),run=byLabel('Toggle auto-run');
+  if(pointerFirst)pointer('pointerdown',130,190,21,run);
+  touch('touchstart',130,190,21,run,true);
+  if(pointerFirst)pointer('pointerup',130,190,21,run);
+  touch('touchend',130,190,21,run,true);
+  assert.equal(api.read().find(Boolean).axes[1],-1);
+  advance(25);
+  pointer('pointerdown',130,190,22,run);pointer('pointerup',130,190,22,run);
+  assert.equal(api.read().find(Boolean).axes[1],0);
+ }
+});
+test('WoW auto-run follows visible joystick and mirrors left-handed geometry without overlap',()=>{
+ const {api,byLabel,emit}=playWow(),run=byLabel('Toggle auto-run'),move=byLabel('Movement');
+ move.parentElement.getBoundingClientRect=()=>({left:0,top:0,width:874,height:402,right:874,bottom:402});
+ emit('resize');
+ const x=el=>parseFloat(el.style.left),w=el=>parseFloat(el.style.width);
+ assert.ok(x(run)-x(move)>(w(run)+w(move))/2);
+ assert.ok(w(run)>=44);assert.ok(parseFloat(move.style.opacity)>=.72);
+ api.settings.leftHanded=true;emit('resize');
+ assert.ok(x(move)-x(run)>(w(run)+w(move))/2);assert.ok(x(run)-w(run)/2>=0);
+ api.settings.autoRunButton=false;emit('resize');assert.equal(run.hidden,true);
+});
