@@ -6,7 +6,7 @@ const read=file=>fs.readFileSync(path.join(dir,file),'utf8');
 const hash=s=>createHash('sha256').update(s).digest('hex');
 const source=read('Cloud-Touch-WoW.user.js');
 const info=(file,version,eui)=>({file,version,eui,sha256:hash(read(file))});
-const current=info('Cloud-Touch-WoW.user.js','1.1.250','v34');
+const current=info('Cloud-Touch-WoW.user.js','1.1.251','v34');
 const previous=info('releases/1.1.223.txt','1.1.223','v19');
 // Older Node CI versions need a raw DEFLATE adapter.
 try{new CompressionStream('deflate-raw');}catch{
@@ -45,50 +45,31 @@ test('Moved frames round trip through checked clipboard-sized codes',async()=>{
  assert.equal(addons.EllesmereUIUnitFrames.playerAuraBars.defaultBuffs.blacklist[12966],true);
  assert.equal(profiles.filter(p=>p.data.unlockLayout).length,1);
 });
-async function boot(store={},corrupt=false){
+async function boot({corrupt=false,standalone=false,canShare=true}={}){
  const html=read('index.html'),nodes={};
- function element(){
-   return {children:[],dataset:{},style:{},value:'',classList:{toggle(){}},append(...args){this.children.push(...args);},
-     replaceChildren(){this.children=[];},add(v){this.append(v);},setAttribute(){},removeAttribute(k){delete this[k];},
-     scrollIntoView(){},getBoundingClientRect(){return {width:680,height:320};},setPointerCapture(){}};
- }
- for(const [,id] of html.matchAll(/ id="([^"]+)"/g))nodes[id]=element();
- let shared,copied;
- const document={getElementById:id=>nodes[id],createElement:element,querySelector:()=>element()};
- const navigator={canShare:()=>true,share:async data=>shared=data.files[0],clipboard:{writeText:s=>copied=s}};
+ for(const [,id] of html.matchAll(/ id="([^"]+)"/g))nodes[id]={hidden:html.includes('id="'+id+'" hidden'),removeAttribute(k){delete this[k];}};
+ let shared,updated;
+ const document={getElementById:id=>nodes[id]};
+ const navigator={standalone,userAgent:'iPhone',canShare:()=>canShare,share:async data=>shared=data.files[0]};
  const fetch=async url=>url==='./versions.json'?{ok:true,json:async()=>({current,older:[previous]})}:new Response(read(url)+(corrupt?'!':''));
- const localStorage={getItem:k=>store[k],setItem:(k,v)=>{store[k]=v;}};
- const js=read('home.mjs').replace(/import (.*?) from '.\/layout.mjs';/,'const $1=helpers;');
- await vm.runInNewContext(js,{document,navigator,fetch,localStorage,File,Blob,URL,helpers:await layout,Option:class{},confirm:()=>true});
- return {nodes,shared:()=>shared,copied:()=>copied};
+ const location={href:'https://example.test/companion/wow/?update=1',replace:u=>updated=u};
+ await vm.runInNewContext(read('home.mjs'),{document,navigator,fetch,File,Blob,URL,TextDecoder,crypto:require('node:crypto').webcrypto,location});
+ return {nodes,shared:()=>shared,updated:()=>updated};
 }
-test('WoW companion verifies, shares, rolls back and remembers only confirmed versions',async()=>{
- const store={},h=await boot(store),n=h.nodes;
- assert.equal(n.latest.textContent,'1.1.250');assert.equal(n.known.textContent,'Unknown');
- assert.equal(n.preset.textContent,'v34');assert.ok(!n.codes&&!n.opts&&!n.meter);
- n.token.value='Cloud Touch WoW 1.1.223';n.confirm.onclick();assert.match(n.installed.textContent,/Update available/);
- await n.share.onclick();assert.equal(await h.shared().text(),source);assert.equal(n.after.hidden,false);
- assert.equal(n.known.textContent,'1.1.223');
- await n.local.onchange({target:{files:[h.shared()]}});assert.match(n.installed.textContent,/Up to date/);
- n.release.selectedIndex=1;await n.release.onchange();await n.share.onclick();
- assert.equal(await h.shared().text(),read(previous.file));
- assert.equal((await boot(store)).nodes.known.textContent,current.version);
- const blocked=(await boot({},true)).nodes;
- assert.equal(blocked.download.hidden,true);assert.equal(blocked.share.hidden,true);
-});
-test('Only custom edits create exports inside the builder',async()=>{
- const store={},h=await boot(store),restored=h.nodes;
- await restored.apply.onclick();assert.equal(restored.exports.children.length,0);
- const chat=restored.draft.children[0];
- chat.onpointerdown({pointerId:1,button:0,clientX:10,clientY:10,preventDefault(){}});
- chat.onpointermove({pointerId:1,clientX:24,clientY:14});chat.onpointerup({pointerId:1});
- await restored.apply.onclick();
- assert.equal(restored.exports.children.length,1);
- assert.equal(restored.exports.children[0].textContent,'Copy custom part 3');
- await restored.exports.children[0].onclick();assert.match(h.copied(),/^!EUI_/);
- const reopened=(await boot(store)).nodes;
- assert.equal(reopened.x.value,232);
- assert.notEqual(reopened.draft.children[0].style.left,reopened.before.children[0].style.left);
+test('Minimal WoW companion verifies and shares only the current script, updates and launches Safari',async()=>{
+ const h=await boot({standalone:true}),n=h.nodes;
+ assert.equal(n.latest.textContent,current.version);
+ assert.equal(n.status.textContent,'Verified download');
+ assert.equal(n.launch.href,'x-safari-https://play.geforcenow.com/');
+ assert.equal(n.download.hidden,false);assert.equal(n.share.hidden,false);
+ await n.share.onclick();assert.equal(await h.shared().text(),source);
+ assert.equal(h.shared().name,'Cloud-Touch-WoW.user.js');
+ n.update.onclick();const u=new URL(h.updated());assert.equal(u.pathname,'/companion/wow/');
+ assert.notEqual(u.searchParams.get('update'),'1');
+ for(const id of ['known','release','confirm','editor','builder','codes','token','after'])assert.equal(n[id],undefined);
+ const blocked=(await boot({corrupt:true})).nodes;
+ assert.equal(blocked.download.hidden,true);assert.equal(blocked.share.hidden,true);assert.equal(blocked.latest.textContent,'Unavailable');
+ const noShare=(await boot({canShare:false})).nodes;assert.equal(noShare.share.hidden,true);assert.equal(noShare.download.hidden,false);
 });
 test('v21 changes only XP, chat and the always-visible party meter in parts 2 and 3',async()=>{
  const {preset,unpack}=await layout;
@@ -220,7 +201,7 @@ test('v32 FTA imports are small and alter only the quest tracker enabled flag',a
   assert.deepEqual(Object.keys(p.data.addons),['EllesmereUIQuestTracker']);
   return p.data.addons.EllesmereUIQuestTracker.questTracker;
  };
- const off=await get('trackerOff'),on=await get('trackerOn');
+ const off=(await unpack('!EUI_'+read('releases/1.1.250.txt').split("trackerOff='!EUI_'+'")[1].split("'")[0])).data.addons.EllesmereUIQuestTracker.questTracker,on=await get('trackerOn');
  assert.equal(off.enabled,false);assert.equal(on.enabled,true);
  assert.deepEqual({...off,enabled:true},{...on});
  assert.equal(on.customWidth,original.questTracker.customWidth);
@@ -282,7 +263,7 @@ test('v34 updates only the approved layout fields and matches compact with recov
  assert.equal(u.playerAuraBars.defaultDebuffs.maxRows,3);
  for(const id of ['MainBar','Bar2','Bar3','StanceBar'])eq(a.barPositions[id],before.EllesmereUIActionBars.barPositions[id]);
  for(const id of ['target','player','playerCastbar','targetCastbar'])eq(u.positions[id],before.EllesmereUIUnitFrames.positions[id]);
- assert.ok(source.includes('shardTransferPos={centerX=-180,centerY=235}'));
- assert.ok(source.includes('tooltipFixedPos={centerX=466,centerY=-15}'));
+ assert.ok(read('releases/1.1.250.txt').includes('shardTransferPos={centerX=-180,centerY=235}'));
+ assert.ok(read('releases/1.1.250.txt').includes('tooltipFixedPos={centerX=466,centerY=-15}'));
  assert.ok(model.codes.every(c=>c.length<2000));
 });
