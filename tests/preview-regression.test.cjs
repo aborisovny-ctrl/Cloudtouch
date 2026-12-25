@@ -1589,16 +1589,16 @@ test('WoW toolbar leaves keyboard and paste to the native stream',()=>{
  assert.ok(byLabel('Touch settings')&&byLabel('Native mouse / touch mode'));
  assert.ok(!wowEdition.includes('streamTool('));
 });
-test('Compact v31 copy with four fallback codes',async()=>{
+test('Compact v32 copy with four fallback codes',async()=>{
  const {window,byLabel,fire}=mountedOverlay({},wowEdition),copies=[];
  window.navigator.clipboard={writeText:async c=>copies.push(c)};
  const click=async name=>{fire(byLabel(name),'click');await new Promise(r=>setImmediate(r));};
  const row=byLabel('Copy EUI part 1').parentElement;
  assert.equal(copies.length,0);await click('Copy EUI profile');
- assert.ok(row.hidden);assert.equal(copies.length,1);assert.equal(copies[0].length,5752);
+ assert.ok(row.hidden);assert.equal(copies.length,1);assert.equal(copies[0].length,5601);
  const parts=wowEdition.match(/!EUI_[a-zA-Z0-9()]+/g);
- // Digest of the verified 13-module v31 profile.
- assert.equal(require('node:crypto').createHash('sha256').update(copies[0]).digest('hex'),'5f93525e8af9a7db55caafda9c37532004bd6147767daa28d8332a65640c7dea');
+ // Digest of the verified 13-module v32 profile.
+ assert.equal(require('node:crypto').createHash('sha256').update(copies[0]).digest('hex'),'c44696824250aaf69fce1daa430b5d5be50a4343603c7bf7a48d87437b4e8532');
  await click('Split codes');assert.equal(row.hidden,false);
  for(let i=1;i<=4;i++)await click('Copy EUI part '+i);
  assert.deepEqual(copies.slice(1),parts);
@@ -1664,7 +1664,7 @@ test('Safari settings copy four EUI finishing commands with manual fallback',asy
  const {window,byLabel,fire}=mountedOverlay({},wowEdition);
  let copied;
  window.navigator.clipboard={writeText:async s=>{copied=s}};
- for(const [name,part] of [['Copy quest outline','questTracker'],['Copy world tooltip position','tooltipFixedPos'],['Copy flight timer position','flightTimer.pos'],['Copy left bag tooltip command','o.GetBagID']]){
+ for(const [name,part] of [['Copy quest outline','questTracker'],['Copy world tooltip position','tooltipFixedPos'],['Copy upper timer positions','shardTransferPos'],['Copy left bag tooltip command','o.GetBagID']]){
    fire(byLabel(name),'click');await new Promise(r=>setImmediate(r));
    assert.ok(copied.startsWith('/run ')&&copied.includes(part)&&copied.length<=255);
  }
@@ -1710,13 +1710,24 @@ test('Explicit Use suppresses duplicate native events after successful right cli
  assert.deepEqual(sent.filter(v=>v!=null),[3,3,1,1]);
 });
 
-test('Right-click locks the initial touch coordinates and suppresses subsequent drag position packets',()=>{
+test('Right-click preserves native coordinate despite a different Safari rectangle; subsequent drag packets suppressed',()=>{
  const {api,advance}=playWow(),b=api.wowHoldBridge,dc={},sent=[];
  const feed=k=>{const v=testInputFrame(k);if(!b.observe(dc,api.identifyInputFrame(v),v,p=>sent.push(api.identifyInputFrame(p))))sent.push(api.identifyInputFrame(v));};
  b.begin(1,20,25,{left:0,top:0,width:100,height:100},true);
  b.move(1,80,50);feed('absolute');feed('down');feed('absolute');feed('up');
  advance(150);b.move(1,90,65);feed('absolute');feed('down');feed('up');b.end(1,90,65);
  assert.equal(sent.length,3);
- assert.deepEqual(plain(sent[0].xy),[20,25]);
+ assert.deepEqual(plain(sent[0].xy),[80,50]);
  assert.deepEqual(sent.slice(1).map(p=>p.button),[3,3]);
+});
+
+test('Right-click calibration changes only native explicit click position in transport units',()=>{
+ const {api,advance}=playWow(),b=api.wowHoldBridge,dc={},sent=[];
+ const feed=k=>{const v=testInputFrame(k);if(!b.observe(dc,api.identifyInputFrame(v),v,p=>sent.push(api.identifyInputFrame(p))))sent.push(api.identifyInputFrame(v));};
+ const bounds={left:0,top:0,width:100,height:100};
+ api.settings.rightOffsetX=3;api.settings.rightOffsetY=-5;
+ b.begin(1,20,25,bounds,true);feed('absolute');feed('down');feed('up');b.end(1,20,25);advance(150);
+ assert.deepEqual(plain(sent[0].xy),[83,45]);assert.deepEqual(sent.slice(1).map(p=>p.button),[3,3]);
+ sent.length=0;b.begin(2,80,50,bounds);feed('absolute');feed('down');b.end(2,80,50);feed('up');
+ assert.deepEqual(plain(sent[0].xy),[80,50]);
 });
