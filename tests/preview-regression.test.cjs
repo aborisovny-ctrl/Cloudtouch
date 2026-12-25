@@ -25,7 +25,7 @@ function boot(selected='wow',saved={},script=source) {
   const anchor='  if(document.body)mount();';
   assert.ok(source.includes(anchor),'test hook location changed');
   const hook="globalThis.api={mount,gameSurface,document,playingGame,canvasPlayer,floatGame,canReplay,actionBox,slotKey,slotLabel,activeSlots,createActionEditor,guideTest(host,fn){hud={style:{setProperty(){}},getBoundingClientRect:()=>({width:874,height:402})};panel={hidden:false};return createForeverGuide(host,fn);},setToolbarExpanded,wowHoldBridge,nativeSurfaceMode,displayPosition:typeof displayPosition==='function'?displayPosition:null,controlOverlaps:typeof controlOverlaps==='function'?controlOverlaps:null,setIndividualPosition:typeof setIndividualPosition==='function'?setIndividualPosition:null,cameraAxis,resetIndividualLayout:typeof resetIndividualLayout==='function'?resetIndividualLayout:null,setIndividualScale:typeof setIndividualScale==='function'?setIndividualScale:null,applyCompanionLayout,controlScale,isWoW,isWowProfile,retailDefaults,wowHoldEligible,witcherVector,wtStopDelay,swipeThreshold,stampRightPacket,makeRightClickPair,createWowHoldBridge,identifyInputFrame,installRtcProbe,rtcProbe,setWowUiMode,wowNativeUi,screenActive,canControl,fixedProfile,profiles,configs,profileStore,loadProfile,read,btn,reset,driveSteering,driveControlSize,fitCyberPair,cyberVector,claimThreshold,combinedPedalBox,setExtras(on){extras=on;},combinedPressure,pedalOrigin,latestChangedTouch,latestPointerSample,radialVector,applyGameSteering,restoreGameSteering,activeConfig,cyberStopDelay,setContext(mode){reset();contextMode=mode;config=activeConfig();},setMenu(mode){reset();menuMode=!!mode;menuNavMode=mode||'dialogue';config=activeConfig();},fakeButton(id){if(!hud)hud={append(){},style:{setProperty(){}},getBoundingClientRect:()=>({width:800,height:370})};else if(!hud.append)hud.append=()=>{};makeControl(activeConfig().find(c=>c[0]===id)||configs[profile].find(c=>c[0]===id));return nodes.get(id);},get profile(){return profile;},get settings(){return settings;},get cameraClaimed(){return !!screenGesture?.claimed;},activate(){enabled=true;visible=true;panel={hidden:true};root={classList:{add(){},remove(){}}};hitBounds={left:0,top:0,right:500,bottom:300,width:500,height:300};hitAt=Infinity;},suspend(){document.hidden=true;},resume(){document.hidden=false;},setMode(mode){settings.axisMode=mode;},setAxis(x){axes[0]=x;},setVisible(on){visible=on;},setEditing(on){edit=on;}, fakeStick(){hud={getBoundingClientRect:()=>({left:0,top:0,right:500,bottom:300,width:500,height:300})};const e={style:{left:'55px',top:'237px'},getBoundingClientRect:()=>({left:13,top:195,right:97,bottom:279,width:84,height:84}),addEventListener(){},contains:x=>x===e};const knob={style:{}};e.knob=knob;nodes.set('move',e);bindStick(e,'move',knob);return e;}};\n";
-  vm.runInNewContext(script.replace(anchor,(script===wowEdition?'globalThis.api={mount,document,settings,precisionVector,wowHoldBridge,wowHoldEligible,createWowHoldBridge,identifyInputFrame,read,screenActive,reset,profiles,activeConfig};':hook)+anchor),context);
+  vm.runInNewContext(script.replace(anchor,(script===wowEdition?'globalThis.api={mount,document,settings,precisionVector,wowRightBridge,wowRightEligible,createWowRightBridge,identifyInputFrame,read,screenActive,reset,profiles,activeConfig,escapePress,armUse};':hook)+anchor),context);
   function advance(ms){now+=ms;for(const [id,t] of [...timers])if(t.at<=now){timers.delete(id);t.fn();}}
   function touch(type,x=100,y=100,id=1,target=null,trusted=false){const t={identifier:id,clientX:x,clientY:y,target};const e={type,isTrusted:trusted,timeStamp:now,changedTouches:[t],touches:type==='touchend'||type==='touchcancel'?[]:[t],cancelable:true,composedPath:()=>target?[target]:[],stopPropagation(){},preventDefault(){this.prevented=true;},stopImmediatePropagation(){this.stopped=true;}};for(const fn of listeners.get(type)||[]){fn(e);if(e.stopped)break;}return e;}
   function pointer(type,x,y,id,target){const e={type,pointerId:id,pointerType:'touch',clientX:x,clientY:y,timeStamp:now,cancelable:true,composedPath:()=>[target],preventDefault(){this.prevented=true;},stopPropagation(){},stopImmediatePropagation(){this.stopped=true;}};for(const fn of listeners.get(type)||[]){fn(e);if(e.stopped)break;}return e;}
@@ -1385,7 +1385,7 @@ test('WoW standalone saves separately, edits individual slots and suspends input
  const {api,storage,window,document,byLabel,fire,advance}=mountedOverlay({thumbScale:1,wowHoldMs:650},wowEdition);
  assert.deepEqual([...api.profiles],['wow']);
  assert.equal(byLabel('Game / control profile'),undefined);
- assert.equal(api.settings.wowHoldMs,450);
+ assert.equal(api.settings.wowHoldMs,undefined);
  assert.equal(api.settings.thumbScale,.96);
  assert.equal(JSON.parse(storage.get('wow-touch-settings-v7')).wowHoldMs,650);
  window.KeyboardEvent=class {constructor(type,init){Object.assign(this,init,{type});}};
@@ -1409,16 +1409,11 @@ test('WoW standalone steers during auto-run, resumes forward and stops on tap',(
  send('down');send('move',403);assert.ok(axes()[0]>0&&axes()[1]<0);send('up');assert.equal(axes()[1],-1);
  send('down');send('up');assert.equal(axes()[1],0);
 });
-test('WoW standalone inventory threshold and import code lengths',()=>{
+test('WoW standalone normal touches have no hold-to-right-click conversion and import code lengths stay intact',()=>{
  const {api}=boot('wow',{},wowEdition);
- for(const ms of [449,450]){
-   let now=0;const sent=[],dc={};
-   const bridge=api.createWowHoldBridge(()=>now,()=>true,()=>{},()=>1,()=>{});
-   const feed=kind=>{const b=testInputFrame(kind);bridge.observe(dc,api.identifyInputFrame(b),b,p=>sent.push(api.identifyInputFrame(p).button));};
-   bridge.begin(1,80,50,{left:0,top:0,width:100,height:100});
-   now=30;feed('absolute');feed('down');now=ms;bridge.end(1,80,50);feed('up');
-   assert.equal(sent[0],ms===449?1:3);
- }
+ const bridge=api.createWowRightBridge(()=>0,()=>false,()=>{},()=>1,()=>{});
+ const dc={};bridge.begin(1,80,50,{left:0,top:0,width:100,height:100});
+ for(const kind of ['absolute','down','up']){const p=testInputFrame(kind);assert.equal(bridge.observe(dc,api.identifyInputFrame(p),p,()=>assert.fail('unexpected conversion')),false);}
  const codes=wowEdition.match(/!EUI_[A-Za-z0-9()]+/g);
  assert.equal(codes.length,4);assert.ok(codes.every(c=>c.length<2000));
  const decoded=codes.map(code=>{
@@ -1478,10 +1473,10 @@ test('WoW panel shortcuts pause zones and allow manual resync after a native clo
  for(const name of ['Character','Spellbook','Talents','World map','Quest log','Social','Open game menu','Inventory bags']){
    const toggle=()=>{fire(byLabel('Micro menu'),'click');fire(byLabel(name),'click');advance(100);};
    toggle();assert.ok(!api.screenActive()&&byLabel('Direct slot 1').hidden);
-   assert.equal(api.wowHoldEligible(),name==='Inventory bags');
+   assert.equal(api.wowRightEligible(),false);
    toggle();assert.ok(api.screenActive()&&!byLabel('Direct slot 1').hidden);
  }
- fire(byLabel('Toggle all bags'),'click');fire(byLabel('Resume controls'),'click');assert.equal(api.screenActive(),true);
+ fire(byLabel('Toggle all bags'),'click');api.escapePress();assert.equal(api.screenActive(),true);assert.equal(byLabel('Resume controls'),undefined);
 });
 test('WoW blur and pagehide clear held keys, movement and run locks',()=>{
  for(const type of ['blur','pagehide']){
@@ -1522,13 +1517,10 @@ test('WoW screen swipe matches horizontal and vertical speed curves',()=>{
   assert.ok(y<v);assert.ok(small?x<base:x>base);api.settings.cameraMode='screen';
  }
 });
-test('WoW inventory movement restores drag and never emits a right click',()=>{
+test('WoW inventory ordinary movement passes native input unchanged',()=>{
  const {api,fire,byLabel,advance}=playWow();fire(byLabel('Toggle all bags'),'click');advance(100);
- const b=api.wowHoldBridge,dc={},sent=[];
- const feed=kind=>{const data=testInputFrame(kind);b.observe(dc,api.identifyInputFrame(data),data,p=>sent.push(api.identifyInputFrame(p).button));};
- b.begin(1,80,50,{left:0,top:0,width:100,height:100});
- feed('absolute');feed('down');feed('up');advance(500);b.move(1,65,50);
- assert.deepEqual(sent,[1]);b.end(1,70,50);assert.deepEqual(sent,[1,1]);
+ const bridge=api.wowRightBridge,dc={};bridge.begin(1,80,50,{left:0,top:0,width:100,height:100});
+ for(const kind of ['absolute','down','up']){const p=testInputFrame(kind);assert.equal(bridge.observe(dc,api.identifyInputFrame(p),p,()=>assert.fail('native touch intercepted')),false);}
 });
 test('Inventory releases held controls and clears all 14 zones through resize',()=>{
  const {byLabel,fire,advance,emit,api,keys}=playWow();
@@ -1543,11 +1535,11 @@ test('Inventory releases held controls and clears all 14 zones through resize',(
  down();assert.equal(jump.dataset.hold,'22');
  fire(bag,'click');check(true);assert.equal(jump.dataset.hold,undefined);
  down();assert.equal(jump.dataset.hold,undefined);
- assert.ok(api.wowHoldEligible());emit('resize');check(true);
+ assert.ok(!api.wowRightEligible());emit('resize');check(true);
  advance(120);fire(bag,'click');check(false);advance(120);
  assert.deepEqual(keys,['keydownKeyB','keyupKeyB','keydownKeyB','keyupKeyB']);
  fire(byLabel('Micro menu'),'click');fire(byLabel('Inventory bags'),'click');check(true);
- fire(byLabel('Resume controls'),'click');check(false);
+ api.escapePress();check(false);
 });
 test('Physical B and Escape track bags without matching synthetic or repeated keys',()=>{
  const {emit,byLabel}=playWow();
@@ -1556,25 +1548,23 @@ test('Physical B and Escape track bags without matching synthetic or repeated ke
  assert.ok(!byLabel('Jump').hidden);press();assert.ok(byLabel('Jump').hidden);
  press({code:'Escape'});assert.ok(!byLabel('Jump').hidden);
 });
-test('Bag progress follows hold timing and clears on drag, cancel and release',()=>{
- const {api,fire,byLabel}=playWow(),bag=byLabel('Toggle all bags');
- fire(bag,'click');assert.equal(bag.getAttribute('aria-pressed'),'true');
- let progress;
- const bridge=api.createWowHoldBridge(()=>0,()=>true,()=>{},()=>1,()=>{},()=>650,()=>9,(...args)=>progress=args);
- for(const stop of [()=>bridge.move(1,40,15),()=>bridge.cancel(),()=>bridge.end(1,15,15)]){
-   bridge.begin(1,15,15,{left:0,top:0,width:100,height:100});
-   assert.deepEqual(progress,[15,15,650]);stop();assert.deepEqual(progress,[]);
- }
- assert.ok(wowEdition.includes('.hold-ring,.hold-ring *{pointer-events:none!important}'));
+test('Removed resume buttons and hold preferences; toggle available beside Escape',()=>{
+ const {byLabel,fire}=playWow();
+ const use=byLabel('Toggle right-click for items');assert.ok(use);
+ assert.equal(byLabel('Resume controls'),undefined);
+ assert.equal(byLabel('Inventory hold (ms)'),undefined);
+ assert.equal(byLabel('Hold tolerance (px)'),undefined);
+ assert.ok(!wowEdition.includes('Hold to right-click'));
+ fire(byLabel('Toggle all bags'),'click');assert.equal(use.getAttribute('aria-pressed'),'false');
 });
 test('Persistent Use mode stays on until toggled, across native event orders',()=>{
  for(const order of ['early','late']){
   const {api,fire,byLabel,advance}=playWow();fire(byLabel('Toggle all bags'),'click');advance(120);
-  const use=byLabel('Toggle right-click for items');assert.equal(use.hidden,false);
+  const use=byLabel('Toggle right-click for items');assert.ok(!use.parentElement.hidden);
   fire(use,'click');assert.equal(use.getAttribute('aria-pressed'),'true');advance(8100);assert.equal(use.getAttribute('aria-pressed'),'true');
-  const b=api.wowHoldBridge,dc={},sent=[];
+  const b=api.wowRightBridge,dc={},sent=[];
   const pair=()=>{for(const k of ['absolute','down','up']){const v=testInputFrame(k);b.observe(dc,api.identifyInputFrame(v),v,p=>sent.push(api.identifyInputFrame(p).button));}};
-  b.begin(1,80,50,{left:0,top:0,width:100,height:100},true);
+  b.begin(1,80,50,{left:0,top:0,width:100,height:100});
   if(order==='early')pair();advance(60);b.end(1,80,50);if(order==='late')pair();advance(150);assert.deepEqual(sent.filter(v=>v!=null),[3,3]);
   fire(use,'click');assert.equal(use.getAttribute('aria-pressed'),'false');
  }
@@ -1628,12 +1618,12 @@ test('WoW guides expire without disabling taps and stay on during editing',()=>{
  fire(byLabel('Touch settings'),'click');fire(byLabel('Edit touch zones'),'click');
  advance(12000);assert.equal(slot.textContent,'1');
 });
-test('Single persistent right-click toggle handles moved touches and resets on resume',()=>{
+test('Single persistent right-click toggle handles moved touches and resets on Escape',()=>{
  const {api,fire,byLabel,advance,touch}=playWow();
  fire(byLabel('Toggle all bags'),'click');advance(120);
  api.document.querySelectorAll=()=>[{getBoundingClientRect:()=>({left:0,top:0,width:500,height:300,right:500,bottom:300})}];
  const use=byLabel('Toggle right-click for items'),feedback=byLabel('Inventory input status');
- assert.equal(use.hidden,false);
+ assert.ok(!use.parentElement.hidden);
  assert.equal(use.getAttribute('aria-pressed'),'false');
  assert.equal(byLabel('Repeat right-click while inventory is open'),undefined);
  const finger=(type,x)=>touch(type,x,150,1,null,true);
@@ -1641,24 +1631,24 @@ test('Single persistent right-click toggle handles moved touches and resets on r
  const sent=[],dc={};
  for(let i=0;i<2;i++){
    finger('touchstart',400);advance(30);finger('touchmove',440);finger('touchend',440);
-   for(const k of ['absolute','down','up']){const v=testInputFrame(k);api.wowHoldBridge.observe(dc,api.identifyInputFrame(v),v,p=>sent.push(api.identifyInputFrame(p).button));}
+   for(const k of ['absolute','down','up']){const v=testInputFrame(k);api.wowRightBridge.observe(dc,api.identifyInputFrame(v),v,p=>sent.push(api.identifyInputFrame(p).button));}
    advance(110);assert.equal(feedback.textContent,'Click sent');
  }
  assert.deepEqual(sent.filter(v=>v!=null),[3,3,3,3]);assert.equal(use.getAttribute('aria-pressed'),'true');
- fire(byLabel('Resume controls'),'click');assert.equal(use.getAttribute('aria-pressed'),'false');assert.equal(use.hidden,true);
+ api.escapePress();assert.equal(use.getAttribute('aria-pressed'),'false');assert.ok(api.screenActive());
 });
-test('Interact offers item right-click for traders without autoarming or hiding combat before selection',()=>{
+test('Right-click toggle always available for traders without autoarming or hiding combat before selection',()=>{
  const {api,fire,byLabel,advance}=playWow(),interact=byLabel('Interact'),use=byLabel('Toggle right-click for items');
- assert.equal(use.hidden,true);
+ assert.ok(!use.parentElement.hidden);
  const e={pointerId:22,button:0,preventDefault(){},stopPropagation(){}};
  for(const f of interact.events.pointerdown)f({...e,type:'pointerdown'});
  for(const f of [...interact.events.pointerup])f({...e,type:'pointerup'});
  advance(100);
- assert.equal(use.hidden,false);assert.equal(use.getAttribute('aria-pressed'),'false');assert.equal(api.screenActive(),true);
+ assert.ok(!use.parentElement.hidden);assert.equal(use.getAttribute('aria-pressed'),'false');assert.equal(api.screenActive(),true);
  fire(use,'click');assert.equal(use.getAttribute('aria-pressed'),'true');assert.equal(api.screenActive(),false);
  assert.equal(byLabel('Direct slot 1').hidden,true);
- fire(use,'click');assert.equal(use.getAttribute('aria-pressed'),'false');assert.equal(use.hidden,false);
- fire(byLabel('Resume controls'),'click');assert.equal(use.hidden,true);assert.equal(api.screenActive(),true);
+ fire(use,'click');assert.equal(use.getAttribute('aria-pressed'),'false');assert.ok(!use.parentElement.hidden);
+ assert.equal(byLabel('Resume controls'),undefined);assert.equal(api.screenActive(),true);
 });
 test('Safari settings copy four EUI finishing commands with manual fallback',async()=>{
  const {window,byLabel,fire}=mountedOverlay({},wowEdition);
@@ -1675,12 +1665,12 @@ test('Safari settings copy four EUI finishing commands with manual fallback',asy
 
 test('Explicit right-click always emits one right pair even if the finger moves',()=>{
  for(const order of ['early-pair','down-then-drag','drag-before-any-packet','late-pair','overlong']){
-  const {api,advance}=playWow(),b=api.wowHoldBridge,dc={},sent=[],messages=[];
+  const {api,advance}=playWow(),b=api.wowRightBridge,dc={},sent=[],messages=[];api.armUse(true);
   const feed=k=>{const v=testInputFrame(k);if(!b.observe(dc,api.identifyInputFrame(v),v,p=>sent.push(api.identifyInputFrame(p).button)))sent.push(api.identifyInputFrame(v).button);};
-  b.begin(1,80,50,{left:0,top:0,width:100,height:100},true,m=>messages.push(m));
+  b.begin(1,80,50,{left:0,top:0,width:100,height:100},m=>messages.push(m));
   if(['early-pair','down-then-drag'].includes(order)){feed('absolute');feed('down');}
   if(order==='early-pair')feed('up');
-  advance(order==='overlong'?6500:30);b.move(1,50,50);
+  advance(order==='overlong'?6500:30);
   if(['drag-before-any-packet','overlong'].includes(order)){feed('absolute');feed('down');feed('up');}
   if(order==='down-then-drag')feed('up');
   b.end(1,50,50);
@@ -1692,42 +1682,81 @@ test('Explicit right-click always emits one right pair even if the finger moves'
 });
 test('Explicit Use with missing cursor position or failed right down cannot fall back to left',()=>{
  for(const failure of ['no-position','right-down-error']){
-  const {api,advance}=playWow(),b=api.wowHoldBridge,dc={},sent=[];
+  const {api,advance}=playWow(),b=api.wowRightBridge,dc={},sent=[];api.armUse(true);
   const feed=k=>{const v=testInputFrame(k);if(!b.observe(dc,api.identifyInputFrame(v),v,p=>{if(failure==='right-down-error')throw Error('send');sent.push(api.identifyInputFrame(p).button);}))sent.push(api.identifyInputFrame(v).button);};
-  b.begin(1,80,50,{left:0,top:0,width:100,height:100},true);
+  b.begin(1,80,50,{left:0,top:0,width:100,height:100});
   if(failure==='right-down-error')feed('absolute');
   feed('down');advance(30);b.end(1,80,50);feed('up');advance(400);
   assert.deepEqual(sent.filter(v=>v!=null),[],failure);
  }
 });
 test('Explicit Use suppresses duplicate native events after successful right click and restores normal mode on next gesture',()=>{
- const {api,advance}=playWow(),b=api.wowHoldBridge,dc={},sent=[];
+ const {api,advance}=playWow(),b=api.wowRightBridge,dc={},sent=[];api.armUse(true);
  const feed=k=>{const v=testInputFrame(k);if(!b.observe(dc,api.identifyInputFrame(v),v,p=>sent.push(api.identifyInputFrame(p).button)))sent.push(api.identifyInputFrame(v).button);};
  const bounds={left:0,top:0,width:100,height:100};
- b.begin(1,80,50,bounds,true);feed('absolute');feed('down');feed('up');advance(30);b.end(1,80,50);
+ b.begin(1,80,50,bounds);feed('absolute');feed('down');feed('up');advance(30);b.end(1,80,50);
  feed('down');feed('up');advance(110);assert.deepEqual(sent.filter(v=>v!=null),[3,3]);
- b.begin(2,80,50,bounds);feed('absolute');feed('down');feed('up');advance(30);b.end(2,80,50);
+ api.armUse(false);b.begin(2,80,50,bounds);feed('absolute');feed('down');feed('up');advance(30);b.end(2,80,50);
  assert.deepEqual(sent.filter(v=>v!=null),[3,3,1,1]);
 });
 
 test('Right-click preserves native coordinate despite a different Safari rectangle; subsequent drag packets suppressed',()=>{
- const {api,advance}=playWow(),b=api.wowHoldBridge,dc={},sent=[];
+ const {api,advance}=playWow(),b=api.wowRightBridge,dc={},sent=[];api.armUse(true);
  const feed=k=>{const v=testInputFrame(k);if(!b.observe(dc,api.identifyInputFrame(v),v,p=>sent.push(api.identifyInputFrame(p))))sent.push(api.identifyInputFrame(v));};
- b.begin(1,20,25,{left:0,top:0,width:100,height:100},true);
- b.move(1,80,50);feed('absolute');feed('down');feed('absolute');feed('up');
- advance(150);b.move(1,90,65);feed('absolute');feed('down');feed('up');b.end(1,90,65);
+ b.begin(1,20,25,{left:0,top:0,width:100,height:100});
+ feed('absolute');feed('down');feed('absolute');feed('up');
+ advance(150);feed('absolute');feed('down');feed('up');b.end(1,90,65);
  assert.equal(sent.length,3);
  assert.deepEqual(plain(sent[0].xy),[80,50]);
  assert.deepEqual(sent.slice(1).map(p=>p.button),[3,3]);
 });
 
 test('Right-click calibration changes only native explicit click position in transport units',()=>{
- const {api,advance}=playWow(),b=api.wowHoldBridge,dc={},sent=[];
+ const {api,advance}=playWow(),b=api.wowRightBridge,dc={},sent=[];api.armUse(true);
  const feed=k=>{const v=testInputFrame(k);if(!b.observe(dc,api.identifyInputFrame(v),v,p=>sent.push(api.identifyInputFrame(p))))sent.push(api.identifyInputFrame(v));};
  const bounds={left:0,top:0,width:100,height:100};
  api.settings.rightOffsetX=3;api.settings.rightOffsetY=-5;
- b.begin(1,20,25,bounds,true);feed('absolute');feed('down');feed('up');b.end(1,20,25);advance(150);
+ b.begin(1,20,25,bounds);feed('absolute');feed('down');feed('up');b.end(1,20,25);advance(150);
  assert.deepEqual(plain(sent[0].xy),[83,45]);assert.deepEqual(sent.slice(1).map(p=>p.button),[3,3]);
- sent.length=0;b.begin(2,80,50,bounds);feed('absolute');feed('down');b.end(2,80,50);feed('up');
+ sent.length=0;api.armUse(false);b.begin(2,80,50,bounds);feed('absolute');feed('down');b.end(2,80,50);feed('up');
  assert.deepEqual(plain(sent[0].xy),[80,50]);
+});
+
+test('Escape uses one 110ms key pulse for even a very short tap',()=>{
+ const {api,advance,keys,byLabel}=playWow(),esc=byLabel('Escape');
+ const e={pointerId:3,button:0,preventDefault(){},stopPropagation(){}};
+ for(const f of esc.events.pointerdown)f({...e,type:'pointerdown'});
+ for(const f of [...esc.events.pointerup])f({...e,type:'pointerup'});
+ assert.deepEqual(keys,['keydownEscape']);advance(109);assert.deepEqual(keys,['keydownEscape']);advance(1);assert.deepEqual(keys,['keydownEscape','keyupEscape']);
+});
+test('Escape bypasses text input focus and resets right-click mode',()=>{
+ const {api,advance,window,document,byLabel,fire}=playWow(),keys=[];
+ document.activeElement={tagName:'INPUT',dispatchEvent:()=>assert.fail('wrong target')};
+ document.body.dispatchEvent=e=>keys.push(e.type+e.code);
+ fire(byLabel('Toggle right-click for items'),'click');
+ api.escapePress();advance(110);assert.deepEqual(keys,['keydownEscape','keyupEscape']);assert.equal(byLabel('Toggle right-click for items').getAttribute('aria-pressed'),'false');
+});
+
+test('WoW bindings copy is restricted to unique current slot keys and native utility mappings',async()=>{
+ const {api,window,byLabel,fire}=mountedOverlay({},wowEdition);
+ let copied='';window.navigator.clipboard={writeText:async s=>{copied=s}};
+ const tap=async label=>{fire(byLabel(label),'click');await new Promise(r=>setImmediate(r));};
+ await tap('Copy ability keybindings');assert.match(copied,/1234567890-=FG/);
+ assert.match(copied,/ACTIONBUTTON/);assert.match(copied,/MULTIACTIONBAR1BUTTON/);
+ assert.match(copied,/SaveBindings\(GetCurrentBindingSet\(\)\)/);assert.ok(copied.length<=255);
+ api.settings.thumbKeys={0:'Z'};await tap('Copy ability keybindings');assert.match(copied,/Z234567890-=FG/);
+ api.settings.thumbKeys={0:'B'};copied='';await tap('Copy ability keybindings');assert.equal(copied,'');
+ api.settings.thumbKeys={0:'2'};await tap('Copy ability keybindings');assert.equal(copied,'');
+ await tap('Copy bag and menu keybindings');assert.ok(copied.length<=255);assert.match(copied,/BCPNLMO/);assert.match(copied,/OPENALLBAGS/);
+});
+test('Escape handles a trusted touch without a pointer event, and deduplicates the normal pointer path',()=>{
+ for(const pointerFirst of [false,true]){
+  const {byLabel,keys,touch,pointer,advance}=playWow(),esc=byLabel('Escape');
+  if(pointerFirst)pointer('pointerdown',50,130,22,esc);
+  touch('touchstart',50,130,22,esc,true);
+  if(pointerFirst)pointer('pointerup',50,130,22,esc);
+  touch('touchend',50,130,22,esc,true);
+  advance(120);
+  assert.deepEqual(keys,['keydownEscape','keyupEscape']);
+ }
 });

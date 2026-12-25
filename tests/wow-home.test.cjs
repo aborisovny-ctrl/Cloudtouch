@@ -6,7 +6,7 @@ const read=file=>fs.readFileSync(path.join(dir,file),'utf8');
 const hash=s=>createHash('sha256').update(s).digest('hex');
 const source=read('Cloud-Touch-WoW.user.js');
 const info=(file,version,eui)=>({file,version,eui,sha256:hash(read(file))});
-const current=info('Cloud-Touch-WoW.user.js','1.1.244','v32');
+const current=info('Cloud-Touch-WoW.user.js','1.1.245','v32');
 const previous=info('releases/1.1.223.txt','1.1.223','v19');
 // Older Node CI versions need a raw DEFLATE adapter.
 try{new CompressionStream('deflate-raw');}catch{
@@ -64,7 +64,7 @@ async function boot(store={},corrupt=false){
 }
 test('WoW companion verifies, shares, rolls back and remembers only confirmed versions',async()=>{
  const store={},h=await boot(store),n=h.nodes;
- assert.equal(n.latest.textContent,'1.1.244');assert.equal(n.known.textContent,'Unknown');
+ assert.equal(n.latest.textContent,'1.1.245');assert.equal(n.known.textContent,'Unknown');
  assert.equal(n.preset.textContent,'v32');assert.ok(!n.codes&&!n.opts&&!n.meter);
  n.token.value='Cloud Touch WoW 1.1.223';n.confirm.onclick();assert.match(n.installed.textContent,/Update available/);
  await n.share.onclick();assert.equal(await h.shared().text(),source);assert.equal(n.after.hidden,false);
@@ -206,4 +206,21 @@ test('v32 compact and fallback hide selected frames and separate group and boss 
  for(const k of ['EllesmereUIChat','EllesmereUIQuestTracker','EllesmereUIMinimap'])assert.deepEqual(after[k],before[k]);
  assert.ok(source.includes('tooltipFontScale=.9'));
  assert.ok(source.includes('d.flightTimer.width=230'));assert.ok(source.includes('shardTransferPos={centerX=-290,centerY=291}'));assert.ok(source.includes('tooltipFixedPos={centerX=485,centerY=-35}'));
+});
+
+test('v32 FTA imports are small and alter only the quest tracker enabled flag',async()=>{
+ const {unpack}=await layout;
+ const model=await (await layout).preset(source);
+ const original=(await Promise.all(model.codes.map(unpack))).find(v=>v.data.addons.EllesmereUIQuestTracker).data.addons.EllesmereUIQuestTracker;
+ const get=async name=>{
+  const code='!EUI_'+source.split(name+"='!EUI_'+'")[1].split("'")[0];
+  assert.ok(code.length<2000);
+  const p=await unpack(code);
+  assert.deepEqual(Object.keys(p.data.addons),['EllesmereUIQuestTracker']);
+  return p.data.addons.EllesmereUIQuestTracker.questTracker;
+ };
+ const off=await get('trackerOff'),on=await get('trackerOn');
+ assert.equal(off.enabled,false);assert.equal(on.enabled,true);
+ assert.deepEqual({...off,enabled:true},{...on});
+ assert.equal(on.customWidth,original.questTracker.customWidth);
 });
