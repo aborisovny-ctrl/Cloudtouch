@@ -165,7 +165,8 @@ async function check(){
     $('checkState').textContent='Checked '+new Date().toLocaleTimeString([], {hour:'2-digit',minute:'2-digit'});
     await offer(current,latest);
     const next=await preset(latest.source);
-    if(state.grouping?.replace("EllesmereUIDamageMeters,","")===next.grouping && state.grouping!==next.grouping){
+    const moduleSet=g=>g?.split(/[|,]/).filter(v=>v&&v!=="EllesmereUIDamageMeters").sort().join(',');
+    if(state.grouping && moduleSet(state.grouping)===moduleSet(next.grouping) && state.grouping!==next.grouping){
       state.grouping=next.grouping;delete state.applied?.meter;delete state.last;save();
     }
     const layout=state.grouping===next.grouping?state.applied||{}:{};

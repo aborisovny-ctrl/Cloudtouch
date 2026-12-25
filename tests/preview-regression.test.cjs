@@ -1588,16 +1588,16 @@ test('WoW toolbar leaves keyboard and paste to the native stream',()=>{
  assert.ok(byLabel('Touch settings')&&byLabel('Native mouse / touch mode'));
  assert.ok(!wowEdition.includes('streamTool('));
 });
-test('Compact v30 copy with four fallback codes',async()=>{
+test('Compact v31 copy with four fallback codes',async()=>{
  const {window,byLabel,fire}=mountedOverlay({},wowEdition),copies=[];
  window.navigator.clipboard={writeText:async c=>copies.push(c)};
  const click=async name=>{fire(byLabel(name),'click');await new Promise(r=>setImmediate(r));};
  const row=byLabel('Copy EUI part 1').parentElement;
  assert.equal(copies.length,0);await click('Copy EUI profile');
- assert.ok(row.hidden);assert.equal(copies.length,1);assert.equal(copies[0].length,5136);
+ assert.ok(row.hidden);assert.equal(copies.length,1);assert.equal(copies[0].length,5752);
  const parts=wowEdition.match(/!EUI_[a-zA-Z0-9()]+/g);
- // Digest of the verified 11-module v30 profile.
- assert.equal(require('node:crypto').createHash('sha256').update(copies[0]).digest('hex'),'08ab256a1d656a8cc8e777586db0c7ac9b5ebba17ffc39c0733d7a99fa63ff4f');
+ // Digest of the verified 13-module v31 profile.
+ assert.equal(require('node:crypto').createHash('sha256').update(copies[0]).digest('hex'),'5f93525e8af9a7db55caafda9c37532004bd6147767daa28d8332a65640c7dea');
  await click('Split codes');assert.equal(row.hidden,false);
  for(let i=1;i<=4;i++)await click('Copy EUI part '+i);
  assert.deepEqual(copies.slice(1),parts);
@@ -1646,15 +1646,52 @@ test('Inventory drag preserves remaining one-shot time, repeat ends on resume',(
  assert.deepEqual(sent,[3,3,3,3]);assert.equal(repeat.getAttribute('aria-pressed'),'true');
  fire(byLabel('Resume controls'),'click');assert.equal(repeat.getAttribute('aria-pressed'),'false');
 });
-test('Safari settings copy three EUI finishing commands with manual fallback',async()=>{
+test('Safari settings copy four EUI finishing commands with manual fallback',async()=>{
  const {window,byLabel,fire}=mountedOverlay({},wowEdition);
  let copied;
  window.navigator.clipboard={writeText:async s=>{copied=s}};
- for(const [name,part] of [['Copy quest outline','questTracker'],['Copy world tooltip position','tooltipFixedPos'],['Copy left bag tooltip command','o.GetBagID']]){
+ for(const [name,part] of [['Copy quest outline','questTracker'],['Copy world tooltip position','tooltipFixedPos'],['Copy flight timer position','flightTimer.pos'],['Copy left bag tooltip command','o.GetBagID']]){
    fire(byLabel(name),'click');await new Promise(r=>setImmediate(r));
    assert.ok(copied.startsWith('/run ')&&copied.includes(part)&&copied.length<=255);
  }
  window.navigator.clipboard.writeText=async()=>{throw Error()};
  fire(byLabel('Copy left bag tooltip command'),'click');await new Promise(r=>setImmediate(r));
  assert.equal(byLabel('WoW chat command').value,copied);assert.equal(byLabel('WoW chat command').hidden,false);
+});
+
+test('Explicit Use and Repeat swallow every recognized left click during a moved touch',()=>{
+ for(const order of ['early-pair','down-then-drag','drag-before-any-packet','late-pair','overlong']){
+  const {api,advance}=playWow(),b=api.wowHoldBridge,dc={},sent=[],messages=[];
+  const feed=k=>{const v=testInputFrame(k);if(!b.observe(dc,api.identifyInputFrame(v),v,p=>sent.push(api.identifyInputFrame(p).button)))sent.push(api.identifyInputFrame(v).button);};
+  b.begin(1,80,50,{left:0,top:0,width:100,height:100},true,m=>messages.push(m));
+  if(['early-pair','down-then-drag'].includes(order)){feed('absolute');feed('down');}
+  if(order==='early-pair')feed('up');
+  advance(order==='overlong'?6500:30);b.move(1,50,50);
+  if(['drag-before-any-packet','overlong'].includes(order)){feed('absolute');feed('down');feed('up');}
+  if(order==='down-then-drag')feed('up');
+  b.end(1,50,50);
+  if(order==='late-pair'){feed('absolute');feed('down');feed('up');}
+  advance(350);
+  assert.deepEqual(sent.filter(v=>v!=null),[],order);
+  assert.ok(messages.includes(order==='overlong'?'Click canceled':'Drag canceled'),order);
+ }
+});
+test('Explicit Use with missing cursor position or failed right down cannot fall back to left',()=>{
+ for(const failure of ['no-position','right-down-error']){
+  const {api,advance}=playWow(),b=api.wowHoldBridge,dc={},sent=[];
+  const feed=k=>{const v=testInputFrame(k);if(!b.observe(dc,api.identifyInputFrame(v),v,p=>{if(failure==='right-down-error')throw Error('send');sent.push(api.identifyInputFrame(p).button);}))sent.push(api.identifyInputFrame(v).button);};
+  b.begin(1,80,50,{left:0,top:0,width:100,height:100},true);
+  if(failure==='right-down-error')feed('absolute');
+  feed('down');advance(30);b.end(1,80,50);feed('up');advance(400);
+  assert.deepEqual(sent.filter(v=>v!=null),[],failure);
+ }
+});
+test('Explicit Use suppresses duplicate native events after successful right click and restores normal mode on next gesture',()=>{
+ const {api,advance}=playWow(),b=api.wowHoldBridge,dc={},sent=[];
+ const feed=k=>{const v=testInputFrame(k);if(!b.observe(dc,api.identifyInputFrame(v),v,p=>sent.push(api.identifyInputFrame(p).button)))sent.push(api.identifyInputFrame(v).button);};
+ const bounds={left:0,top:0,width:100,height:100};
+ b.begin(1,80,50,bounds,true);feed('absolute');feed('down');feed('up');advance(30);b.end(1,80,50);
+ feed('down');feed('up');advance(110);assert.deepEqual(sent.filter(v=>v!=null),[3,3]);
+ b.begin(2,80,50,bounds);feed('absolute');feed('down');feed('up');advance(30);b.end(2,80,50);
+ assert.deepEqual(sent.filter(v=>v!=null),[3,3,1,1]);
 });
