@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         Cloud Touch — WoW Forever
 // @namespace    local.cloudtouch.forever
-// @version      1.1.249
+// @version      1.1.250
 // @description  Touch controls and EUI setup for WoW Forever on GeForce NOW.
 // @match        https://play.geforcenow.com/*
 // @match        https://*.geforcenow.com/*
@@ -224,7 +224,7 @@
     return {setMouseObserver(fn){mouseObserver=typeof fn==='function'?fn:null;}};
   }
   const rtcProbe=installRtcProbe(window);
-  const version='1.1.249';
+  const version='1.1.250';
   const key='cloudtouch-wow-only-v1';
   const defaults = {screenTurnGain:1.65,thumbX:0,thumbY:0,thumbScale:.96,ctUtilities:true,size:1,opacity:.55,axisMode:'snapshot',positions:{},cameraMode:'screen',cameraOrigin:'floating',moveOrigin:'floating',sensitivity:2.2,swipeGain:2.2,swipeStop:35,swipeJitter:.7,deadzone:.06,curve:'linear',moveCurve:'linear',moveTravel:.34,invertX:false,invertY:false,isolateSticks:true,adaptiveCamera:true,lightweight:false,autoRunButton:true,leftHanded:false,fadeControls:false,verticalRatio:.8,wowSwipeThreshold:4,rightOffsetX:0,rightOffsetY:0,rightClickMarker:false,wowMouseSlop:8,wowMoveSize:1,wowJumpSize:1,wowSteerRun:true,wowPrecision:true,wowHorizontalAssist:true,wowInteract:true,wowInteractBinding:"2",thumbDirect:true,zoneLayout:{},thumbKeys:{},thumbOff:{},thumbGuide:false,controlScales:{}};
   const phone={thumbScale:.96,thumbX:0,thumbY:0};
@@ -282,7 +282,7 @@
   const active=new Map(),pendingDigitalReleases=new Map();
   function cancelDigitalRelease(i){const timer=pendingDigitalReleases.get(i);if(timer!==undefined){clearTimeout(timer);pendingDigitalReleases.delete(i);}}
   function releaseDigital(i,started,normal){cancelDigitalRelease(i);const delay=normal?Math.max(0,wowNum('minimumTapMs',0,0,120)-(performance.now()-started)):0;if(!delay){btn(i,0);return;}pendingDigitalReleases.set(i,setTimeout(()=>{pendingDigitalReleases.delete(i);btn(i,0);},delay));}
-  let closeUtilities=()=>{},syncUtilities=()=>{},updateRightIndicator=()=>{};
+  let closeUtilities=()=>{},syncUtilities=()=>{};
   let rightMode=false,useButton,useResult,resultTimer,useSession=0,openPanel='',cancelZoneDrag=()=>{};
   const itemContext=()=>openPanel==='B';
   function feedback(msg){
@@ -293,7 +293,7 @@
   function armUse(on){
     useSession++;rightMode=on;feedback('');
     useButton?.setAttribute('aria-pressed',String(on));
-    updateRightIndicator();
+    if(useButton)useButton.title=on?'Right-click on · tap to turn off':'Toggle right-click for items';
   }
   function inventoryTap(t,b){
     const session=useSession;
@@ -1176,8 +1176,6 @@ if(!g.claimed){if(Math.hypot(x-g.startX,y-g.startY)<swipeThreshold())return fals
       :host(.wow-simple) .hud>.utility[aria-pressed=true]{outline:1.5px solid #e5edf3;outline-offset:2px;box-shadow:0 0 7px #dae7f495}
       .use-result{position:absolute;left:50%;top:calc(49px + env(safe-area-inset-top));transform:translateX(-50%);white-space:nowrap;font:600 10px system-ui;color:#f4f5f5;background:#20292de8;padding:4px 6px;border-radius:8px;pointer-events:none;z-index:10}
       .use-result[hidden],.rune[hidden]{display:none!important}
-      :host(.wow-simple) .runes>.rune.toolbar-right[aria-pressed=true]{background:#355b50;border-color:#b1e9ce;color:#e5fbef;opacity:1}
-      .rune.toolbar-toggle[data-right-mode=true]::after{content:"";position:absolute;left:calc(50% + 10px);top:7px;width:6px;height:6px;border-radius:50%;background:#b1e9ce;box-shadow:0 0 5px #b1e9ce99;pointer-events:none}
       .rune:disabled{opacity:.35!important;pointer-events:none}
       .right-click-marker{position:fixed;transform:translate(-50%,-50%);width:25px;height:25px;border:1.5px solid #fff;border-radius:50%;box-shadow:0 0 0 1px #111;z-index:35;pointer-events:none}
       .right-click-marker::after{content:"";position:absolute;left:50%;top:50%;width:4px;height:4px;background:white;border-radius:50%;transform:translate(-50%,-50%)}
@@ -1238,6 +1236,9 @@ if(!g.claimed){if(Math.hypot(x-g.startX,y-g.startY)<swipeThreshold())return fals
       :host(.wow-simple) .hud>.utility{background:none;border:0;box-shadow:none}
       :host(.wow-simple) .hud>.utility svg{width:65%;height:65%;stroke:#edf0f2;opacity:.78;filter:drop-shadow(0 1px 1px #14171a)}
       :host(.wow-simple) .hud>.utility:is(:active,[aria-expanded=true],[aria-pressed=true]){background:#bccbd144;outline:1px solid #edf0f2}
+      :host(.wow-simple) .hud>.utility.utility-right[aria-pressed=true]{background:#355b50a6;outline:1.5px solid #b1e9ce;box-shadow:0 0 7px #b1e9ce55}
+      :host(.wow-simple) .hud>.utility.utility-right[aria-pressed=true] svg{stroke:#e5fbef;opacity:1}
+      .utility:disabled{opacity:.35;pointer-events:none}
       .context-hint{position:absolute;top:45px;left:50%;transform:translateX(-50%);color:#e4f5fa;background:#0c1722bf;border-radius:4px;padding:3px 7px;font-size:10px;pointer-events:none;white-space:nowrap;z-index:2}
       .panel .menu:disabled{opacity:.45}
       :host(.settings-open) .hud{visibility:hidden;pointer-events:none}:host(.settings-open.layout-preview) .hud{visibility:visible;pointer-events:none}
@@ -1315,11 +1316,7 @@ if(!g.claimed){if(Math.hypot(x-g.startX,y-g.startY)<swipeThreshold())return fals
     let toolbarExpanded=false;
     const toolbarToggle=iconButton('down','Show Cloud Touch toolbar',()=>{toolbarExpanded=!toolbarExpanded;syncToolbar();});
     toolbarToggle.classList.add('toolbar-toggle');
-    updateRightIndicator=()=>{
-      toolbarToggle.dataset.rightMode=String(rightMode);
-      toolbarToggle.title=rightMode?'Right-click on · tap to open toolbar':'Cloud Touch toolbar';
-    };
-    const escape=make('button','rune toolbar-escape');escape.type='button';
+    const escape=make('button','utility utility-escape');escape.type='button';
     escape.innerHTML=spellOutline(['','#f5f5f2','M6 27V14a10 10 0 0 1 20 0v13M11 29V15Q11 13 13 12L21 8V26ZM14 20v.35']);
     escape.setAttribute('aria-label','Escape');escape.title='Escape';
     // Same immediate, deduplicated input route for Escape and auto-run.
@@ -1337,7 +1334,7 @@ if(!g.claimed){if(Math.hypot(x-g.startX,y-g.startY)<swipeThreshold())return fals
       button.addEventListener('pointerup',route.end);
       button.addEventListener('click',ev=>{ev.preventDefault();if(performance.now()-activatedAt>=450)press();});
     }
-    bindInstantControl(escape,()=>toolbarExpanded&&canControl()&&!edit&&!escape.disabled,escapePress);
+    bindInstantControl(escape,()=>!escape.hidden&&canControl()&&!edit&&!escape.disabled,escapePress);
     autoButton=make('button','autorun-toggle');autoButton.type='button';autoButton.hidden=true;hud.append(autoButton);
     bindInstantControl(autoButton,()=>!autoButton.hidden&&canControl()&&!edit&&!openPanel&&!rightMode&&settings.autoRunButton,toggleAuto);
     paintAuto();
@@ -1354,19 +1351,19 @@ if(!g.claimed){if(Math.hypot(x-g.startX,y-g.startY)<swipeThreshold())return fals
       paintAuto();
     }
     useButton=iconButton('mouseright','Toggle right-click for items',()=>{
-      if(!toolbarExpanded||!canControl()||edit)return;
+      if(useButton.hidden||!canControl()||edit)return;
       const next=!rightMode;
       reset('right-toggle');
       armUse(next);layout();
-      toolbarExpanded=false;syncToolbar();
     });
-    useButton.classList.add('toolbar-right');
+    useButton.className='utility utility-right';
+    hud.append(escape,useButton);
     useResult=make('div','use-result');useResult.setAttribute('role','status');useResult.setAttribute('aria-label','Inventory input status');
     sh.append(useResult);armUse(false);
     function syncRightToggle(){
-      escape.hidden=useButton.hidden=!toolbarExpanded;
-      escape.disabled=useButton.disabled=!canControl()||edit;
-      updateRightIndicator();
+      const unavailable=profile!=='wow'||!canControl()||edit;
+      escape.hidden=useButton.hidden=unavailable;
+      escape.disabled=useButton.disabled=unavailable;
     }
     const thumb=createThumbZones(hud,sh,sync,()=>{controls.thumbGuide.checked=false;});
     syncUtilities=()=>{
@@ -1375,19 +1372,23 @@ if(!g.claimed){if(Math.hypot(x-g.startX,y-g.startY)<swipeThreshold())return fals
       thumb.render();
       bag.setAttribute('aria-pressed',String(openPanel==='B'));
       bag.hidden=menu.hidden=!(profile==='wow'&&settings.ctUtilities&&enabled&&visible&&!edit&&panel?.hidden);
-      if(bag.hidden){closeUtilities();return;}
+      if(bag.hidden)closeUtilities();
+      if(bag.hidden&&escape.hidden)return;
       const r=hud.getBoundingClientRect(),scale=Math.min(innerWidth/1360,innerHeight/640);
       const x=innerWidth/2-(r.left||0),y=innerHeight/2+280*scale-(r.top||0);
       const side=Math.min(60*scale,Math.max(30,52*scale)),cell=Math.max(44,side);
-      for(const [button,col] of [[bag,-142],[menu,-86]]){
-        Object.assign(button.style,{left:(x+col*scale)+'px',top:y+'px',width:side+'px',height:side+'px'});
+      // Right-click sits beside the backpack; Escape sits after the native
+      // utility slots, before the warrior-proc icons. Do not cover the latter.
+      for(const [button,col,designSize] of [[bag,-140,44],[menu,-86,52],[escape,148,48],[useButton,-185,44]]){
+        const size=Math.min(side,designSize*scale);
+        Object.assign(button.style,{left:(x+col*scale)+'px',top:y+'px',width:size+'px',height:size+'px'});
       }
       grid.style.setProperty('--cell',cell+'px');
       grid.style.left=Math.max(0,Math.min(r.width-4*cell-29,x-86*scale-2*cell-14))+'px';
       grid.style.top=Math.max(0,y-side/2-2*cell-27)+'px';
     };
     function syncToolbar(){
-      syncRightToggle();setToolbarExpanded(bar,toolbarToggle,toolbarExpanded);
+      setToolbarExpanded(bar,toolbarToggle,toolbarExpanded);
       modeHint.hidden=visible||!panel.hidden||!toolbarExpanded;
     }
     const power=iconButton('power','Connect controller',()=>{toggle(!enabled);toolbarExpanded=false;sync();});
@@ -1479,8 +1480,8 @@ if(!g.claimed){if(Math.hypot(x-g.startX,y-g.startY)<swipeThreshold())return fals
     document.addEventListener('visibilitychange',()=>document.hidden?leaving():returning());
     window.addEventListener('pagehide',leaving);
     window.addEventListener('pageshow',returning);
-    bar.append(escape,useButton,power,eye,gear,toolbarToggle);sh.append(bar);
-    panel=make('div','panel');panel.hidden=true;const head=make('div','line');head.append(make('h2','','Touch controls · v1.1.249'),iconButton('close','Close settings',()=>{panel.hidden=true;sync();}));panel.append(head);status=make('div','status');panel.append(status);
+    bar.append(power,eye,gear,toolbarToggle);sh.append(bar);
+    panel=make('div','panel');panel.hidden=true;const head=make('div','line');head.append(make('h2','','Touch controls · v1.1.250'),iconButton('close','Close settings',()=>{panel.hidden=true;sync();}));panel.append(head);status=make('div','status');panel.append(status);
 
     const euiCopy=createEuiCopy(sh,sync);panel.append(euiCopy.start,euiCopy.xpOnly);
     // EUI replaces the entire font table on import and omits the fixed tooltip anchor.

@@ -1562,12 +1562,12 @@ test('Persistent Use mode stays on until toggled, across native event orders',()
  for(const order of ['early','late']){
   const {api,fire,byLabel,advance}=playWow();fire(byLabel('Toggle all bags'),'click');advance(120);
   const use=byLabel('Toggle right-click for items');assert.ok(!use.parentElement.hidden);
-  fire(byLabel('Show Cloud Touch toolbar'),'click');fire(use,'click');assert.equal(use.getAttribute('aria-pressed'),'true');advance(8100);assert.equal(use.getAttribute('aria-pressed'),'true');
+  fire(use,'click');assert.equal(use.getAttribute('aria-pressed'),'true');advance(8100);assert.equal(use.getAttribute('aria-pressed'),'true');
   const b=api.wowRightBridge,dc={},sent=[];
   const pair=()=>{for(const k of ['absolute','down','up']){const v=testInputFrame(k);b.observe(dc,api.identifyInputFrame(v),v,p=>sent.push(api.identifyInputFrame(p).button));}};
   b.begin(1,80,50,{left:0,top:0,width:100,height:100});
   if(order==='early')pair();advance(60);b.end(1,80,50);if(order==='late')pair();advance(150);assert.deepEqual(sent.filter(v=>v!=null),[3,3]);
-  fire(byLabel('Show Cloud Touch toolbar'),'click');fire(use,'click');assert.equal(use.getAttribute('aria-pressed'),'false');
+  fire(use,'click');assert.equal(use.getAttribute('aria-pressed'),'false');
  }
 });
 test('Screen axis symmetry at slow and fast speeds',()=>{
@@ -1628,7 +1628,7 @@ test('Single persistent right-click toggle handles moved touches and resets on E
  assert.equal(use.getAttribute('aria-pressed'),'false');
  assert.equal(byLabel('Repeat right-click while inventory is open'),undefined);
  const finger=(type,x)=>touch(type,x,150,1,null,true);
- fire(byLabel('Show Cloud Touch toolbar'),'click');fire(use,'click');advance(9000);
+ fire(use,'click');advance(9000);
  const sent=[],dc={};
  for(let i=0;i<2;i++){
    finger('touchstart',400);advance(30);finger('touchmove',440);finger('touchend',440);
@@ -1646,9 +1646,9 @@ test('Right-click toggle always available for traders without autoarming or hidi
  for(const f of [...interact.events.pointerup])f({...e,type:'pointerup'});
  advance(100);
  assert.ok(!use.parentElement.hidden);assert.equal(use.getAttribute('aria-pressed'),'false');assert.equal(api.screenActive(),true);
- fire(byLabel('Show Cloud Touch toolbar'),'click');fire(use,'click');assert.equal(use.getAttribute('aria-pressed'),'true');assert.equal(api.screenActive(),false);
+ fire(use,'click');assert.equal(use.getAttribute('aria-pressed'),'true');assert.equal(api.screenActive(),false);
  assert.equal(byLabel('Direct slot 1').hidden,true);
- fire(byLabel('Show Cloud Touch toolbar'),'click');fire(use,'click');assert.equal(use.getAttribute('aria-pressed'),'false');assert.ok(!use.parentElement.hidden);
+ fire(use,'click');assert.equal(use.getAttribute('aria-pressed'),'false');assert.ok(!use.parentElement.hidden);
  assert.equal(byLabel('Resume controls'),undefined);assert.equal(api.screenActive(),true);
 });
 test('Safari settings copy four EUI finishing commands with manual fallback',async()=>{
@@ -1724,7 +1724,7 @@ test('Right-click calibration changes only native explicit click position in tra
 });
 
 test('Escape uses one 110ms key pulse for even a very short tap',()=>{
- const {api,advance,keys,byLabel,openToolbar}=playWow(),esc=byLabel('Escape');openToolbar();
+ const {api,advance,keys,byLabel,openToolbar}=playWow(),esc=byLabel('Escape');
  const e={pointerId:3,button:0,preventDefault(){},stopPropagation(){}};
  for(const f of esc.events.pointerdown)f({...e,type:'pointerdown'});
  for(const f of [...esc.events.pointerup])f({...e,type:'pointerup'});
@@ -1734,7 +1734,7 @@ test('Escape bypasses text input focus and resets right-click mode',()=>{
  const {api,advance,window,document,byLabel,fire}=playWow(),keys=[];
  document.activeElement={tagName:'INPUT',dispatchEvent:()=>assert.fail('wrong target')};
  document.body.dispatchEvent=e=>keys.push(e.type+e.code);
- fire(byLabel('Show Cloud Touch toolbar'),'click');fire(byLabel('Toggle right-click for items'),'click');
+ fire(byLabel('Toggle right-click for items'),'click');
  api.escapePress();advance(110);assert.deepEqual(keys,['keydownEscape','keyupEscape']);assert.equal(byLabel('Toggle right-click for items').getAttribute('aria-pressed'),'false');
 });
 
@@ -1752,7 +1752,7 @@ test('WoW bindings copy is restricted to unique current slot keys and native uti
 });
 test('Escape handles a trusted touch without a pointer event, and deduplicates the normal pointer path',()=>{
  for(const pointerFirst of [false,true]){
-  const {byLabel,keys,touch,pointer,advance,openToolbar}=playWow(),esc=byLabel('Escape');openToolbar();
+  const {byLabel,keys,touch,pointer,advance,openToolbar}=playWow(),esc=byLabel('Escape');
   if(pointerFirst)pointer('pointerdown',50,130,22,esc);
   touch('touchstart',50,130,22,esc,true);
   if(pointerFirst)pointer('pointerup',50,130,22,esc);
@@ -1761,23 +1761,27 @@ test('Escape handles a trusted touch without a pointer event, and deduplicates t
   assert.deepEqual(keys,['keydownEscape','keyupEscape']);
  }
 });
-test('WoW toolbar keeps Escape and item right-click out of gameplay until expanded',()=>{
+test('WoW bottom utility row contains Escape and right-click, not either menu',()=>{
  const {api,byLabel,fire,openToolbar,keys,advance}=playWow();
- const esc=byLabel('Escape'),right=byLabel('Toggle right-click for items'),toggle=byLabel('Show Cloud Touch toolbar');
- assert.equal(esc.parentElement,toggle.parentElement);assert.equal(right.parentElement,toggle.parentElement);
- assert.equal(esc.hidden,true);assert.equal(right.hidden,true);
+ const esc=byLabel('Escape'),right=byLabel('Toggle right-click for items'),toggle=byLabel('Show Cloud Touch toolbar'),bag=byLabel('Toggle all bags'),menu=byLabel('Micro menu');
+ assert.equal(esc.parentElement,bag.parentElement);assert.equal(right.parentElement,menu.parentElement);
+ assert.notEqual(esc.parentElement,toggle.parentElement);
+ assert.equal(esc.hidden,false);assert.equal(right.hidden,false);
  assert.equal(byLabel('Open game menu'),undefined);
- fire(right,'click');assert.equal(right.getAttribute('aria-pressed'),'false');
- fire(byLabel('Toggle all bags'),'click');advance(120);
+ assert.equal(esc.style.top,bag.style.top);assert.equal(right.style.top,menu.style.top);
+ assert.ok(parseFloat(esc.style.left)>parseFloat(menu.style.left));
+ assert.ok(parseFloat(right.style.left)<parseFloat(bag.style.left));
  openToolbar();assert.equal(esc.hidden,false);assert.equal(right.hidden,false);
- fire(right,'click');assert.equal(right.hidden,true);assert.equal(esc.hidden,true);
- assert.equal(right.getAttribute('aria-pressed'),'true');assert.equal(toggle.dataset.rightMode,'true');
- openToolbar();assert.equal(right.getAttribute('aria-pressed'),'true');assert.equal(api.wowRightEligible(),true);
- fire(right,'click');assert.equal(right.getAttribute('aria-pressed'),'false');assert.equal(toggle.dataset.rightMode,'false');
- openToolbar();fire(right,'click');openToolbar();advance(500);
+ fire(byLabel('Hide Cloud Touch toolbar'),'click');assert.ok(!esc.hidden&&!right.hidden);
+ fire(bag,'click');advance(120);
+ fire(right,'click');assert.equal(right.getAttribute('aria-pressed'),'true');assert.ok(api.wowRightEligible());assert.ok(!right.hidden);
+ fire(right,'click');assert.equal(right.getAttribute('aria-pressed'),'false');
+ fire(right,'click');advance(500);
  fire(esc,'click');advance(110);assert.deepEqual(keys.slice(-2),['keydownEscape','keyupEscape']);
  assert.equal(right.getAttribute('aria-pressed'),'false');assert.equal(api.screenActive(),true);
- fire(byLabel('Hide Cloud Touch toolbar'),'click');assert.ok(esc.hidden&&right.hidden);
+ fire(menu,'click');const grid=byLabel('Character').parentElement;
+ assert.ok(!grid.children.includes(esc)&&!grid.children.includes(right));
+ fire(byLabel('Touch settings'),'click');assert.ok(esc.hidden&&right.hidden);
 });
 test('WoW toolbar cleanup preserves every compact and recovery EUI string byte-for-byte',()=>{
  const prior=fs.readFileSync(path.join(__dirname,'../companion/wow/releases/1.1.245.txt'),'utf8');
@@ -1897,4 +1901,20 @@ test('WoW micro menu dismisses without consuming swipe; explicit right click rem
  api.armUse(true);touch('touchstart',200,120);advance(16);
  assert.ok(!touch('touchmove',260,120).prevented);assert.deepEqual(axis(),[0,0]);
  touch('touchend',260,120);api.armUse(false);
+});
+
+test('WoW utility controls avoid the complete stance, native utility, proc and combat bars',()=>{
+ const {byLabel}=playWow(),buttons=['Toggle right-click for items','Toggle all bags','Micro menu','Escape'].map(byLabel);
+ const scale=Math.min(500/1360,300/640),origin=250-(buttons[0].parentElement.getBoundingClientRect().left||0);
+ const boxes=buttons.map(e=>({x:(parseFloat(e.style.left)-origin)/scale,w:parseFloat(e.style.width)/scale}));
+ for(let i=0;i<boxes.length;i++){
+  const {x,w}=boxes[i],l=x-w/2,r=x+w/2;
+  for(const [left,right] of [[-345,-207],[-54,122],[190,238],[238,638]])assert.ok(r<=left||l>=right);
+  for(const b of boxes.slice(i+1))assert.ok(r<=b.x-b.w/2||l>=b.x+b.w/2);
+ }
+});
+test('WoW v250 relocation leaves EUI compact, recovery and task-specific codes intact',()=>{
+ const prior=fs.readFileSync(path.join(__dirname,'../companion/wow/releases/1.1.249.txt'),'utf8');
+ const codes=s=>s.match(/!EUI_[A-Za-z0-9()]+|!EUI_'\+'[A-Za-z0-9()]+/g);
+ assert.deepEqual(codes(wowEdition),codes(prior));
 });
