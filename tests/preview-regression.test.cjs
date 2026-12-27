@@ -1399,16 +1399,19 @@ test('WoW standalone saves separately, edits individual slots and suspends input
  fire(bag,'click');assert.ok(two.hidden&&api.screenActive());advance(90);
  fire(bag,'click');assert.ok(one.hidden&&!two.hidden&&api.screenActive());
 });
-test('WoW standalone steers during auto-run, resumes forward and stops on tap',()=>{
- const {api,byLabel,fire,advance}=mountedOverlay({},wowEdition);
- fire(byLabel('Close settings'),'click');
- if(byLabel('Connect controller'))fire(byLabel('Connect controller'),'click');
- const stick=byLabel('Movement'),axes=()=>api.read().find(Boolean).axes;
+test('WoW joystick overdrag never arms auto-run; the button owns the latch',()=>{
+ const {api,byLabel,fire,advance}=playWow();
+ const stick=byLabel('Movement'),run=byLabel('Toggle auto-run'),axes=()=>api.read().find(Boolean).axes;
  const send=(type,x=380,y=210)=>stick.events['pointer'+type].forEach(fn=>fn({pointerType:'mouse',pointerId:77,clientX:x,clientY:y,stopPropagation(){},preventDefault(){}}));
- send('down');send('move',380,152);advance(360);send('up');assert.equal(axes()[1],-1);
+ send('down');send('move',380,152);advance(600);assert.equal(axes()[1],-1);send('up');
+ assert.equal(axes()[1],0);assert.equal(run.getAttribute('aria-pressed'),'false');
+ fire(run,'click');assert.equal(axes()[1],-1);
  send('down');send('move',403);assert.ok(axes()[0]>0&&axes()[1]<0);send('up');assert.equal(axes()[1],-1);
- send('down');send('up');assert.equal(axes()[1],0);
+ send('down');send('up');assert.equal(axes()[1],-1);
+ send('down');send('move',380,250);assert.ok(axes()[1]>0);send('up');assert.equal(axes()[1],-1);
+ advance(500);fire(run,'click');assert.equal(axes()[1],0);
 });
+
 test('WoW standalone normal touches have no hold-to-right-click conversion and import code lengths stay intact',()=>{
  const {api}=boot('wow',{},wowEdition);
  const bridge=api.createWowRightBridge(()=>0,()=>false,()=>{},()=>1,()=>{});
@@ -1799,21 +1802,40 @@ test('EUI recovery can restore quest tracker and copy manually',async()=>{
  await click('Restore EUI quest tracker');assert.equal(byLabel('Manual EUI copy').value,copied);
 });
 
-test('WoW auto-run button shares joystick lock, steers and stops safely',()=>{
+test('WoW auto-run stays latched through bags, right-click mode, Escape and resize',()=>{
  const {api,byLabel,fire,advance,emit}=playWow(),run=byLabel('Toggle auto-run'),stick=byLabel('Movement');
  const axes=()=>plain(api.read().find(Boolean).axes).slice(0,2);
  assert.equal(run.hidden,false);assert.equal(run.getAttribute('aria-pressed'),'false');
- fire(run,'click');assert.deepEqual(axes(),[0,-1]);assert.equal(run.getAttribute('aria-pressed'),'true');
- assert.ok(stick.classList.contains('run-locked'));
- const send=(type,x=380,y=210)=>stick.events['pointer'+type].forEach(fn=>fn({pointerType:'mouse',pointerId:77,clientX:x,clientY:y,stopPropagation(){},preventDefault(){}}));
- send('down');send('move',403);assert.ok(axes()[0]>0&&axes()[1]<0);send('up');assert.deepEqual(axes(),[0,-1]);
- send('down');send('up');assert.deepEqual(axes(),[0,0]);assert.equal(run.getAttribute('aria-pressed'),'false');
- advance(500);fire(run,'click');advance(500);fire(run,'click');assert.deepEqual(axes(),[0,0]);
- advance(500);fire(run,'click');fire(byLabel('Toggle all bags'),'click');
- assert.equal(run.hidden,true);assert.deepEqual(axes(),[0,0]);assert.equal(run.getAttribute('aria-pressed'),'false');
- advance(120);fire(byLabel('Toggle all bags'),'click');assert.equal(run.hidden,false);
+ fire(run,'click');assert.deepEqual(axes(),[0,-1]);assert.ok(stick.classList.contains('run-locked'));
+ fire(byLabel('Toggle all bags'),'click');assert.equal(run.hidden,false);assert.deepEqual(axes(),[0,-1]);
+ assert.equal(run.getAttribute('aria-pressed'),'true');
+ fire(byLabel('Toggle right-click for items'),'click');assert.deepEqual(axes(),[0,-1]);assert.equal(run.hidden,false);
+ api.escapePress();assert.deepEqual(axes(),[0,-1]);
+ emit('resize');assert.deepEqual(axes(),[0,-1]);
+ advance(500);fire(byLabel('Toggle all bags'),'click');fire(run,'click');
+ assert.deepEqual(axes(),[0,0]);assert.equal(run.getAttribute('aria-pressed'),'false');
  advance(500);fire(run,'click');emit('blur');assert.deepEqual(axes(),[0,0]);assert.equal(run.getAttribute('aria-pressed'),'false');
 });
+test('WoW auto-run preserves its button latch during PiP entry, exit and temporary Safari suspension',async()=>{
+ const {document,byLabel,fire,api,emit,advance}=playWow();
+ const button=byLabel('Picture in Picture'),run=byLabel('Toggle auto-run');
+ const v=Object.assign(document.createElement('video'),{clientWidth:500,clientHeight:300,isConnected:true,currentSrc:'blob:game',readyState:3,disablePictureInPicture:true});
+ v.removeEventListener=(k,f)=>{v.events[k]=v.events[k].filter(h=>h!==f);};
+ const mode=m=>{v.webkitPresentationMode=m;for(const f of [...v.events.webkitpresentationmodechanged])f({type:'webkitpresentationmodechanged'});};
+ v.webkitSetPresentationMode=m=>{emit('blur');mode(m);};
+ document.querySelectorAll=q=>q==='video'?[v]:[];
+ const axes=()=>plain(api.read().find(Boolean).axes).slice(0,2);
+ const tap=async()=>{fire(button,'click');await new Promise(r=>setImmediate(r));};
+ fire(run,'click');assert.deepEqual(axes(),[0,-1]);
+ await tap();assert.equal(button.getAttribute('aria-pressed'),'true');assert.deepEqual(axes(),[0,-1]);
+ emit('resize');assert.deepEqual(axes(),[0,-1]);
+ document.hidden=true;api.reset('hidden');assert.deepEqual(axes(),[0,0]);assert.equal(run.getAttribute('aria-pressed'),'true');
+ document.hidden=false;assert.deepEqual(axes(),[0,-1]);
+ await tap();assert.equal(button.getAttribute('aria-pressed'),'false');assert.deepEqual(axes(),[0,-1]);
+ advance(500);fire(run,'click');assert.deepEqual(axes(),[0,0]);
+ advance(500);fire(run,'click');emit('pagehide');assert.deepEqual(axes(),[0,0]);assert.equal(run.getAttribute('aria-pressed'),'false');
+});
+
 test('WoW auto-run responds to trusted touch only and deduplicates pointer plus touch',()=>{
  for(const pointerFirst of [false,true]){
   const {api,byLabel,touch,pointer,advance}=playWow(),run=byLabel('Toggle auto-run');

@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         Cloud Touch — WoW Forever
 // @namespace    local.cloudtouch.forever
-// @version      1.1.252
+// @version      1.1.253
 // @description  Touch controls and EUI setup for WoW Forever on GeForce NOW.
 // @match        https://play.geforcenow.com/*
 // @match        https://*.geforcenow.com/*
@@ -224,7 +224,7 @@
     return {setMouseObserver(fn){mouseObserver=typeof fn==='function'?fn:null;}};
   }
   const rtcProbe=installRtcProbe(window);
-  const version='1.1.252';
+  const version='1.1.253';
   const key='cloudtouch-wow-only-v1';
   const defaults = {screenTurnGain:1.65,thumbX:0,thumbY:0,thumbScale:.96,ctUtilities:true,size:1,opacity:.55,axisMode:'snapshot',positions:{},cameraMode:'screen',cameraOrigin:'floating',moveOrigin:'floating',sensitivity:2.2,swipeGain:2.2,swipeStop:35,swipeJitter:.7,deadzone:.06,curve:'linear',moveCurve:'linear',moveTravel:.34,invertX:false,invertY:false,isolateSticks:true,adaptiveCamera:true,lightweight:false,autoRunButton:true,leftHanded:false,fadeControls:false,verticalRatio:.8,wowSwipeThreshold:4,rightOffsetX:0,rightOffsetY:0,rightClickMarker:false,wowMouseSlop:8,wowMoveSize:1,wowJumpSize:1,wowSteerRun:true,wowPrecision:true,wowHorizontalAssist:true,wowInteract:true,wowInteractBinding:"2",thumbDirect:true,zoneLayout:{},thumbKeys:{},thumbOff:{},thumbGuide:false,controlScales:{}};
   const settings={...defaults};
@@ -258,6 +258,7 @@
   let stamp = performance.now(), enabled = false, installed = false, edit = false, visible = false;
   let slot = 0, root, hud, status, panel;
   let fadeDeadline=0;let autoRunning=false, autoButton, fadeTimer;
+  let pipOpen=false,pipChanging=false;
   const canControl=()=>!document.hidden&&!nativeSurfaceMode()&&((enabled&&visible&&(!panel||panel.hidden)));
 
   function latestChangedTouch(ev,id){const ts=ev.changedTouches||[];for(let i=ts.length-1;i>=0;i--)if(ts[i]&&ts[i].identifier===id)return ts[i];return null;}
@@ -304,7 +305,7 @@
   function switchPanel(key){
     armUse(false);
     openPanel=key;
-    if(key){stopAuto();for(const end of [...active.values()])if(end.isMove)end(false);}
+    if(key){for(const end of [...active.values()])if(end.isMove)end(false);}
     if(itemContext()){
       for(const id of ['jump','interact']){
         const held=nodes.get(id)?.dataset.hold;
@@ -324,7 +325,25 @@
   function inventoryBlocked(id){
     return (itemContext()||rightMode)&&!edit&&(id==='jump'||id==='interact');
   }
-  function reset(reason='manual'){const wasRight=rightMode;armUse(false);closeUtilities();cancelZoneDrag();if(openPanel&&['settings','disconnect','manual'].includes(reason))switchPanel('');for(const up of [...keyOwners.values()])up(); for(const i of pendingDigitalReleases.keys())cancelDigitalRelease(i);wowRightBridge.cancel();clearWowGuard();   clearScreenGesture(); stopAuto(); for(const release of active.values()) release(); active.clear();  axes.fill(0); for(let i=0;i<17;i++)btn(i,0); change();if(wasRight&&hud)layout(); }
+  function reset(reason='manual'){
+    const event=typeof reason==='string'?reason:reason?.type;
+    // Keep the explicit run latch through interaction handoffs. A hidden
+    // document still reports neutral axes; closing/disconnecting the game
+    // always cancels the run rather than leaving a held movement input.
+    const keepRun=autoRunning&&settings.autoRunButton&&(
+      ['pip','right-toggle','resize','orientationchange'].includes(event)||
+      (['blur','hidden'].includes(event)&&(pipOpen||pipChanging)));
+    const wasRight=rightMode;
+    armUse(false);closeUtilities();cancelZoneDrag();
+    if(openPanel&&['settings','disconnect','manual'].includes(event))switchPanel('');
+    for(const up of [...keyOwners.values()])up();
+    for(const i of pendingDigitalReleases.keys())cancelDigitalRelease(i);
+    wowRightBridge.cancel();clearWowGuard();clearScreenGesture();
+    stopAuto();for(const release of active.values())release();active.clear();
+    axes.fill(0);for(let i=0;i<17;i++)btn(i,0);change();
+    if(keepRun)startAuto();
+    if(wasRight&&hud)layout();
+  }
   function paintAuto(){
     nodes.get('move')?.classList?.toggle('run-locked',autoRunning);
     if(autoButton){
@@ -336,7 +355,7 @@
   function startAuto(){autoRunning=true;axes[0]=0;axes[1]=-1;change();paintAuto();wake();}
   function stopAuto(){if(!autoRunning)return;autoRunning=false;axes[0]=axes[1]=0;change();paintAuto();}
   function toggleAuto(){
-    if(!canControl()||edit||openPanel||rightMode||!settings.autoRunButton)return;
+    if(!canControl()||edit||!settings.autoRunButton)return;
     const run=!autoRunning;
     for(const end of [...active.values()])if(end.isMove)end(false);
     if(run)startAuto();else stopAuto();
@@ -389,7 +408,6 @@
     keyOwners.get('Escape')?.();
     if(openPanel||rightMode)switchPanel('');
     closeUtilities();
-    stopAuto();
     keyPress('Escape')(true,110);
   }
   let config;
@@ -685,22 +703,6 @@ if(!g.claimed){if(Math.hypot(x-g.startX,y-g.startY)<swipeThreshold())return fals
   function bindStick(e,id,knob){
     let current=null, originX=0, originY=0, radius=1, visualRadius=1, lastX=0,lastY=0,lastAt=0, swipeTimer=null;
     const index=id==='move'?0:2, camera=index===2;
-    let runTimer=null,runReady=false;let steered=false;
-    function clearRunHint(){
-      clearTimeout(runTimer);runTimer=null;runReady=false;
-      e.classList?.remove('run-ready');
-    }
-    function trackRun(dx,dy){
-      if(id!=='move'||!settings.autoRunButton||edit||openPanel||rightMode)return;
-      if(-dy*radius<sprintBoundary+6||Math.abs(dx)>-dy*.48){clearRunHint();return;}
-      if(runTimer!==null||runReady)return;
-      runTimer=setTimeout(()=>{
-        runTimer=null;
-        if(current===null||!canControl()||edit||profile!=='wow')return;
-        runReady=true;e.classList?.add('run-ready');
-      },320);
-    }
-    let sprintBoundary=1;
     function setAxis(x,y){
       if(camera)[x,y]=wowCamera(x,y);
       if(axes[index]===x&&axes[index+1]===y)return;
@@ -721,7 +723,6 @@ if(!g.claimed){if(Math.hypot(x-g.startX,y-g.startY)<swipeThreshold())return fals
         clearTimeout(swipeTimer);swipeTimer=setTimeout(()=>{setAxis(0,0);knob.style.transform='';swipeTimer=null;},settings.swipeStop);return;
       }
       const dx=(x-originX)/radius,dy=(y-originY)/radius;
-      trackRun(dx,dy);
 
       const mag=Math.hypot(dx,dy), unitX=mag?dx/mag:0,unitY=mag?dy/mag:0;
       const dead=Math.max(.01,Math.min(.3,Number(settings.deadzone)||.06));
@@ -730,7 +731,9 @@ if(!g.claimed){if(Math.hypot(x-g.startX,y-g.startY)<swipeThreshold())return fals
       const strength=Math.min(1,curve(normalized,camera?settings.curve:settings.moveCurve)*gain);
       let ax=unitX*strength*(camera&&settings.invertX?-1:1);
       const ay=unitY*strength*(camera&&settings.invertY?-1:1);
-      if(isWoW()&&id==='move'&&autoRunning&&settings.wowSteerRun){if(mag*radius>5)steered=true;if(dy>.3){stopAuto();setAxis(ax,ay);}else{ax=clamp(ax,-.85,.85);setAxis(ax,-Math.sqrt(Math.max(0,1-ax*ax)));}}else setAxis(ax,ay);
+      if(id==='move'&&autoRunning&&settings.wowSteerRun&&dy<=.3){
+        ax=clamp(ax,-.85,.85);setAxis(ax,-Math.sqrt(Math.max(0,1-ax*ax)));
+      }else setAxis(ax,ay);
       const visual=Math.min(1,mag)*visualRadius;
       if(!settings.lightweight)knob.style.transform=`translate3d(${unitX*visual}px,${unitY*visual}px,0)`;
     }
@@ -738,20 +741,19 @@ if(!g.claimed){if(Math.hypot(x-g.startX,y-g.startY)<swipeThreshold())return fals
       if(current!==null||(!canControl()&&!edit))return false;wake();
       const r=e.getBoundingClientRect();if(!r.width||!r.height)return false;
       const floating=!edit&&(camera?settings.cameraOrigin==='floating'||settings.cameraMode==='swipe':settings.moveOrigin==='floating');
-      steered=false;      if(!camera&&!edit&&!(isWoW()&&id==='move'&&settings.wowSteerRun&&autoRunning))stopAuto();
       originX=floating?x:r.left+r.width/2;originY=floating?y:r.top+r.height/2;
       radius=Math.max(1,Math.min(r.width,r.height)*(camera?.29:wowNum('moveTravel',.34,.22,.55)));visualRadius=r.width*.28;
       if(id==='move')e.classList?.add('moving');
-      current=k;active.set(k,end);lastX=x;lastY=y;lastAt=performance.now();sprintBoundary=Math.min(r.width,r.height)/2;
+      current=k;active.set(k,end);lastX=x;lastY=y;lastAt=performance.now();
       if(camera&&settings.cameraMode==='swipe'&&!edit){setAxis(0,0);}else move(x,y);return true;
     }
     function end(normal=false){if(current===null)return;
-      const latch=runReady&&normal===true&&canControl()&&!edit&&!openPanel&&!rightMode&&settings.autoRunButton;
-      clearRunHint();
       if(id==='move')e.classList?.remove('moving');
       active.delete(current);current=null;clearTimeout(swipeTimer);swipeTimer=null;
-      if(latch){startAuto();}
-      else if(isWoW()&&id==='move'&&autoRunning&&settings.wowSteerRun&&!edit&&normal&&steered)setAxis(0,-1);else{if(id==='move'&&autoRunning)stopAuto();setAxis(0,0);}knob.style.transition='';knob.style.transform='';if(edit)save();}
+      // A tap, drag, or cancel cannot change the button-owned run latch.
+      if(id==='move'&&autoRunning&&!edit)setAxis(0,-1);else setAxis(0,0);
+      knob.style.transition='';knob.style.transform='';if(edit)save();
+    }
     end.isMove=!camera;
     const consume=ev=>{if(ev.cancelable)ev.preventDefault();ev.stopPropagation();};
     const matching=ev=>typeof current==='string'&&current.startsWith('touch:')?latestChangedTouch(ev,Number(current.slice(6))):null;
@@ -1211,8 +1213,8 @@ if(!g.claimed){if(Math.hypot(x-g.startX,y-g.startY)<swipeThreshold())return fals
       :host(.wow-simple) .panel .menu{min-height:40px}
       :host(.wow-simple) .panel .menu,:host(.wow-simple) .panel :is(input,select,textarea){background:#393e42;color:#f5f5f2;border-color:#a6abae}
       :host(.wow-simple) .rune.toolbar-toggle::before,:host(.wow-simple) .chatnotice{background:#26292be0;border-color:#cfd2d588;color:#f5f5f2}
-      :host(.wow-simple) .hud .ctrl.stick:is(.run-ready,.run-locked)::after{content:"";position:absolute;top:0;left:50%;transform:translate(-50%,-40%);width:24px;height:24px;border-radius:50%;background:#25292de8 url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='white' stroke-width='1.8'%3E%3Crect x='6' y='10' width='12' height='10' rx='2'/%3E%3Cpath d='M8 10V8a4 4 0 0 1 8 0v2m-4 4v3'/%3E%3C/svg%3E") center/20px no-repeat;pointer-events:none}
-      :host(.wow-simple) .hud .ctrl.stick:is(.run-ready,.run-locked){opacity:1!important}
+      :host(.wow-simple) .hud .ctrl.stick.run-locked::after{content:"";position:absolute;top:0;left:50%;transform:translate(-50%,-40%);width:24px;height:24px;border-radius:50%;background:#25292de8 url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='white' stroke-width='1.8'%3E%3Crect x='6' y='10' width='12' height='10' rx='2'/%3E%3Cpath d='M8 10V8a4 4 0 0 1 8 0v2m-4 4v3'/%3E%3C/svg%3E") center/20px no-repeat;pointer-events:none}
+      :host(.wow-simple) .hud .ctrl.stick.run-locked{opacity:1!important}
       :host(.wow-simple) .hud .ctrl.ct-quiet:not(.stick){background:transparent;border:0}
       :host(.wow-simple) .hud .ctrl.ct-quiet{background:none;border:0;color:#f1f3f5;box-shadow:none;border-radius:50%}
       :host(.wow-simple) .hud .ctrl.ct-quiet svg{width:64%;height:64%;stroke-width:1.25;opacity:.82;filter:drop-shadow(0 1px 1px #14171a)}
@@ -1324,11 +1326,11 @@ if(!g.claimed){if(Math.hypot(x-g.startX,y-g.startY)<swipeThreshold())return fals
     }
     bindInstantControl(escape,()=>!escape.hidden&&canControl()&&!edit&&!escape.disabled,escapePress);
     autoButton=make('button','autorun-toggle');autoButton.type='button';autoButton.hidden=true;hud.append(autoButton);
-    bindInstantControl(autoButton,()=>!autoButton.hidden&&canControl()&&!edit&&!openPanel&&!rightMode&&settings.autoRunButton,toggleAuto);
+    bindInstantControl(autoButton,()=>!autoButton.hidden&&canControl()&&!edit&&settings.autoRunButton,toggleAuto);
     paintAuto();
     function syncAutoButton(){
       const mv=nodes.get('move');
-      autoButton.hidden=!settings.autoRunButton||!canControl()||edit||!!openPanel||rightMode||!mv||mv.hidden;
+      autoButton.hidden=!settings.autoRunButton||!canControl()||edit||!mv||mv.hidden;
       if(autoButton.hidden)return;
       const r=hud.getBoundingClientRect(),x=parseFloat(mv.style.left),y=parseFloat(mv.style.top),d=parseFloat(mv.style.width);
       const size=Math.min(48,Math.max(44,d*.48)),gap=d/2+size/2+8,dir=settings.leftHanded?-1:1;
@@ -1409,6 +1411,7 @@ if(!g.claimed){if(Math.hypot(x-g.startX,y-g.startY)<swipeThreshold())return fals
     const modeEvents=['enterpictureinpicture','leavepictureinpicture','webkitpresentationmodechanged','emptied'];
     function refreshWindow(event){
       const active=!!selected&&floating(selected,document);
+      pipOpen=active;
       pip.setAttribute('aria-pressed',String(active));
       pip.title=active?'Return to game':'Picture in Picture';
       if(!active&&selected&&(event||!pip.disabled)){
@@ -1421,14 +1424,14 @@ if(!g.claimed){if(Math.hypot(x-g.startX,y-g.startY)<swipeThreshold())return fals
       if(pip.disabled)return;
       notice.hidden=true;retryGame=null;
       if(selected&&floating(selected,document)){
-        pip.disabled=true;
+        pipChanging=true;pip.disabled=true;
         try{
           if(document.pictureInPictureElement===selected&&document.exitPictureInPicture)
             await document.exitPictureInPicture();
           else if(selected.webkitSetPresentationMode)selected.webkitSetPresentationMode('inline');
           else message('Use the floating window’s return button.');
         }catch{message('Use the floating window’s return button.');}
-        finally{pip.disabled=false;refreshWindow();}
+        finally{pip.disabled=false;refreshWindow();pipChanging=false;}
         return;
       }
       refreshWindow();
@@ -1444,14 +1447,14 @@ if(!g.claimed){if(Math.hypot(x-g.startX,y-g.startY)<swipeThreshold())return fals
         return;
       }
       if(video.readyState<2||video.paused)return message('Wait for gameplay to resume and try again.');
-      reset('pip');pip.disabled=true;selected=video;
+      pipChanging=true;reset('pip');pip.disabled=true;selected=video;
       for(const name of modeEvents)video.addEventListener?.(name,refreshWindow);
       try{
         if(!await floatGame(video,document)){
           mirror?.close();
           message('Picture in Picture unavailable for this stream. Keep Safari open.');
         }
-      }finally{pip.disabled=false;refreshWindow();}
+      }finally{pip.disabled=false;refreshWindow();pipChanging=false;}
     }
     function leaving(){
       const video=playingGame();
@@ -1469,7 +1472,7 @@ if(!g.claimed){if(Math.hypot(x-g.startX,y-g.startY)<swipeThreshold())return fals
     window.addEventListener('pagehide',leaving);
     window.addEventListener('pageshow',returning);
     bar.append(power,eye,gear,toolbarToggle);sh.append(bar);
-    panel=make('div','panel');panel.hidden=true;const head=make('div','line');head.append(make('h2','','Touch controls · v1.1.252'),iconButton('close','Close settings',()=>{panel.hidden=true;sync();}));panel.append(head);status=make('div','status');panel.append(status);
+    panel=make('div','panel');panel.hidden=true;const head=make('div','line');head.append(make('h2','','Touch controls · v1.1.253'),iconButton('close','Close settings',()=>{panel.hidden=true;sync();}));panel.append(head);status=make('div','status');panel.append(status);
 
     const euiCopy=createEuiCopy(sh,sync);panel.append(euiCopy.start);
     const controls={},sliderReadouts=new Map();
