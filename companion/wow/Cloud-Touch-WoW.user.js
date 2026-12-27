@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         Cloud Touch — WoW Forever
 // @namespace    local.cloudtouch.forever
-// @version      1.1.251
+// @version      1.1.252
 // @description  Touch controls and EUI setup for WoW Forever on GeForce NOW.
 // @match        https://play.geforcenow.com/*
 // @match        https://*.geforcenow.com/*
@@ -224,7 +224,7 @@
     return {setMouseObserver(fn){mouseObserver=typeof fn==='function'?fn:null;}};
   }
   const rtcProbe=installRtcProbe(window);
-  const version='1.1.251';
+  const version='1.1.252';
   const key='cloudtouch-wow-only-v1';
   const defaults = {screenTurnGain:1.65,thumbX:0,thumbY:0,thumbScale:.96,ctUtilities:true,size:1,opacity:.55,axisMode:'snapshot',positions:{},cameraMode:'screen',cameraOrigin:'floating',moveOrigin:'floating',sensitivity:2.2,swipeGain:2.2,swipeStop:35,swipeJitter:.7,deadzone:.06,curve:'linear',moveCurve:'linear',moveTravel:.34,invertX:false,invertY:false,isolateSticks:true,adaptiveCamera:true,lightweight:false,autoRunButton:true,leftHanded:false,fadeControls:false,verticalRatio:.8,wowSwipeThreshold:4,rightOffsetX:0,rightOffsetY:0,rightClickMarker:false,wowMouseSlop:8,wowMoveSize:1,wowJumpSize:1,wowSteerRun:true,wowPrecision:true,wowHorizontalAssist:true,wowInteract:true,wowInteractBinding:"2",thumbDirect:true,zoneLayout:{},thumbKeys:{},thumbOff:{},thumbGuide:false,controlScales:{}};
   const settings={...defaults};
@@ -361,6 +361,7 @@
     return '/run if InCombatLockdown()then return end local k="'+keys+'" for i=1,14 do if not SetBinding(k:sub(i,i),i<13 and "ACTIONBUTTON"..i or "MULTIACTIONBAR1BUTTON"..(i-12))then print("Binding failed",i)return end end SaveBindings(GetCurrentBindingSet())';
   }
   const menuImport='/run local i=0 for v in ("OPENALLBAGS TOGGLECHARACTER0 TOGGLESPELLBOOK TOGGLETALENTS TOGGLEQUESTLOG TOGGLEWORLDMAP TOGGLESOCIAL"):gmatch("%S+")do i=i+1 if not SetBinding(("BCPNLMO"):sub(i,i),v)then return end end SaveBindings(GetCurrentBindingSet())';
+  const cameraSetup='/run SetCVar("GamePadCursorAutoEnable",0);SetCVar("GamePadCursorAutoDisableSticks",2)';
   const keysAllowed='1234567890-=ABCDEFGHIJKLMNOPQRSTUVWXYZ';
   function spellOutline([,color,d]){
     return '<svg class="spell-outline" aria-hidden="true" viewBox="0 0 32 32" fill="none" stroke="'+color+'" stroke-width="1.55" stroke-linecap="round" stroke-linejoin="round"><path d="'+d+'"/></svg>';
@@ -488,7 +489,7 @@
   // Observe native touches without delaying taps. Claim only drags over the visible stream.
   // Native start/end are intentionally delivered to the site to avoid stuck native touches.
   let screenTouches=new Map(), screenPointers=new Map(), screenGesture=null, pointerGesture=null, screenTimer=null, screenDeadline=0, suppressClick=null;
-  function clearScreenGesture(){if(screenGesture||pointerGesture)stopScreen('reset');clearTimeout(screenTimer);screenTimer=null;screenTouches.clear();screenPointers.clear();screenGesture=null;pointerGesture=null; suppressClick=null;axes[2]=axes[3]=0;change();}
+  function clearScreenGesture(){if(screenGesture||pointerGesture)stopScreen('reset');clearTimeout(screenTimer);screenTimer=null;screenTouches.clear();screenPointers.clear();nativeWowTouches.clear();nativeWowPointers.clear();screenGesture=null;pointerGesture=null; suppressClick=null;axes[2]=axes[3]=0;change();}
   function screenActive(){return !rightMode&&!nativeSurfaceMode()&&enabled&&visible&&!edit&&settings.cameraMode==='screen'&&panel&&panel.hidden&&!document.hidden;}
   function streamBounds(){let best=null,area=0;for(const el of document.querySelectorAll('video,canvas')){const r=el.getBoundingClientRect();const w=Math.min(innerWidth,r.right)-Math.max(0,r.left),h=Math.min(innerHeight,r.bottom)-Math.max(0,r.top);if(w<innerWidth*.45||h<innerHeight*.35||w*h<=area)continue;const s=getComputedStyle(el);if(s.display==='none'||s.visibility==='hidden')continue;area=w*h;best=r;}return best;}
   const clamp=(v,lo,hi)=>Math.max(lo,Math.min(hi,v));
@@ -577,19 +578,28 @@ if(!g.claimed){if(Math.hypot(x-g.startX,y-g.startY)<swipeThreshold())return fals
     const stale=id=>!surviving.has(id)||fresh.has(id);
     for(const id of screenTouches.keys())if(stale(id))screenTouches.delete(id);
     for(const id of nativeWowTouches.keys())if(stale(id))nativeWowTouches.delete(id);
+    for(const [id,p] of screenPointers)if(p[3]!=null&&stale(p[3]))screenPointers.delete(id);
     if(screenGesture&&stale(screenGesture.id)){stopScreen('lost touch');screenGesture=null;}
   }
   window.addEventListener('touchstart',ev=>{
     reconcileScreenTouches(ev);
     if(pointerGesture){if(pointerGesture.claimed)stopScreen('touch takes over');pointerGesture=null;}
     if(!ev.composedPath().includes(root))clearWowGuard();
-    if(nativeSurfaceMode()||!screenActive())return;
+    if(nativeSurfaceMode()||!screenActive()){screenPointers.clear();return;}
     const ts=Array.from(ev.changedTouches||[]);
     for(const t of ts){
       if(screenGesture||!gamePoint(ev,t.clientX,t.clientY)){if(!ev.composedPath().includes(root))nativeWowTouch(t);continue;}
       screenTouches.set(t.identifier,true);
       if(screenTouches.size===1&&!screenGesture){screenGesture=newScreenGesture(t.identifier,t.clientX,t.clientY);}
       else{stopScreen('multitouch');screenGesture=null;}
+    }
+    // Safari may emit pointerdown before touchstart, but omit pointerup after a
+    // native tap/loot. Bind that pointer to the authoritative touch identifier.
+    const g=screenGesture,now=performance.now();
+    for(const [id,p] of screenPointers){
+      if(p[3]!=null)continue;
+      if(g&&now-p[2]<100&&Math.hypot(p[0]-g.startX,p[1]-g.startY)<3)p[3]=g.id;
+      else screenPointers.delete(id);
     }
     if(ts.length)suppressClick=null;
   },{capture:true,passive:false});
@@ -606,10 +616,13 @@ if(!g.claimed){if(Math.hypot(x-g.startX,y-g.startY)<swipeThreshold())return fals
     if(nativeSurfaceMode())return;
     for(const t of Array.from(ev.changedTouches||[])){
       if(nativeWowTouches.delete(t.identifier))noteNativeWow(t.clientX,t.clientY);
-      screenTouches.delete(t.identifier);if(screenGesture?.id!==t.identifier)continue;
+      screenTouches.delete(t.identifier);
+      for(const [id,p] of screenPointers)if(p[3]===t.identifier)screenPointers.delete(id);
+      if(screenGesture?.id!==t.identifier)continue;
       if(screenGesture.claimed&&type==='touchend')suppressClick={x:t.clientX,y:t.clientY,until:performance.now()+350};
       stopScreen(type==='touchcancel'?'cancel':'end');screenGesture=null;
     }
+    reconcileScreenTouches(ev);
   },{capture:true,passive:false});
   // Pointer-only fallback for browsers that occasionally omit touch events.
   // A touch event takes ownership before motion so the same swipe is never sent twice.
@@ -633,7 +646,12 @@ if(!g.claimed){if(Math.hypot(x-g.startX,y-g.startY)<swipeThreshold())return fals
       }
     }
     if(gamePoint(ev,ev.clientX,ev.clientY)){
-      screenPointers.set(ev.pointerId,[ev.clientX,ev.clientY,now]);
+      // A fresh pointer can recover an abandoned fallback. Do not clear a
+      // moving pointer or a live touch (including a simultaneous held stick).
+      if(!g&&screenPointers.size&&(!pointerGesture||now-(pointerGesture.lastMotionAt??pointerGesture.startedAt)>250)){
+        stopScreen('stale fallback');screenPointers.clear();pointerGesture=null;
+      }
+      screenPointers.set(ev.pointerId,[ev.clientX,ev.clientY,now,paired?g.id:null]);
       if(!g&&screenPointers.size===1)pointerGesture=newScreenGesture(ev.pointerId,ev.clientX,ev.clientY);
       else if(pointerGesture){stopScreen('multitouch');pointerGesture=null;}
     }
@@ -653,7 +671,7 @@ if(!g.claimed){if(Math.hypot(x-g.startX,y-g.startY)<swipeThreshold())return fals
       if(distance>=claimThreshold(distance,performance.now()-p[2]))blockEvent(ev);
     }
   },{capture:true,passive:false});
-  for(const type of ['pointerup','pointercancel'])window.addEventListener(type,ev=>{
+  for(const type of ['pointerup','pointercancel','lostpointercapture'])window.addEventListener(type,ev=>{
     if(nativeWowPointers.delete(ev.pointerId))noteNativeWow(ev.clientX,ev.clientY);
     screenPointers.delete(ev.pointerId);
     if(pointerGesture?.id!==ev.pointerId)return;
@@ -1122,7 +1140,7 @@ if(!g.claimed){if(Math.hypot(x-g.startX,y-g.startY)<swipeThreshold())return fals
       const advanced=make('details','binding-copy');advanced.append(make('summary','','Key bindings'),slot,key);
       const feedback=make('div'),manual=make('textarea');
       feedback.setAttribute('role','status');manual.readOnly=true;manual.hidden=true;manual.setAttribute('aria-label','Manual setup copy');
-      for(const [label,value] of [['Copy ability keybindings',keyImport],['Copy bag and menu keybindings',()=>menuImport]]){
+      for(const [label,value] of [['Copy ability keybindings',keyImport],['Copy bag and menu keybindings',()=>menuImport],['Copy camera fix',()=>cameraSetup]]){
         const button=action(label,async()=>{
           manual.hidden=true;const code=value();
           if(!code){feedback.textContent='Duplicate or reserved key.';return;}
@@ -1451,7 +1469,7 @@ if(!g.claimed){if(Math.hypot(x-g.startX,y-g.startY)<swipeThreshold())return fals
     window.addEventListener('pagehide',leaving);
     window.addEventListener('pageshow',returning);
     bar.append(power,eye,gear,toolbarToggle);sh.append(bar);
-    panel=make('div','panel');panel.hidden=true;const head=make('div','line');head.append(make('h2','','Touch controls · v1.1.251'),iconButton('close','Close settings',()=>{panel.hidden=true;sync();}));panel.append(head);status=make('div','status');panel.append(status);
+    panel=make('div','panel');panel.hidden=true;const head=make('div','line');head.append(make('h2','','Touch controls · v1.1.252'),iconButton('close','Close settings',()=>{panel.hidden=true;sync();}));panel.append(head);status=make('div','status');panel.append(status);
 
     const euiCopy=createEuiCopy(sh,sync);panel.append(euiCopy.start);
     const controls={},sliderReadouts=new Map();
