@@ -1918,3 +1918,50 @@ test('WoW v251 cleanup preserves v250 compact and recovery codes byte-for-byte',
  }
  assert.ok(!wowEdition.includes('const xpProfile=')&&!wowEdition.includes('const trackerOff='));
 });
+
+test('WoW missed pointerup after a native loot tap does not disable the next pointer-only camera swipe',()=>{
+ for(const pointerFirst of [true,false]){
+  const {touch,pointer,advance,axis,target,api}=wowCameraHarness();
+  if(pointerFirst)pointer('pointerdown',100,100,1,target);
+  touch('touchstart',100,100,4);
+  if(!pointerFirst)pointer('pointerdown',100,100,1,target);
+  advance(30);assert.ok(!touch('touchend',100,100,4).prevented);
+  // Safari delivered touchend but omitted pointerup.
+  advance(120);pointer('pointerdown',200,120,2,target);advance(16);
+  assert.ok(pointer('pointermove',260,120,2,target).prevented);
+  assert.ok(axis()[0]>0);assert.deepEqual(plain(api.read().find(Boolean).axes).slice(0,2),[0,0]);
+  pointer('pointerup',260,120,2,target);assert.deepEqual(axis(),[0,0]);
+ }
+});
+test('WoW lost pointer capture releases camera without needing a joystick tap',()=>{
+ const {pointer,advance,axis,target}=wowCameraHarness();
+ pointer('pointerdown',140,100,1,target);advance(16);
+ assert.ok(pointer('pointermove',190,100,1,target).prevented);assert.ok(axis()[0]>0);
+ pointer('lostpointercapture',190,100,1,target);assert.deepEqual(axis(),[0,0]);
+ pointer('pointerdown',140,100,2,target);advance(16);
+ assert.ok(pointer('pointermove',100,100,2,target).prevented);assert.ok(axis()[0]<0);
+ pointer('pointerup',100,100,2,target);assert.deepEqual(axis(),[0,0]);
+});
+
+test('WoW pointer-only fallback abandons idle stale contacts after a missed release',()=>{
+ const {pointer,advance,axis,target}=wowCameraHarness();
+ pointer('pointerdown',120,100,1,target);advance(16);
+ pointer('pointermove',165,100,1,target);assert.ok(axis()[0]>0);
+ advance(300);assert.deepEqual(axis(),[0,0]);
+ pointer('pointerdown',180,160,2,target);advance(16);
+ assert.ok(pointer('pointermove',180,110,2,target).prevented);assert.ok(axis()[1]<0);
+ pointer('pointerup',180,110,2,target);assert.deepEqual(axis(),[0,0]);
+});
+test('WoW camera setup is an explicit clipboard action and never injects movement or keyboard input',async()=>{
+ const {window,byLabel,fire,keys,api}=playWow();
+ let copied='';window.navigator.clipboard={writeText:async s=>{copied=s}};
+ fire(byLabel('Copy camera fix'),'click');await new Promise(r=>setImmediate(r));
+ assert.equal(copied,'/run SetCVar("GamePadCursorAutoEnable",0);SetCVar("GamePadCursorAutoDisableSticks",2)');
+ assert.equal(keys.length,0);
+ assert.deepEqual(plain(api.read().find(Boolean).axes),[0,0,0,0]);
+});
+test('WoW camera update keeps the EUI v34 codes byte-for-byte',()=>{
+ const prior=fs.readFileSync(path.join(__dirname,'../companion/wow/releases/1.1.251.txt'),'utf8');
+ const codes=s=>s.match(/!EUI_[A-Za-z0-9()]+|!EUI_'\+'[A-Za-z0-9()]+/g);
+ assert.deepEqual(codes(wowEdition),codes(prior));
+});
