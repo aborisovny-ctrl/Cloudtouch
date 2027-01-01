@@ -6,7 +6,7 @@ const read=file=>fs.readFileSync(path.join(dir,file),'utf8');
 const hash=s=>createHash('sha256').update(s).digest('hex');
 const source=read('Cloud-Touch-WoW.user.js');
 const info=(file,version,eui)=>({file,version,eui,sha256:hash(read(file))});
-const current=info('Cloud-Touch-WoW.user.js','1.1.253','v34');
+const current=info('Cloud-Touch-WoW.user.js','1.1.254','v35');
 const previous=info('releases/1.1.223.txt','1.1.223','v19');
 // Older Node CI versions need a raw DEFLATE adapter.
 try{new CompressionStream('deflate-raw');}catch{
@@ -239,8 +239,9 @@ test('v34 updates only the approved layout fields and matches compact with recov
  const eq=(a,b,k)=>assert.deepEqual(JSON.parse(JSON.stringify(a)),JSON.parse(JSON.stringify(b)),k);
  const fullCodec=await import('data:text/javascript;base64,'+Buffer.from(read('layout.mjs').replace('code.length<2000','code.length<10000')).toString('base64'));
  const compact=async s=>(await fullCodec.unpack('!EUI_'+s.split("const fullProfile='!EUI_'+'")[1].split("'")[0])).data.addons;
- const before=await compact(read('releases/1.1.248.txt')),after=await compact(source);
- const model=await preset(source);
+ const previous=read('releases/1.1.253.txt');
+ const before=await compact(read('releases/1.1.248.txt')),after=await compact(previous);
+ const model=await preset(previous);
  const fallback=Object.assign({},...(await Promise.all(model.codes.map(unpack))).map(p=>p.data.addons));
  assert.equal(fallback.EllesmereUIDataBars.bars[1].blocks[1].settings.mode,'xp');
  assert.equal(fallback.EllesmereUIQuestTracker.questTracker.enabled,false);
@@ -266,4 +267,32 @@ test('v34 updates only the approved layout fields and matches compact with recov
  assert.ok(read('releases/1.1.250.txt').includes('shardTransferPos={centerX=-180,centerY=235}'));
  assert.ok(read('releases/1.1.250.txt').includes('tooltipFixedPos={centerX=466,centerY=-15}'));
  assert.ok(model.codes.every(c=>c.length<2000));
+});
+
+test('v35 compact and five recovery codes match selected EUI changes, preserving Questie setup and all unselected modules',async()=>{
+ const {preset,unpack}=await layout;
+ const fullCodec=await import('data:text/javascript;base64,'+Buffer.from(read('layout.mjs').replace('code.length<2000','code.length<10000')).toString('base64'));
+ const code=s=>'!EUI_'+s.split("const fullProfile='!EUI_'+'")[1].split("'")[0];
+ const old=JSON.parse(JSON.stringify((await fullCodec.unpack(code(read('releases/1.1.253.txt')))).data.addons));
+ const compact=JSON.parse(JSON.stringify((await fullCodec.unpack(code(source))).data.addons));
+ const model=await preset(source);assert.equal(model.codes.length,5);assert.ok(model.codes.every(c=>c.length<2000));assert.ok(code(source).length<6000);
+ const fallback=JSON.parse(JSON.stringify(Object.assign({},...(await Promise.all(model.codes.map(unpack))).map(p=>p.data.addons))));
+ for(const k of Object.keys(old)){
+  if(!['EllesmereUIActionBars','EllesmereUIDataBars','EllesmereUIUnitFrames','EllesmereUINameplates','EllesmereUIResourceBars'].includes(k))assert.deepEqual(compact[k],old[k],k);
+ }
+ for(const mods of [compact,fallback]){
+  assert.equal(mods.EllesmereUIQuestTracker.questTracker.enabled,false);
+  assert.equal(mods.EllesmereUIDamageMeters,undefined);
+  const a=mods.EllesmereUIActionBars,u=mods.EllesmereUIUnitFrames,n=mods.EllesmereUINameplates,r=mods.EllesmereUIResourceBars;
+  assert.equal(a.bars.XPBar.barVisibility,'always');assert.equal(a.bars.XPBar.textSlotCenter,'pct');
+  assert.equal(mods.EllesmereUIDataBars.bars[1].visibility,'never');
+  assert.equal(a.bars.XPBar.height,22);
+  assert.equal(u.player.healthHeight,32);assert.equal(u.player.healthColorMode,'customDynamic');assert.equal(r.primary.height,20);assert.equal(r.castBar.spellTextSize,15);
+  assert.equal(n.levelDifficultyColor,true);assert.equal(n.stackingEnabled,true);assert.equal(n.nonTargetAlpha,76);assert.equal(n.targetGlowBorderColor,true);
+  for(const k of ['MainBar','Bar2','Bar3','StanceBar'])assert.deepEqual(a.barPositions[k],old.EllesmereUIActionBars.barPositions[k]);
+  assert.equal(u.playerAuraBars.defaultBuffs.durationTextSize,17);
+ }
+ assert.deepEqual(compact.EllesmereUIQuestTracker,old.EllesmereUIQuestTracker);
+ assert.deepEqual(fallback.EllesmereUIQuestTracker,old.EllesmereUIQuestTracker);
+ assert.ok(source.includes('tooltipFixedPos={centerX=-440,centerY=30}'));
 });

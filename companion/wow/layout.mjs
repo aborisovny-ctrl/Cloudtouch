@@ -94,7 +94,7 @@ export async function verify(bytes,release){
 }
 export async function preset(source){
   const codes=source.match(/!EUI_[a-zA-Z0-9()]+/g)||[];
-  check(codes.length===4);
+  check(codes.length===4||codes.length===5);
   const parts=await Promise.all(codes.map(unpack));
   const owners={},mods={};
   parts.forEach((part,i)=>{
@@ -125,7 +125,10 @@ export async function preset(source){
   const chat=mods.Chat.chat,qt=mods.QuestTracker.questTracker,mm=mods.Minimap.minimap;
   const dm=mods.DamageMeters?.dm.windows[1],xp=mods.DataBars.bars[1],uf=mods.UnitFrames;
   add('chat','Chat','Chat',chat.chatPosition,chat.chatSize.w,chat.chatSize.h);
-  add('xp','XP','DataBars',xp.savedPos,xp.orientation==='V'?xp.thickness:xp.length,xp.orientation==='V'?xp.length:xp.thickness);
+  if(xp.visibility==='never'&&mods.ActionBars.bars.XPBar?.barVisibility==='always'){
+    const nativeXP=mods.ActionBars.bars.XPBar;
+    add('xp','XP','ActionBars',mods.ActionBars.barPositions.XPBar,nativeXP.width,nativeXP.height);
+  }else add('xp','XP','DataBars',xp.savedPos,xp.orientation==='V'?xp.thickness:xp.length,xp.orientation==='V'?xp.length:xp.thickness);
   if(dm)add('meter','DPS','DamageMeters',dm.position,dm.width,dm.height);
   add('quests','Quests','QuestTracker',qt.customPos,qt.customWidth,qt.customMaxHeight,[qt.position]);
   add('map','Map','Minimap',mm.position,mm.mapSize,mm.mapSize);

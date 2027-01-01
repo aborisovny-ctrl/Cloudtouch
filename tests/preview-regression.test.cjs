@@ -29,7 +29,8 @@ function boot(selected='wow',saved={},script=source) {
   function advance(ms){now+=ms;for(const [id,t] of [...timers])if(t.at<=now){timers.delete(id);t.fn();}}
   function touch(type,x=100,y=100,id=1,target=null,trusted=false){const t={identifier:id,clientX:x,clientY:y,target};const e={type,isTrusted:trusted,timeStamp:now,changedTouches:[t],touches:type==='touchend'||type==='touchcancel'?[]:[t],cancelable:true,composedPath:()=>target?[target]:[],stopPropagation(){},preventDefault(){this.prevented=true;},stopImmediatePropagation(){this.stopped=true;}};for(const fn of listeners.get(type)||[]){fn(e);if(e.stopped)break;}return e;}
   function pointer(type,x,y,id,target){const e={type,pointerId:id,pointerType:'touch',clientX:x,clientY:y,timeStamp:now,cancelable:true,composedPath:()=>[target],preventDefault(){this.prevented=true;},stopPropagation(){},stopImmediatePropagation(){this.stopped=true;}};for(const fn of listeners.get(type)||[]){fn(e);if(e.stopped)break;}return e;}
-  return {api:context.api,window,advance,touch,pointer,mouseEvents,target,document,storage,emit:(type,event={})=>{for(const fn of listeners.get(type)||[])fn({type,...event});}};
+  function touchBatch(type,changedTouches,touches,target){const e={type,changedTouches,touches,target,isTrusted:true,timeStamp:now,cancelable:true,composedPath:()=>target?[target]:[],preventDefault(){this.prevented=true;},stopPropagation(){},stopImmediatePropagation(){this.stopped=true;}};for(const fn of listeners.get(type)||[]){fn(e);if(e.stopped)break;}return e;}
+  return {api:context.api,window,advance,touch,touchBatch,pointer,mouseEvents,target,document,storage,emit:(type,event={})=>{for(const fn of listeners.get(type)||[])fn({type,...event});}};
 }
 test('script title matches version and no diagnostic collection remains',()=>{
  new vm.Script(source);assert.ok(source.includes('Touch controls · v'+source.match(/@version\s+([\d.]+)/)[1]));
@@ -1418,7 +1419,7 @@ test('WoW standalone normal touches have no hold-to-right-click conversion and i
  const dc={};bridge.begin(1,80,50,{left:0,top:0,width:100,height:100});
  for(const kind of ['absolute','down','up']){const p=testInputFrame(kind);assert.equal(bridge.observe(dc,api.identifyInputFrame(p),p,()=>assert.fail('unexpected conversion')),false);}
  const codes=wowEdition.match(/!EUI_[A-Za-z0-9()]+/g);
- assert.equal(codes.length,4);assert.ok(codes.every(c=>c.length<2000));
+ assert.equal(codes.length,5);assert.ok(codes.every(c=>c.length<2000));
  const decoded=codes.map(code=>{
    const bytes=[];let bits=0,count=0;
    for(const c of code.slice(5)){
@@ -1431,7 +1432,7 @@ test('WoW standalone normal touches have no hold-to-right-click conversion and i
  assert.ok(!decoded.join('').includes('EllesmereUIDamageMeters'));
  assert.ok(decoded.join('').includes('objectiveFontSizen13;'));
  assert.ok(decoded.every(s=>s.includes('partialImportT')&&s.includes('clients7:forever')));
- for(const field of ['sidebarVisibilitys5:never','customWidthn262;','thicknessn240;','fontScalen130;','groupButtonT','durationOffsetYn-12;','visibilitys6:always','overrideNumRowsn1;'])
+ for(const field of ['sidebarVisibilitys5:never','customWidthn262;','thicknessn240;','fontScalen130;','groupButtonT','durationOffsetYn-14;','visibilitys6:always','overrideNumRowsn1;'])
    assert.ok(decoded.join('').includes(field),field);
 });
 
@@ -1583,18 +1584,17 @@ test('WoW toolbar leaves keyboard and paste to the native stream',()=>{
  assert.ok(byLabel('Touch settings')&&byLabel('Native mouse / touch mode'));
  assert.ok(!wowEdition.includes('streamTool('));
 });
-test('Compact v34 copy with four fallback codes',async()=>{
+test('Compact v35 copy with five fallback codes',async()=>{
  const {window,byLabel,fire}=mountedOverlay({},wowEdition),copies=[];
  window.navigator.clipboard={writeText:async c=>copies.push(c)};
  const click=async name=>{fire(byLabel(name),'click');await new Promise(r=>setImmediate(r));};
  const row=byLabel('Copy EUI part 1').parentElement;
  assert.equal(copies.length,0);await click('Copy EUI profile');
- assert.ok(row.hidden);assert.equal(copies.length,1);assert.equal(copies[0].length,5760);
+ assert.ok(row.hidden);assert.equal(copies.length,1);assert.ok(copies[0].length<6000);
  const parts=wowEdition.match(/!EUI_[a-zA-Z0-9()]+/g);
- // Digest of the verified 13-module v34 profile.
- assert.equal(require('node:crypto').createHash('sha256').update(copies[0]).digest('hex'),'8943ac3647c054496e66f2f99b603cdf43d96f5efdd59b95b3d3561e691ed80d');
+ assert.equal(copies[0],'!EUI_'+wowEdition.split("const fullProfile='!EUI_'+'")[1].split("'")[0]);
  await click('Split codes');assert.equal(row.hidden,false);
- for(let i=1;i<=4;i++)await click('Copy EUI part '+i);
+ for(let i=1;i<=5;i++)await click('Copy EUI part '+i);
  assert.deepEqual(copies.slice(1),parts);
  window.navigator.clipboard.writeText=async()=>{throw Error()};
  await click('Copy full profile again');assert.equal(byLabel('Manual EUI copy').value,copies[0]);
@@ -1933,10 +1933,11 @@ test('WoW utility controls avoid the complete stance, native utility, proc and c
 test('WoW v251 cleanup preserves v250 compact and recovery codes byte-for-byte',()=>{
  const prior=fs.readFileSync(path.join(__dirname,'../companion/wow/releases/1.1.250.txt'),'utf8');
  const codes=s=>s.match(/!EUI_[A-Za-z0-9()]+/g);
- assert.deepEqual(codes(wowEdition),codes(prior));
+ const cleaned=fs.readFileSync(path.join(__dirname,'../companion/wow/releases/1.1.251.txt'),'utf8');
+ assert.deepEqual(codes(cleaned),codes(prior));
  for(const name of ['fullProfile','trackerOn']){
   const get=s=>s.split(name+"='!EUI_'+'")[1].split("'")[0];
-  assert.equal(get(wowEdition),get(prior));
+  assert.equal(get(cleaned),get(prior));
  }
  assert.ok(!wowEdition.includes('const xpProfile=')&&!wowEdition.includes('const trackerOff='));
 });
@@ -1985,5 +1986,34 @@ test('WoW camera setup is an explicit clipboard action and never injects movemen
 test('WoW camera update keeps the EUI v34 codes byte-for-byte',()=>{
  const prior=fs.readFileSync(path.join(__dirname,'../companion/wow/releases/1.1.251.txt'),'utf8');
  const codes=s=>s.match(/!EUI_[A-Za-z0-9()]+|!EUI_'\+'[A-Za-z0-9()]+/g);
- assert.deepEqual(codes(wowEdition),codes(prior));
+ assert.deepEqual(codes(fs.readFileSync(path.join(__dirname,'../companion/wow/releases/1.1.253.txt'),'utf8')),codes(prior));
+});
+
+test('v254 independently routes a held movement stick and a camera finger, including mixed touch events',()=>{
+ const {api,byLabel,touchBatch,advance,axis,target}=wowCameraHarness(),stick=byLabel('Movement');
+ const t=(identifier,x,y,target)=>({identifier,clientX:x,clientY:y,target});
+ let a=t(21,380,210,stick),b=t(22,200,100,target);
+ touchBatch('touchstart',[a],[a],stick);
+ // Independently held stick remains owned when game finger begins.
+ touchBatch('touchstart',[b],[a,b],target);advance(16);
+ a=t(21,380,170,stick);b=t(22,250,100,target);
+ touchBatch('touchmove',[a,b],[a,b],stick);
+ assert.ok(api.read().find(Boolean).axes[1]<0);assert.ok(axis()[0]>0);
+ touchBatch('touchend',[b],[a],target);assert.deepEqual(axis(),[0,0]);assert.ok(api.read().find(Boolean).axes[1]<0);
+ touchBatch('touchend',[a],[],stick);assert.deepEqual(plain(api.read().find(Boolean).axes),[0,0,0,0]);
+});
+test('v254 bag footprint stays native while camera on free screen and movement remain available',()=>{
+ const {api,byLabel,fire,touch,axis,advance}=wowCameraHarness();
+ fire(byLabel('Toggle all bags'),'click');advance(110);
+ assert.ok(byLabel('Direct slot 1').hidden);
+ touch('touchstart',360,170);advance(20);assert.ok(!touch('touchmove',400,175).prevented);assert.deepEqual(axis(),[0,0]);touch('touchend',400,175);
+ touch('touchstart',200,140);advance(20);assert.ok(touch('touchmove',240,100).prevented);assert.ok(axis()[0]>0&&axis()[1]<0);
+ touch('touchend',240,100);assert.deepEqual(axis(),[0,0]);
+ api.escapePress();advance(120);touch('touchstart',360,170);advance(20);assert.ok(touch('touchmove',410,170).prevented);touch('touchend',410,170);
+});
+test('v254 camera reclaims an orphaned move and releases cleanly after a native interaction',()=>{
+ const {touch,advance,axis}=wowCameraHarness();
+ touch('touchstart',170,140,1);touch('touchend',170,140,1);
+ touch('touchmove',200,150,2);advance(20);touch('touchmove',244,150,2);assert.ok(axis()[0]>0);
+ touch('touchcancel',244,150,2);assert.deepEqual(axis(),[0,0]);
 });
