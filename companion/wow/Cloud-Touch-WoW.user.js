@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         Cloud Touch — WoW Forever
 // @namespace    local.cloudtouch.forever
-// @version      1.1.254
+// @version      1.1.255
 // @description  Touch controls and EUI setup for WoW Forever on GeForce NOW.
 // @match        https://play.geforcenow.com/*
 // @match        https://*.geforcenow.com/*
@@ -224,7 +224,78 @@
     return {setMouseObserver(fn){mouseObserver=typeof fn==='function'?fn:null;}};
   }
   const rtcProbe=installRtcProbe(window);
-  const version='1.1.254';
+  const version='1.1.255';
+  // Explicit, local-only test session. Fixed-size counters; no input history,
+  // game pixels, chat, key identities, packet data, network or storage.
+  function createGameplayAnalysis(clock,schedule=setTimeout,unschedule=clearTimeout){
+    const limit=15*60*1000;
+    const fields=['cameraClaims','pointerClaims','cameraSamples','cameraWhileMoving','cameraWhileBags','cameraSaturated','cameraInterrupted','cameraRecoveries','cameraIdleStops','movementStarts','movementCancels','autoToggles','bagsOpened','bagsClosed','rightAttempts','rightSent','rightTimeouts','rightCanceled','rightFailed','keySent','keyBlocked','padButtonPresses','focusResets','layoutResets','pipAttempts','pipFailures','polls','activePolls','longActivePollGaps'];
+    let session=null,finished=null,timer=null,previousPoll=null,serial=0;
+    const bounded=(n,max=60000)=>Number.isFinite(n)?Math.round(Math.max(0,Math.min(max,n))):0;
+    function start(config={},onExpire=()=>{}){
+      if(session)return false;
+      const numeric={};
+      for(const k of ['screenTurnGain','swipeGain','swipeStop','wowMouseSlop','verticalRatio','size','opacity','rightOffsetX','rightOffsetY','width','height'])
+        if(Number.isFinite(config[k]))numeric[k]=Math.round(config[k]*100)/100;
+      const flags={};
+      for(const k of ['controllerInstalled','controllerConnected','precision','adaptive','autoRunButton','directKeys'])
+        if(typeof config[k]==='boolean')flags[k]=config[k];
+      session={id:++serial,start:clock(),config:{...numeric,...flags},counts:Object.fromEntries(fields.map(k=>[k,0])),claimTotal:0,claimMax:0,pollMax:0};
+      finished=null;previousPoll=null;
+      timer=schedule(()=>{stop('15-minute limit');onExpire();},limit);
+      return true;
+    }
+    function mark(name){
+      if(session&&Object.prototype.hasOwnProperty.call(session.counts,name))session.counts[name]++;
+    }
+    function claim(ms,pointer){
+      if(!session)return;
+      mark('cameraClaims');if(pointer)mark('pointerClaims');
+      const delay=bounded(ms);session.claimTotal+=delay;session.claimMax=Math.max(session.claimMax,delay);
+    }
+    function camera(moving,bags,saturated){
+      if(!session)return;
+      mark('cameraSamples');if(moving)mark('cameraWhileMoving');if(bags)mark('cameraWhileBags');if(saturated)mark('cameraSaturated');
+    }
+    function poll(active){
+      if(!session)return;
+      mark('polls');
+      if(!active){previousPoll=null;return;}
+      mark('activePolls');
+      const now=clock();
+      if(previousPoll!==null){
+        const gap=bounded(now-previousPoll);session.pollMax=Math.max(session.pollMax,gap);
+        if(gap>100)mark('longActivePollGaps');
+      }
+      previousPoll=now;
+    }
+    function stop(reason='manual'){
+      if(!session)return;
+      const a=session;session=null;previousPoll=null;unschedule(timer);timer=null;
+      const c=a.counts,notes=[];
+      if(!c.polls)notes.push('No active gamepad reads observed. Check controller connection and test during actual gameplay.');
+      else if(!c.activePolls&&(c.cameraSamples||c.movementStarts))notes.push('Movement was attempted but no active-axis reads were observed. Investigate local controller handoff.');
+      if(c.longActivePollGaps)notes.push('Local active-gamepad polling had gaps over 100 ms. Check Safari load or input polling; this is not network latency.');
+      if(c.cameraRecoveries||c.cameraInterrupted)notes.push('Camera interruptions or recoveries observed. Retest after looting and with two fingers.');
+      if(c.cameraSamples>=20&&c.cameraSaturated/c.cameraSamples>.55)notes.push('Camera output frequently reached its limit. Compare a lower turn gain if turns feel too abrupt.');
+      if(c.cameraClaims>=5&&a.claimTotal/c.cameraClaims>100)notes.push('Swipe claims often took time. Compare slow swipes before changing the threshold; finger speed affects this measure.');
+      if(c.rightTimeouts||c.rightFailed)notes.push('Some right-click attempts did not complete locally. Retest equipment use and vendors.');
+      if(c.rightAttempts>c.rightSent+c.rightCanceled+c.rightTimeouts+c.rightFailed)notes.push('Some right-click outcomes were not observed before the test ended.');
+      if(c.keyBlocked)notes.push('Some direct-key actions were blocked locally (focus or an already-held key). Retest utility and ability taps.');
+      if(c.pipFailures)notes.push('Picture in Picture failures observed. Check video compatibility before changing controls.');
+      if(!c.cameraClaims||!c.movementStarts||!c.rightAttempts)notes.push('Not every control was exercised. Include camera, movement and right-click in the next test.');
+      if(!notes.length)notes.push('No listed local warning triggered. Compare with actual gameplay; this does not prove server-side success.');
+      finished={schema:1,version,elapsedSeconds:Math.round(Math.min(limit,Math.max(0,clock()-a.start))/1000),
+        ended:reason==='15-minute limit'?'15-minute limit':'manual',settings:a.config,counts:{...c},
+        averageSwipeClaimMs:c.cameraClaims?Math.round(a.claimTotal/c.cameraClaims):null,maxSwipeClaimMs:c.cameraClaims?a.claimMax:null,
+        maxActivePollGapMs:c.activePolls>1?a.pollMax:null,observations:notes,
+        scope:'Local controller observations only; no WoW state, video, chat, credentials, input coordinates, key identities, raw packets, or server acknowledgments.'};
+    }
+    function clear(){if(session)stop();finished=null;}
+    return {start,stop,clear,mark,claim,camera,poll,breakPoll(){previousPoll=null;},
+      get running(){return !!session;},get token(){return session?.id??null;},get report(){return finished;}};
+  }
+  const analysis=createGameplayAnalysis(()=>performance.now());
   const key='cloudtouch-wow-only-v1';
   const defaults = {screenTurnGain:1.55,thumbX:0,thumbY:0,thumbScale:.96,ctUtilities:true,size:1,opacity:.55,axisMode:'snapshot',positions:{},cameraMode:'screen',cameraOrigin:'floating',moveOrigin:'floating',sensitivity:2.2,swipeGain:2.45,swipeStop:50,swipeJitter:.7,deadzone:.06,curve:'linear',moveCurve:'linear',moveTravel:.34,invertX:false,invertY:false,isolateSticks:true,adaptiveCamera:true,lightweight:false,autoRunButton:true,leftHanded:false,fadeControls:false,verticalRatio:.8,wowSwipeThreshold:4,rightOffsetX:0,rightOffsetY:0,rightClickMarker:false,wowMouseSlop:5,wowMoveSize:1,wowJumpSize:1,wowSteerRun:true,wowPrecision:true,wowHorizontalAssist:true,wowInteract:true,wowInteractBinding:"2",thumbDirect:true,zoneLayout:{},thumbKeys:{},thumbOff:{},thumbGuide:false,controlScales:{}};
   const settings={...defaults};
@@ -273,6 +344,10 @@
   const read = () => {
     let out; try {out = Array.from(native() || []);} catch (_) {out=[];}
     if (!enabled) return out;
+    if(analysis.running){
+      if(!edit&&canControl())analysis.poll(axes.some(v=>Math.abs(v)>.01));
+      else analysis.breakPoll();
+    }
 
     while(out.length<4) out.push(null);
     if (out[slot]) {const free=out.findIndex(x=>!x); slot=free<0?out.length:free;}
@@ -283,7 +358,7 @@
   try { Object.defineProperty(Navigator.prototype,'getGamepads',{configurable:true,writable:true,value:read}); installed=navigator.getGamepads===read; } catch (_) {}
   if (!installed) try {Object.defineProperty(navigator,'getGamepads',{configurable:true,value:read}); installed=navigator.getGamepads===read;} catch (_) {}
   const change = () => {stamp=performance.now();};
-  function btn(i,v){ if(!Number.isInteger(i)||i<0||i>=buttons.length)return;v=Number.isFinite(v)?Math.max(0,Math.min(1,v)):0; buttons[i].value=v; buttons[i].pressed=v>.5; buttons[i].touched=v>0; change(); }
+  function btn(i,v){ if(!Number.isInteger(i)||i<0||i>=buttons.length)return;v=Number.isFinite(v)?Math.max(0,Math.min(1,v)):0; if(analysis.running&&v>.5&&!buttons[i].pressed)analysis.mark('padButtonPresses');buttons[i].value=v; buttons[i].pressed=v>.5; buttons[i].touched=v>0; change(); }
   const active=new Map(),pendingDigitalReleases=new Map();
   function cancelDigitalRelease(i){const timer=pendingDigitalReleases.get(i);if(timer!==undefined){clearTimeout(timer);pendingDigitalReleases.delete(i);}}
   function releaseDigital(i,started,normal){cancelDigitalRelease(i);const delay=normal?Math.max(0,wowNum('minimumTapMs',0,0,120)-(performance.now()-started)):0;if(!delay){btn(i,0);return;}pendingDigitalReleases.set(i,setTimeout(()=>{pendingDigitalReleases.delete(i);btn(i,0);},delay));}
@@ -301,14 +376,21 @@
     if(useButton){useButton.title=on?'Right-click on · tap to turn off':'Toggle right-click for items';useButton.dataset.mode=on?'right':'left';}
   }
   function inventoryTap(t,b){
-    const session=useSession;
+    const session=useSession,analysisToken=analysis.token;
+    analysis.mark('rightAttempts');
     markRightTouch(t.clientX,t.clientY);
     wowRightBridge.begin(t.identifier,t.clientX,t.clientY,b,msg=>{
+      if(analysisToken!==null&&analysis.token===analysisToken){
+        const outcome={'Click sent':'rightSent','Timed out':'rightTimeouts','Click canceled':'rightCanceled','Release failed':'rightFailed'}[msg];
+        if(outcome)analysis.mark(outcome);
+      }
       if(session===useSession&&rightMode)feedback(msg);
     });
   }
   function switchPanel(key){
     armUse(false);
+    if(openPanel!=='B'&&key==='B')analysis.mark('bagsOpened');
+    if(openPanel==='B'&&key!=='B')analysis.mark('bagsClosed');
     openPanel=key;
     // An inventory shortcut must not release a held movement stick or run latch.
     clearScreenGesture();
@@ -333,6 +415,11 @@
   }
   function reset(reason='manual'){
     const event=typeof reason==='string'?reason:reason?.type;
+    if(analysis.running){
+      analysis.breakPoll();
+      if(['blur','hidden','pagehide','bfcache-restore'].includes(event))analysis.mark('focusResets');
+      if(['resize','orientationchange'].includes(event))analysis.mark('layoutResets');
+    }
     // Keep the explicit run latch through interaction handoffs. A hidden
     // document still reports neutral axes; closing/disconnecting the game
     // always cancels the run rather than leaving a held movement input.
@@ -362,6 +449,7 @@
   function stopAuto(){if(!autoRunning)return;autoRunning=false;axes[0]=axes[1]=0;change();paintAuto();}
   function toggleAuto(){
     if(!canControl()||edit||!settings.autoRunButton)return;
+    analysis.mark('autoToggles');
     const run=!autoRunning;
     for(const end of [...active.values()])if(end.isMove)end(false);
     if(run)startAuto();else stopAuto();
@@ -403,10 +491,10 @@
     const focus=document.activeElement;
     const input=focus?.isContentEditable||/^(INPUT|TEXTAREA|SELECT)$/.test(focus?.tagName);
     const target=(!focus||focus===root||focus===document.body||(key==='Escape'&&input))?(Array.from(document.querySelectorAll('video')).find(v=>v.clientWidth>=innerWidth*.45&&!v.paused)||document.body):focus;
-    if(!target||(key!=='Escape'&&(input||target.isContentEditable||/^(INPUT|TEXTAREA|SELECT)$/.test(target.tagName)))||!window.KeyboardEvent||keyOwners.has(key))return ()=>{};
+    if(!target||(key!=='Escape'&&(input||target.isContentEditable||/^(INPUT|TEXTAREA|SELECT)$/.test(target.tagName)))||!window.KeyboardEvent||keyOwners.has(key)){analysis.mark('keyBlocked');return ()=>{};}
     let timer;
     const up=()=>{if(keyOwners.get(key)!==up)return;clearTimeout(timer);keyOwners.delete(key);emitKey(target,key,'keyup');};
-    keyOwners.set(key,up);emitKey(target,key,'keydown');
+    keyOwners.set(key,up);emitKey(target,key,'keydown');analysis.mark('keySent');
     return (pulse,ms=85)=>{if(pulse)timer=setTimeout(up,ms);else up();};
   }
   function escapePress(){
@@ -603,7 +691,13 @@
     cameraAxis(x*gain,y*gain,true);
   }
   function cameraAxis(x,y,screen=false){x=Number.isFinite(x)?clamp(x,-1,1):0;y=Number.isFinite(y)?clamp(y,-1,1):0;if(!screen)[x,y]=wowCamera(x,y);if(axes[2]===x&&axes[3]===y)return;axes[2]=x;axes[3]=y;change();}
-  function stopScreen(reason='end'){clearTimeout(screenTimer);screenTimer=null;cameraAxis(0,0);}
+  function stopScreen(reason='end'){
+    if(analysis.running&&(screenGesture?.claimed||pointerGesture?.claimed)){
+      if(reason==='idle')analysis.mark('cameraIdleStops');
+      else if(['lost touch','new primary','multitouch','stale fallback','cancel','pointercancel','lostpointercapture'].includes(reason))analysis.mark('cameraInterrupted');
+    }
+    clearTimeout(screenTimer);screenTimer=null;cameraAxis(0,0);
+  }
   function armScreenStop(delay){
     screenDeadline=performance.now()+delay;
     if(screenTimer!==null)return;
@@ -615,14 +709,14 @@
       const first=!g.claimed, elapsed=now-g.startedAt, d=Math.hypot(x-g.startX,y-g.startY);
       if(first&&(d<claimThreshold(d,elapsed)))return false;
       if(!first&&mag<wowNum('swipeJitter',.7,.2,3))return true;
-      if(first){g.claimed=true;}
+      if(first){g.claimed=true;analysis.claim(elapsed,g===pointerGesture);}
       const [ax,ay]=precisionVector(first?x-g.startX:dx,first?y-g.startY:dy,first?elapsed:now-g.at);
-      screenAxis(ax,ay);g.x=x;g.y=y;g.at=now;g.lastMotionAt=now;wake();armScreenStop(wowNum('swipeStop',50,25,100));return true;
+      screenAxis(ax,ay);if(analysis.running)analysis.camera(Math.abs(axes[0])+Math.abs(axes[1])>.01,itemContext(),Math.max(Math.abs(axes[2]),Math.abs(axes[3]))>.98);g.x=x;g.y=y;g.at=now;g.lastMotionAt=now;wake();armScreenStop(wowNum('swipeStop',50,25,100));return true;
     }
-if(!g.claimed){if(Math.hypot(x-g.startX,y-g.startY)<swipeThreshold())return false;g.claimed=true;g.x=x;g.y=y;g.at=now; // use initial direction, not a jump from the joystick center
+if(!g.claimed){if(Math.hypot(x-g.startX,y-g.startY)<swipeThreshold())return false;g.claimed=true;analysis.claim(now-g.startedAt,g===pointerGesture);g.x=x;g.y=y;g.at=now; // use initial direction, not a jump from the joystick center
       const d=Math.hypot(x-g.startX,y-g.startY);const v=Math.min(.85,d/24*settings.swipeGain);screenAxis((x-g.startX)/d*v*(settings.invertX?-1:1),(y-g.startY)/d*v*(settings.invertY?-1:1));
     }else if(mag>=Math.max(.7,Number(settings.swipeJitter)||.7)){const dt=Math.max(8,Math.min(80,now-g.at)),speed=mag/dt;const strength=Math.min(1,speed*settings.swipeGain*(settings.adaptiveCamera?(.75+.65*Math.min(1,speed/1.2)):1));screenAxis(dx/mag*strength*(settings.invertX?-1:1),dy/mag*strength*(settings.invertY?-1:1));g.x=x;g.y=y;g.at=now;}else return true;
-    wake();g.lastMotionAt=now;armScreenStop(wowNum('swipeStop',35,25,100));return true;}
+    if(analysis.running)analysis.camera(Math.abs(axes[0])+Math.abs(axes[1])>.01,itemContext(),Math.max(Math.abs(axes[2]),Math.abs(axes[3]))>.98);wake();g.lastMotionAt=now;armScreenStop(wowNum('swipeStop',35,25,100));return true;}
   // The first camera touch may claim motion, while additional native touches
   // still reach the streamed interface. Never suppress native mouse down/up.
   const nativeWowTouches=new Map(),nativeWowPointers=new Map();let recentNativeWow=[];
@@ -673,7 +767,7 @@ if(!g.claimed){if(Math.hypot(x-g.startX,y-g.startY)<swipeThreshold())return fals
     for(const t of ts)if(nativeWowTouches.has(t.identifier))nativeWowTouches.set(t.identifier,{x:t.clientX,y:t.clientY});
     if(!screenGesture&&screenActive()){
       const t=ts.find(t=>!nativeWowTouches.has(t.identifier)&&!stickTouches.has(t.identifier)&&gamePoint(ev,t.clientX,t.clientY,t));
-      if(t){screenTouches.clear();screenTouches.set(t.identifier,true);screenGesture=newScreenGesture(t.identifier,t.clientX,t.clientY);}
+      if(t){analysis.mark('cameraRecoveries');screenTouches.clear();screenTouches.set(t.identifier,true);screenGesture=newScreenGesture(t.identifier,t.clientX,t.clientY);}
     }
     let claimed=false;
     if(screenActive()&&screenGesture&&screenTouches.size===1){const g=screenGesture,t=ts.find(t=>t.identifier===g.id);if(t)claimed=screenMove(g,t.clientX,t.clientY);}
@@ -716,7 +810,7 @@ if(!g.claimed){if(Math.hypot(x-g.startX,y-g.startY)<swipeThreshold())return fals
       // A fresh pointer can recover an abandoned fallback. Do not clear a
       // moving pointer or a live touch (including a simultaneous held stick).
       if(!g&&screenPointers.size&&(!pointerGesture||now-(pointerGesture.lastMotionAt??pointerGesture.startedAt)>100)){
-        stopScreen('stale fallback');screenPointers.clear();pointerGesture=null;
+        analysis.mark('cameraRecoveries');stopScreen('stale fallback');screenPointers.clear();pointerGesture=null;
       }
       screenPointers.set(ev.pointerId,[ev.clientX,ev.clientY,now,paired?g.id:null]);
       if(!g&&screenPointers.size===1)pointerGesture=newScreenGesture(ev.pointerId,ev.clientX,ev.clientY);
@@ -792,12 +886,12 @@ if(!g.claimed){if(Math.hypot(x-g.startX,y-g.startY)<swipeThreshold())return fals
       const floating=!edit&&(camera?settings.cameraOrigin==='floating'||settings.cameraMode==='swipe':settings.moveOrigin==='floating');
       originX=floating?x:r.left+r.width/2;originY=floating?y:r.top+r.height/2;
       radius=Math.max(1,Math.min(r.width,r.height)*(camera?.29:wowNum('moveTravel',.34,.22,.55)));visualRadius=r.width*.28;
-      if(id==='move')e.classList?.add('moving');
+      if(id==='move'){if(!edit)analysis.mark('movementStarts');e.classList?.add('moving');}
       current=k;active.set(k,end);lastX=x;lastY=y;lastAt=performance.now();
       if(camera&&settings.cameraMode==='swipe'&&!edit){setAxis(0,0);}else move(x,y);return true;
     }
     function end(normal=false){if(current===null)return;
-      if(id==='move')e.classList?.remove('moving');
+      if(id==='move'){if(!edit&&!normal)analysis.mark('movementCancels');e.classList?.remove('moving');}
       active.delete(current);current=null;clearTimeout(swipeTimer);swipeTimer=null;
       // A tap, drag, or cancel cannot change the button-owned run latch.
       if(id==='move'&&autoRunning&&!edit)setAxis(0,-1);else setAxis(0,0);
@@ -1251,7 +1345,8 @@ if(!g.claimed){if(Math.hypot(x-g.startX,y-g.startY)<swipeThreshold())return fals
       .ctrl,.rune{pointer-events:auto;display:grid;place-items:center;padding:0;color:#f4d99a;border:2px solid #b38a45;border-radius:12px;background:radial-gradient(ellipse at 40% 25%,#4c4032,#211914 60%,#0b0907);box-shadow:inset 0 0 0 1px #2a1d0d,inset 0 0 0 3px #72502c,0 2px 5px #0009}
       .ctrl{position:absolute;transform:translate(-50%,-50%)}.ctrl.shortcut-label{font-size:10px;line-height:1.05;text-align:center;overflow-wrap:anywhere;padding:2px;box-sizing:border-box}.ctrl.held,.rune.on{color:#fff2bd;border-color:#f6d68b;box-shadow:inset 0 0 8px #aa752c,0 0 7px #f2bd5755;opacity:1!important}.stick{border-radius:50%;background:radial-gradient(circle,#34291d99 0 50%,#21160dbb 51% 65%,#594427b3 66% 69%,#17120da0 70%);display:grid;place-items:center}.knob{width:43%;height:43%;border-radius:50%;border:1px solid #b38a45;background:radial-gradient(circle at 35% 30%,#987e51,#44301c);display:grid;place-items:center;pointer-events:none;will-change:transform}.knob svg{width:70%;height:70%;opacity:.85}.swipe{border-radius:18px;border-style:dashed}.runes{position:absolute;top:max(5px,env(safe-area-inset-top));left:50%;transform:translateX(-50%);display:flex;gap:4px;pointer-events:none}.rune{width:29px;height:29px;opacity:.78}.rune svg{width:58%;height:58%}.panel{position:absolute;z-index:4;top:45px;left:50%;transform:translateX(-50%);width:min(300px,90vw);max-height:calc(100% - 55px);overflow:auto;pointer-events:auto;background:linear-gradient(145deg,#30251b,#16110e);border:2px solid #b38a45;border-radius:10px;box-shadow:0 4px 18px #000b;color:#e9d9bb;padding:12px;touch-action:pan-y;font-size:12px}.panel h2{margin:0;font-family:Georgia,serif;color:#f4d99a;font-size:17px;letter-spacing:.5px}.panel label{display:block;margin:9px 0}.panel input[type=range]{display:block;width:100%;accent-color:#d5a954;touch-action:auto;margin:3px 0}.panel select{width:100%;background:#211910;color:#f4e0bd;border:1px solid #a37e42;border-radius:4px;padding:6px;touch-action:auto}.panel input[type=checkbox]{accent-color:#b38a45}.panel .line{display:flex;align-items:center;justify-content:space-between;gap:8px}.panel .line label{margin:5px 0}.panel .rune{width:34px;height:34px;flex-shrink:0}.panel details{border-top:1px solid #6b5133;margin-top:9px;padding-top:8px}.panel summary{cursor:pointer;color:#dbc28b}.panel .menu{background:#30251b;color:#f4d99a;border:1px solid #a37e42;border-radius:5px;padding:7px;touch-action:manipulation}.panel .hint{font-size:11px;line-height:1.4;color:#bfb198}.panel .status{font-size:11px;color:#e3c47d;line-height:1.4;white-space:pre-line;margin:7px 0}.menulabel{position:absolute;bottom:6%;font-size:9px;pointer-events:none}.hud.idle .ctrl:not(.held){opacity:.20!important}.editing .ctrl{outline:2px dashed #efcf7d;opacity:1!important}[hidden]{display:none!important}
       .eui-copy{position:absolute;pointer-events:auto;z-index:26;bottom:calc(6px + env(safe-area-inset-bottom));left:calc(8px + env(safe-area-inset-left));width:260px;padding:8px;background:#26292bf5;color:#fafafa;border:1px solid #a6abae;border-radius:14px;font:13px/1.35 system-ui;text-align:center}
-      .eui-copy [hidden]{display:none!important}
+      .eui-copy [hidden],.panel [hidden]{display:none!important}
+      .panel textarea[aria-label='Manual analysis report']{width:100%;min-height:100px;box-sizing:border-box;font:16px monospace;user-select:text;-webkit-user-select:text;}
       .binding-copy textarea,.eui-copy textarea{width:100%;font:16px monospace;user-select:text;-webkit-user-select:text;-webkit-touch-callout:default}
       .eui-copy button.menu[aria-label="Split codes"]{flex:2;font-size:14px}
       .eui-copy .fg-row{margin-top:6px}
@@ -1497,22 +1592,24 @@ if(!g.claimed){if(Math.hypot(x-g.startX,y-g.startY)<swipeThreshold())return fals
         return;
       }
       refreshWindow();
+      analysis.mark('pipAttempts');
       const {video,canvas}=mirror?.active?{video:mirror.video}:gameSurface();
-      if(document.pictureInPictureEnabled===false)return message('Picture in Picture is blocked on this page.');
+      if(document.pictureInPictureEnabled===false){analysis.mark('pipFailures');return message('Picture in Picture is blocked on this page.');}
       if(!video){
-        if(!canvas?.captureStream)return message('Wait for a compatible game stream, then try again.');
+        if(!canvas?.captureStream){analysis.mark('pipFailures');return message('Wait for a compatible game stream, then try again.');}
         pip.disabled=true;
         message('Preparing floating video…');
         mirror=canvasPlayer(canvas,sh,
           ()=>{pip.disabled=false;message('Tap to open the floating video',toggleWindow);},
-          ()=>{pip.disabled=false;message('This stream cannot open in Picture in Picture.');});
+          ()=>{analysis.mark('pipFailures');pip.disabled=false;message('This stream cannot open in Picture in Picture.');});
         return;
       }
-      if(video.readyState<2||video.paused)return message('Wait for gameplay to resume and try again.');
+      if(video.readyState<2||video.paused){analysis.mark('pipFailures');return message('Wait for gameplay to resume and try again.');}
       pipChanging=true;reset('pip');pip.disabled=true;selected=video;
       for(const name of modeEvents)video.addEventListener?.(name,refreshWindow);
       try{
         if(!await floatGame(video,document)){
+          analysis.mark('pipFailures');
           mirror?.close();
           message('Picture in Picture unavailable for this stream. Keep Safari open.');
         }
@@ -1534,7 +1631,7 @@ if(!g.claimed){if(Math.hypot(x-g.startX,y-g.startY)<swipeThreshold())return fals
     window.addEventListener('pagehide',leaving);
     window.addEventListener('pageshow',returning);
     bar.append(power,eye,gear,toolbarToggle);sh.append(bar);
-    panel=make('div','panel');panel.hidden=true;const head=make('div','line');head.append(make('h2','','Touch controls · v1.1.254'),iconButton('close','Close settings',()=>{panel.hidden=true;sync();}));panel.append(head);status=make('div','status');panel.append(status);
+    panel=make('div','panel');panel.hidden=true;const head=make('div','line');head.append(make('h2','','Touch controls · v1.1.255'),iconButton('close','Close settings',()=>{panel.hidden=true;sync();}));panel.append(head);status=make('div','status');panel.append(status);
 
     const euiCopy=createEuiCopy(sh,sync);panel.append(euiCopy.start);
     const controls={},sliderReadouts=new Map();
@@ -1565,11 +1662,46 @@ if(!g.claimed){if(Math.hypot(x-g.startX,y-g.startY)<swipeThreshold())return fals
     check('Show Interact','wowInteract',floatingControls);
     check('Fade idle controls','fadeControls',floatingControls);
 
+    const review=make('details');review.append(make('summary','','Gameplay analysis'));
+    const reviewInfo=make('div','status','Optional local test · no video or chat. Stops after 15 minutes.');
+    reviewInfo.setAttribute('role','status');
+    const reviewNotes=make('ul');reviewNotes.hidden=true;
+    const reviewText=make('textarea');reviewText.readOnly=true;reviewText.hidden=true;reviewText.setAttribute('aria-label','Manual analysis report');
+    const reviewToggle=action('Start analysis',()=>{
+      if(analysis.running){analysis.stop();renderReview();return;}
+      if(!analysis.start({screenTurnGain:settings.screenTurnGain,swipeGain:settings.swipeGain,swipeStop:settings.swipeStop,
+        wowMouseSlop:settings.wowMouseSlop,verticalRatio:settings.verticalRatio,size:settings.size,opacity:settings.opacity,
+        rightOffsetX:settings.rightOffsetX,rightOffsetY:settings.rightOffsetY,width:innerWidth,height:innerHeight,
+        controllerInstalled:installed,controllerConnected:enabled,precision:!!settings.wowPrecision,adaptive:!!settings.adaptiveCamera,
+        autoRunButton:!!settings.autoRunButton,directKeys:!!settings.thumbDirect},renderReview))return;
+      reviewText.hidden=true;reviewText.value='';panel.hidden=true;sync();
+    });
+    reviewToggle.setAttribute('aria-label','Start or stop gameplay analysis');
+    const reviewCopy=action('Copy report',async()=>{
+      const report=analysis.report;if(!report)return;
+      const body='Cloud Touch gameplay analysis\n'+JSON.stringify(report,null,2);
+      try{await navigator.clipboard.writeText(body);if(analysis.report===report)reviewInfo.textContent='Report copied. Paste it in ChatGPT.';}
+      catch(_){if(analysis.report===report){reviewText.value=body;reviewText.hidden=false;reviewText.focus?.();reviewText.select?.();}}
+    });
+    reviewCopy.setAttribute('aria-label','Copy gameplay analysis report');
+    const reviewClear=action('Clear report',()=>{analysis.clear();reviewText.value='';reviewText.hidden=true;renderReview();});
+    reviewClear.setAttribute('aria-label','Clear gameplay analysis report');
+    function renderReview(){
+      reviewToggle.textContent=analysis.running?'Stop analysis':'Start analysis';
+      reviewCopy.hidden=reviewClear.hidden=reviewNotes.hidden=!analysis.report;
+      reviewNotes.replaceChildren(...(analysis.report?.observations||[]).map(note=>make('li','',note)));
+      if(analysis.running)reviewInfo.textContent='Analysis running · play normally, then stop here.';
+      else if(analysis.report)reviewInfo.textContent='Test complete · '+analysis.report.elapsedSeconds+'s · '+analysis.report.observations.length+' observations';
+      else reviewInfo.textContent='Optional local test · no video or chat. Stops after 15 minutes.';
+    }
+    review.append(reviewInfo,reviewToggle,reviewNotes,reviewCopy,reviewClear,reviewText);panel.append(review);renderReview();
+    review.addEventListener('toggle',renderReview);
+    window.addEventListener('pagehide',()=>{if(analysis.running){analysis.stop();renderReview();}});
     sh.append(panel);document.body.append(root);
     visible=true;hud.hidden=false;layout();
 
     const done=iconButton('check','Finish editing',()=>{reset();edit=false;toolbarExpanded=false;hud.classList.remove('editing');layout();sync();});done.classList.add('toolbar-done');done.hidden=true;bar.append(done);
-    function sync(){pip.hidden=edit||!panel.hidden||!visible;euiCopy.render();syncUtilities();for(const refresh of sliderReadouts.values())refresh();refreshScaleEditor();syncToolbar();modeHint.textContent='Native touch · tap eye to resume';root.classList.toggle('settings-open',!panel.hidden);
+    function sync(){renderReview();pip.hidden=edit||!panel.hidden||!visible;euiCopy.render();syncUtilities();for(const refresh of sliderReadouts.values())refresh();refreshScaleEditor();syncToolbar();modeHint.textContent='Native touch · tap eye to resume';root.classList.toggle('settings-open',!panel.hidden);
       if(!fadingEnabled()||edit||!visible){hud.classList.remove('idle');clearTimeout(fadeTimer);fadeTimer=null;}power.classList.toggle('on',enabled);setIcon(power,'power',enabled?'Disconnect controller':'Connect controller');setIcon(eye,visible?'eye':'hidden',visible?'Native mouse / touch mode':'Resume gameplay controls');eye.setAttribute('aria-pressed',String(!visible));gear.classList.toggle('on',!panel.hidden);done.hidden=!edit;root.classList.toggle('wow-simple',isWoW());update();
     }
     let pausedPad=null;

@@ -25,7 +25,7 @@ function boot(selected='wow',saved={},script=source) {
   const anchor='  if(document.body)mount();';
   assert.ok(source.includes(anchor),'test hook location changed');
   const hook="globalThis.api={mount,gameSurface,document,playingGame,canvasPlayer,floatGame,canReplay,actionBox,slotKey,slotLabel,activeSlots,createActionEditor,guideTest(host,fn){hud={style:{setProperty(){}},getBoundingClientRect:()=>({width:874,height:402})};panel={hidden:false};return createForeverGuide(host,fn);},setToolbarExpanded,wowHoldBridge,nativeSurfaceMode,displayPosition:typeof displayPosition==='function'?displayPosition:null,controlOverlaps:typeof controlOverlaps==='function'?controlOverlaps:null,setIndividualPosition:typeof setIndividualPosition==='function'?setIndividualPosition:null,cameraAxis,resetIndividualLayout:typeof resetIndividualLayout==='function'?resetIndividualLayout:null,setIndividualScale:typeof setIndividualScale==='function'?setIndividualScale:null,applyCompanionLayout,controlScale,isWoW,isWowProfile,retailDefaults,wowHoldEligible,witcherVector,wtStopDelay,swipeThreshold,stampRightPacket,makeRightClickPair,createWowHoldBridge,identifyInputFrame,installRtcProbe,rtcProbe,setWowUiMode,wowNativeUi,screenActive,canControl,fixedProfile,profiles,configs,profileStore,loadProfile,read,btn,reset,driveSteering,driveControlSize,fitCyberPair,cyberVector,claimThreshold,combinedPedalBox,setExtras(on){extras=on;},combinedPressure,pedalOrigin,latestChangedTouch,latestPointerSample,radialVector,applyGameSteering,restoreGameSteering,activeConfig,cyberStopDelay,setContext(mode){reset();contextMode=mode;config=activeConfig();},setMenu(mode){reset();menuMode=!!mode;menuNavMode=mode||'dialogue';config=activeConfig();},fakeButton(id){if(!hud)hud={append(){},style:{setProperty(){}},getBoundingClientRect:()=>({width:800,height:370})};else if(!hud.append)hud.append=()=>{};makeControl(activeConfig().find(c=>c[0]===id)||configs[profile].find(c=>c[0]===id));return nodes.get(id);},get profile(){return profile;},get settings(){return settings;},get cameraClaimed(){return !!screenGesture?.claimed;},activate(){enabled=true;visible=true;panel={hidden:true};root={classList:{add(){},remove(){}}};hitBounds={left:0,top:0,right:500,bottom:300,width:500,height:300};hitAt=Infinity;},suspend(){document.hidden=true;},resume(){document.hidden=false;},setMode(mode){settings.axisMode=mode;},setAxis(x){axes[0]=x;},setVisible(on){visible=on;},setEditing(on){edit=on;}, fakeStick(){hud={getBoundingClientRect:()=>({left:0,top:0,right:500,bottom:300,width:500,height:300})};const e={style:{left:'55px',top:'237px'},getBoundingClientRect:()=>({left:13,top:195,right:97,bottom:279,width:84,height:84}),addEventListener(){},contains:x=>x===e};const knob={style:{}};e.knob=knob;nodes.set('move',e);bindStick(e,'move',knob);return e;}};\n";
-  vm.runInNewContext(script.replace(anchor,(script===wowEdition?'globalThis.api={mount,document,settings,precisionVector,wowRightBridge,wowRightEligible,createWowRightBridge,identifyInputFrame,read,screenActive,reset,activeConfig,escapePress,armUse};':hook)+anchor),context);
+  vm.runInNewContext(script.replace(anchor,(script===wowEdition?'globalThis.api={mount,document,settings,precisionVector,wowRightBridge,wowRightEligible,createWowRightBridge,identifyInputFrame,read,screenActive,reset,activeConfig,escapePress,armUse,analysis,createGameplayAnalysis};':hook)+anchor),context);
   function advance(ms){now+=ms;for(const [id,t] of [...timers])if(t.at<=now){timers.delete(id);t.fn();}}
   function touch(type,x=100,y=100,id=1,target=null,trusted=false){const t={identifier:id,clientX:x,clientY:y,target};const e={type,isTrusted:trusted,timeStamp:now,changedTouches:[t],touches:type==='touchend'||type==='touchcancel'?[]:[t],cancelable:true,composedPath:()=>target?[target]:[],stopPropagation(){},preventDefault(){this.prevented=true;},stopImmediatePropagation(){this.stopped=true;}};for(const fn of listeners.get(type)||[]){fn(e);if(e.stopped)break;}return e;}
   function pointer(type,x,y,id,target){const e={type,pointerId:id,pointerType:'touch',clientX:x,clientY:y,timeStamp:now,cancelable:true,composedPath:()=>[target],preventDefault(){this.prevented=true;},stopPropagation(){},stopImmediatePropagation(){this.stopped=true;}};for(const fn of listeners.get(type)||[]){fn(e);if(e.stopped)break;}return e;}
@@ -2016,4 +2016,52 @@ test('v254 camera reclaims an orphaned move and releases cleanly after a native 
  touch('touchstart',170,140,1);touch('touchend',170,140,1);
  touch('touchmove',200,150,2);advance(20);touch('touchmove',244,150,2);assert.ok(axis()[0]>0);
  touch('touchcancel',244,150,2);assert.deepEqual(axis(),[0,0]);
+});
+
+test('v255 analysis is explicitly started, bounded, privacy-safe and stops collecting when finished',()=>{
+ const {api,advance}=boot('wow',{},wowEdition);const a=api.analysis;
+ assert.equal(a.running,false);a.mark('cameraClaims');assert.equal(a.report,null);
+ assert.equal(a.start({width:500,height:300,precision:true,chat:'private',token:'secret',size:NaN}),true);
+ assert.equal(a.start(),false);
+ a.claim(25,false);a.claim(75,true);a.camera(true,false,true);
+ a.mark('rightAttempts');a.mark('rightTimeouts');a.mark('secret');a.poll(true);advance(140);a.poll(true);
+ a.stop();const r=plain(a.report);
+ assert.equal(r.averageSwipeClaimMs,50);assert.equal(r.maxSwipeClaimMs,75);
+ assert.equal(r.counts.cameraClaims,2);assert.equal(r.counts.pointerClaims,1);assert.equal(r.counts.cameraWhileMoving,1);
+ assert.equal(r.counts.longActivePollGaps,1);assert.equal(r.maxActivePollGapMs,140);
+ assert.equal(r.counts.secret,undefined);assert.deepEqual(r.settings,{width:500,height:300,precision:true});
+ assert.ok(r.observations.some(s=>s.includes('100 ms')));assert.ok(r.observations.some(s=>s.includes('right-click')));
+ a.mark('rightSent');assert.deepEqual(plain(a.report),r);
+ a.clear();assert.equal(a.report,null);
+ a.start();advance(900001);assert.equal(a.running,false);assert.equal(a.report.ended,'15-minute limit');assert.equal(a.report.elapsedSeconds,900);
+});
+test('v255 in-game analysis reports real local camera and movement routing and copies only on request',async()=>{
+ const h=wowCameraHarness();const {api,window,byLabel,fire,advance,touchBatch,target}=h;
+ fire(byLabel('Touch settings'),'click');
+ const start=byLabel('Start or stop gameplay analysis'),copy=byLabel('Copy gameplay analysis report');
+ assert.ok(copy.hidden);assert.equal(api.analysis.running,false);
+ let copied='';window.navigator.clipboard={writeText:async text=>{copied=text;}};
+ fire(start,'click');assert.equal(api.analysis.running,true);
+ const stick=byLabel('Movement'), t=(identifier,x,y,target)=>({identifier,clientX:x,clientY:y,target});
+ let a=t(71,380,210,stick),b=t(72,200,100,target);
+ touchBatch('touchstart',[a],[a],stick);touchBatch('touchstart',[b],[a,b],target);advance(16);
+ a=t(71,380,170,stick);b=t(72,250,100,target);
+ touchBatch('touchmove',[a,b],[a,b],stick);api.read();
+ touchBatch('touchend',[b],[a],target);touchBatch('touchend',[a],[],stick);
+ fire(byLabel('Toggle all bags'),'click');advance(110);fire(byLabel('Toggle all bags'),'click');advance(110);
+ fire(byLabel('Touch settings'),'click');fire(start,'click');assert.equal(api.analysis.running,false);assert.equal(copied,'');
+ assert.equal(api.analysis.report.counts.cameraClaims,1);assert.equal(api.analysis.report.counts.movementStarts,1);
+ assert.equal(api.analysis.report.counts.cameraWhileMoving,1);assert.ok(api.analysis.report.counts.activePolls>=1);
+ assert.equal(api.analysis.report.counts.bagsOpened,1);assert.equal(api.analysis.report.counts.bagsClosed,1);
+ assert.equal(copy.hidden,false);fire(copy,'click');await new Promise(r=>setImmediate(r));
+ assert.ok(copied.startsWith('Cloud Touch gameplay analysis'));
+ const r=JSON.parse(copied.split('\n').slice(1).join('\n'));assert.equal(r.version,'1.1.255');
+ window.navigator.clipboard.writeText=async()=>{throw Error('denied')};fire(copy,'click');await new Promise(r=>setImmediate(r));
+ assert.equal(byLabel('Manual analysis report').value,copied);
+ fire(byLabel('Clear gameplay analysis report'),'click');assert.equal(api.analysis.report,null);assert.equal(byLabel('Manual analysis report').value,'');assert.ok(copy.hidden);
+});
+test('v255 leaves EUI v35 compact, tracker and recovery strings byte-for-byte unchanged',()=>{
+ const prior=fs.readFileSync(path.join(__dirname,'../companion/wow/releases/1.1.254.txt'),'utf8');
+ const codes=s=>s.match(/!EUI_[A-Za-z0-9()]+|!EUI_'\+'[A-Za-z0-9()]+/g);
+ assert.deepEqual(codes(wowEdition),codes(prior));
 });
