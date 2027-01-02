@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         Cloud Touch — WoW Forever
 // @namespace    local.cloudtouch.forever
-// @version      1.1.255
+// @version      1.1.256
 // @description  Touch controls and EUI setup for WoW Forever on GeForce NOW.
 // @match        https://play.geforcenow.com/*
 // @match        https://*.geforcenow.com/*
@@ -224,11 +224,26 @@
     return {setMouseObserver(fn){mouseObserver=typeof fn==='function'?fn:null;}};
   }
   const rtcProbe=installRtcProbe(window);
-  const version='1.1.255';
+  const version='1.1.256';
   // Explicit, local-only test session. Fixed-size counters; no input history,
   // game pixels, chat, key identities, packet data, network or storage.
   function createGameplayAnalysis(clock,schedule=setTimeout,unschedule=clearTimeout){
-    const limit=15*60*1000;
+    const limit=30*60*1000,claimStep=5,claimCap=2000;
+    const speedBands=['slow','medium','fast','flick'],directions=['horizontal','vertical','diagonal'];
+    const bucket=()=>({samples:0,saturated:0,saturatedX:0,saturatedY:0});
+    const geometry=v=>{
+      if(!v||!Number.isFinite(v.width)||!Number.isFinite(v.height)||v.width<=0||v.height<=0)return null;
+      const g={width:Math.round(v.width),height:Math.round(v.height)};
+      if(Number.isFinite(v.visualWidth)&&v.visualWidth>0&&Number.isFinite(v.visualHeight)&&v.visualHeight>0){
+        g.visualWidth=Math.round(v.visualWidth);g.visualHeight=Math.round(v.visualHeight);
+      }
+      return g;
+    };
+    const orientation=g=>!g?'unknown':g.width===g.height?'square':g.width>g.height?'landscape':'portrait';
+    const sameGeometry=(a,b)=>!!a&&!!b&&a.width===b.width&&a.height===b.height&&a.visualWidth===b.visualWidth&&a.visualHeight===b.visualHeight;
+    const viewportRelation=(a,b)=>!a||!b?'unknown':orientation(a)!==orientation(b)?'orientationChanged':sameGeometry(a,b)?'unchanged':'resized';
+    const layoutCounts=()=>({resize:0,orientationchange:0,unchanged:0,resized:0,orientationChanged:0,unknown:0,whileInputActive:0,whilePiP:0,windowGeometryChanges:0,visualGeometryChanges:0,visualOnlyResets:0,visualViewportEvents:0,visualViewportChanges:0});
+    const connectionCounts=()=>({manual:0,physicalHandoff:0,observed:0});
     const fields=['cameraClaims','pointerClaims','cameraSamples','cameraWhileMoving','cameraWhileBags','cameraSaturated','cameraInterrupted','cameraRecoveries','cameraIdleStops','movementStarts','movementCancels','autoToggles','bagsOpened','bagsClosed','rightAttempts','rightSent','rightTimeouts','rightCanceled','rightFailed','keySent','keyBlocked','padButtonPresses','focusResets','layoutResets','pipAttempts','pipFailures','polls','activePolls','longActivePollGaps'];
     let session=null,finished=null,timer=null,previousPoll=null,serial=0;
     const bounded=(n,max=60000)=>Number.isFinite(n)?Math.round(Math.max(0,Math.min(max,n))):0;
@@ -240,9 +255,15 @@
       const flags={};
       for(const k of ['controllerInstalled','controllerConnected','precision','adaptive','autoRunButton','directKeys'])
         if(typeof config[k]==='boolean')flags[k]=config[k];
-      session={id:++serial,start:clock(),config:{...numeric,...flags},counts:Object.fromEntries(fields.map(k=>[k,0])),claimTotal:0,claimMax:0,pollMax:0};
+      const now=clock(),initial=geometry(config),connected=typeof config.controllerConnected==='boolean'?config.controllerConnected:null;
+      session={id:++serial,start:now,config:{...numeric,...flags},counts:Object.fromEntries(fields.map(k=>[k,0])),claimTotal:0,claimMax:0,pollMax:0,
+        claimHistogram:new Uint32Array(claimCap/claimStep+1),
+        cameraDetail:Object.fromEntries(directions.map(d=>[d,Object.fromEntries(speedBands.map(b=>[b,bucket()]))])),
+        layout:{...layoutCounts(),initial,lastReset:initial,lastObserved:initial,lastVisual:initial},
+        controller:{startConnected:connected,connected,at:now,connectedMs:0,disconnectedMs:0,unknownMs:0,connects:0,disconnects:0,causes:connectionCounts()}};
+
       finished=null;previousPoll=null;
-      timer=schedule(()=>{stop('15-minute limit');onExpire();},limit);
+      timer=schedule(()=>{stop('30-minute limit');onExpire();},limit);
       return true;
     }
     function mark(name){
@@ -252,10 +273,57 @@
       if(!session)return;
       mark('cameraClaims');if(pointer)mark('pointerClaims');
       const delay=bounded(ms);session.claimTotal+=delay;session.claimMax=Math.max(session.claimMax,delay);
+      session.claimHistogram[Math.min(claimCap/claimStep,Math.ceil(delay/claimStep))]++;
     }
-    function camera(moving,bags,saturated){
+    function camera(moving,bags,saturated,dx,dy,dt,ax,ay){
       if(!session)return;
       mark('cameraSamples');if(moving)mark('cameraWhileMoving');if(bags)mark('cameraWhileBags');if(saturated)mark('cameraSaturated');
+      // Only fixed-size aggregate buckets: no coordinates, vectors or per-event history retained.
+      if(![dx,dy,dt,ax,ay].every(Number.isFinite))return;
+      const x=Math.abs(dx),y=Math.abs(dy),speed=Math.hypot(x,y)/Math.max(8,Math.min(80,dt));
+      const d=x>=2*y?'horizontal':y>=2*x?'vertical':'diagonal';
+      const b=speed<.12?'slow':speed<.45?'medium':speed<.9?'fast':'flick';
+      const row=session.cameraDetail[d][b],satX=Math.abs(ax)>.98,satY=Math.abs(ay)>.98;
+      row.samples++;if(satX||satY)row.saturated++;if(satX)row.saturatedX++;if(satY)row.saturatedY++;
+    }
+    function layoutReset(reason,viewport,inputActive,pip){
+      if(!session||!['resize','orientationchange'].includes(reason))return;
+      const a=session.layout,g=geometry(viewport);
+      mark('layoutResets');a[reason]++;a[viewportRelation(a.lastReset,g)]++;
+      if(a.lastReset&&g){
+        const windowChanged=a.lastReset.width!==g.width||a.lastReset.height!==g.height;
+        const visualKnown=a.lastReset.visualWidth!==undefined&&g.visualWidth!==undefined;
+        const visualChanged=visualKnown&&(a.lastReset.visualWidth!==g.visualWidth||a.lastReset.visualHeight!==g.visualHeight);
+        if(windowChanged)a.windowGeometryChanges++;
+        if(visualChanged){a.visualGeometryChanges++;if(!windowChanged)a.visualOnlyResets++;}
+      }
+      if(inputActive)a.whileInputActive++;if(pip)a.whilePiP++;
+      a.lastReset=g;if(g)a.lastObserved=g;
+    }
+    function visualResize(viewport){
+      if(!session)return;
+      const a=session.layout,g=geometry(viewport);
+      a.visualViewportEvents++;
+      if(g&&a.lastVisual&&(g.visualWidth!==a.lastVisual.visualWidth||g.visualHeight!==a.lastVisual.visualHeight))a.visualViewportChanges++;
+      a.lastVisual=g;if(g)a.lastObserved=g;
+    }
+    function accrueConnection(a,now){
+      const dt=Math.max(0,now-a.at);
+      a[a.connected===true?'connectedMs':a.connected===false?'disconnectedMs':'unknownMs']+=dt;a.at=now;
+    }
+    function connection(connected,cause='manual'){
+      if(!session||typeof connected!=='boolean')return;
+      const a=session.controller;
+      if(connected===a.connected)return;
+      accrueConnection(a,Math.min(clock(),session.start+limit));
+      a.connected=connected;a[connected?'connects':'disconnects']++;
+      a.causes[cause==='physical-handoff'?'physicalHandoff':cause==='observed'?'observed':'manual']++;
+    }
+    function percentile(a,p){
+      if(!a.counts.cameraClaims)return null;
+      const target=Math.ceil(p*a.counts.cameraClaims);let sum=0;
+      for(let i=0;i<a.claimHistogram.length;i++){sum+=a.claimHistogram[i];if(sum>=target)return i*claimStep;}
+      return claimCap;
     }
     function poll(active){
       if(!session)return;
@@ -272,12 +340,16 @@
     function stop(reason='manual'){
       if(!session)return;
       const a=session;session=null;previousPoll=null;unschedule(timer);timer=null;
+      accrueConnection(a.controller,Math.min(clock(),a.start+limit));
       const c=a.counts,notes=[];
       if(!c.polls)notes.push('No active gamepad reads observed. Check controller connection and test during actual gameplay.');
       else if(!c.activePolls&&(c.cameraSamples||c.movementStarts))notes.push('Movement was attempted but no active-axis reads were observed. Investigate local controller handoff.');
       if(c.longActivePollGaps)notes.push('Local active-gamepad polling had gaps over 100 ms. Check Safari load or input polling; this is not network latency.');
       if(c.cameraRecoveries||c.cameraInterrupted)notes.push('Camera interruptions or recoveries observed. Retest after looting and with two fingers.');
-      if(c.cameraSamples>=20&&c.cameraSaturated/c.cameraSamples>.55)notes.push('Camera output frequently reached its limit. Compare a lower turn gain if turns feel too abrupt.');
+      if(c.cameraSamples>=20&&c.cameraSaturated/c.cameraSamples>.55)notes.push('Camera output frequently reached its limit. Compare the speed and direction buckets before changing the response curve.');
+      if(a.layout.unchanged)notes.push('Some layout resets occurred without an observed viewport geometry change; review duplicate resize/orientation events.');
+      if(a.layout.whileInputActive)notes.push('Layout resets occurred during active input. Existing safety releases are still enabled.');
+      if(a.controller.startConnected===false&&a.controller.connects)notes.push('The controller was enabled after analysis began; the initial disconnected state is not a persistent fault.');
       if(c.cameraClaims>=5&&a.claimTotal/c.cameraClaims>100)notes.push('Swipe claims often took time. Compare slow swipes before changing the threshold; finger speed affects this measure.');
       if(c.rightTimeouts||c.rightFailed)notes.push('Some right-click attempts did not complete locally. Retest equipment use and vendors.');
       if(c.rightAttempts>c.rightSent+c.rightCanceled+c.rightTimeouts+c.rightFailed)notes.push('Some right-click outcomes were not observed before the test ended.');
@@ -285,17 +357,29 @@
       if(c.pipFailures)notes.push('Picture in Picture failures observed. Check video compatibility before changing controls.');
       if(!c.cameraClaims||!c.movementStarts||!c.rightAttempts)notes.push('Not every control was exercised. Include camera, movement and right-click in the next test.');
       if(!notes.length)notes.push('No listed local warning triggered. Compare with actual gameplay; this does not prove server-side success.');
-      finished={schema:1,version,elapsedSeconds:Math.round(Math.min(limit,Math.max(0,clock()-a.start))/1000),
-        ended:reason==='15-minute limit'?'15-minute limit':'manual',settings:a.config,counts:{...c},
+      const cc=a.controller,l=a.layout;
+      finished={schema:2,version,elapsedSeconds:Math.round(Math.min(limit,Math.max(0,clock()-a.start))/1000),
+        ended:reason==='30-minute limit'?'30-minute limit':'manual',settings:a.config,counts:{...c},
         averageSwipeClaimMs:c.cameraClaims?Math.round(a.claimTotal/c.cameraClaims):null,maxSwipeClaimMs:c.cameraClaims?a.claimMax:null,
+        medianSwipeClaimMs:percentile(a,.5),p95SwipeClaimMs:percentile(a,.95),
+        claimPercentileMethod:'5 ms upper-bound buckets, capped at 2000 ms; local gesture recognition only',
+        cameraDetail:{speedMeasurement:'Effective CSS px/ms using the same 8–80 ms interval bounds as the controller curve',speedBandsCssPxPerMs:{slow:'<0.12',medium:'0.12–<0.45',fast:'0.45–<0.9',flick:'>=0.9'},nearLimitThreshold:0.98,byDirectionAndSpeed:a.cameraDetail},
+        layoutDetail:{...l,initialOrientation:orientation(l.initial),lastObservedOrientation:orientation(l.lastObserved)},
+        controllerDetail:{startConnected:cc.startConnected,endConnected:cc.connected,connectedSeconds:Math.round(cc.connectedMs/1000),
+          disconnectedSeconds:Math.round(cc.disconnectedMs/1000),unknownSeconds:Math.round(cc.unknownMs/1000),connections:cc.connects,disconnections:cc.disconnects,causes:cc.causes,
+          scope:'Virtual controller enabled time; not proof of server connection or usable foreground time.'},
+
         maxActivePollGapMs:c.activePolls>1?a.pollMax:null,observations:notes,
         scope:'Local controller observations only; no WoW state, video, chat, credentials, input coordinates, key identities, raw packets, or server acknowledgments.'};
     }
     function clear(){if(session)stop();finished=null;}
-    return {start,stop,clear,mark,claim,camera,poll,breakPoll(){previousPoll=null;},
+    return {start,stop,clear,mark,claim,camera,poll,layoutReset,visualResize,connection,breakPoll(){previousPoll=null;},
       get running(){return !!session;},get token(){return session?.id??null;},get report(){return finished;}};
   }
   const analysis=createGameplayAnalysis(()=>performance.now());
+  function analysisViewport(){
+    return {width:innerWidth,height:innerHeight,visualWidth:window.visualViewport?.width,visualHeight:window.visualViewport?.height};
+  }
   const key='cloudtouch-wow-only-v1';
   const defaults = {screenTurnGain:1.55,thumbX:0,thumbY:0,thumbScale:.96,ctUtilities:true,size:1,opacity:.55,axisMode:'snapshot',positions:{},cameraMode:'screen',cameraOrigin:'floating',moveOrigin:'floating',sensitivity:2.2,swipeGain:2.45,swipeStop:50,swipeJitter:.7,deadzone:.06,curve:'linear',moveCurve:'linear',moveTravel:.34,invertX:false,invertY:false,isolateSticks:true,adaptiveCamera:true,lightweight:false,autoRunButton:true,leftHanded:false,fadeControls:false,verticalRatio:.8,wowSwipeThreshold:4,rightOffsetX:0,rightOffsetY:0,rightClickMarker:false,wowMouseSlop:5,wowMoveSize:1,wowJumpSize:1,wowSteerRun:true,wowPrecision:true,wowHorizontalAssist:true,wowInteract:true,wowInteractBinding:"2",thumbDirect:true,zoneLayout:{},thumbKeys:{},thumbOff:{},thumbGuide:false,controlScales:{}};
   const settings={...defaults};
@@ -418,7 +502,7 @@
     if(analysis.running){
       analysis.breakPoll();
       if(['blur','hidden','pagehide','bfcache-restore'].includes(event))analysis.mark('focusResets');
-      if(['resize','orientationchange'].includes(event))analysis.mark('layoutResets');
+      if(['resize','orientationchange'].includes(event))analysis.layoutReset(event,analysisViewport(),active.size>0||keyOwners.size>0||axes.some(v=>Math.abs(v)>.01)||buttons.some(b=>b.pressed),pipOpen||pipChanging);
     }
     // Keep the explicit run latch through interaction handoffs. A hidden
     // document still reports neutral axes; closing/disconnecting the game
@@ -455,7 +539,7 @@
     if(run)startAuto();else stopAuto();
   }
   function announce(type){try {window.dispatchEvent(new GamepadEvent(type,{gamepad:pad}));} catch (_) {const e=new Event(type); Object.defineProperty(e,'gamepad',{value:pad}); window.dispatchEvent(e);} }
-  function toggle(on){ if (!installed || enabled===on) return; reset(on?'connect':'disconnect'); enabled=on; if(on){let real=[];try{real=Array.from(native()||[]);}catch(_){} slot=real.findIndex(x=>!x);if(slot<0)slot=real.length;} announce(on?'gamepadconnected':'gamepaddisconnected'); update(); }
+  function toggle(on,cause='manual'){ if (!installed || enabled===on) return; reset(on?'connect':'disconnect'); enabled=on;analysis.connection(on,cause); if(on){let real=[];try{real=Array.from(native()||[]);}catch(_){} slot=real.findIndex(x=>!x);if(slot<0)slot=real.length;} announce(on?'gamepadconnected':'gamepaddisconnected'); update(); }
   const fadingEnabled=()=>settings.fadeControls;
   function wake(){if(!hud||!fadingEnabled())return;hud.classList.remove('idle');fadeDeadline=performance.now()+1800;if(fadeTimer)return;fadeTimer=setTimeout(function fade(){fadeTimer=null;const remaining=fadeDeadline-performance.now();if(remaining>0||active.size||autoRunning){fadeTimer=setTimeout(fade,Math.max(100,remaining>0?remaining:500));return;}hud.classList.add('idle');},1800);}
 
@@ -635,17 +719,29 @@
   const interactIndex=()=>[1,2,3,4,5,10,11,12,13,14,15].includes(Number(settings.wowInteractBinding))?Number(settings.wowInteractBinding):2;
   // Faster intentional drags claim earlier; gentle movement retains the configured threshold.
   function claimThreshold(distance,elapsed){const base=swipeThreshold();return settings.wowPrecision?Math.max(wowNum('wowMouseSlop',5,4,16),base*(distance/Math.max(8,elapsed)>.18?.65:1)):base;}
-  // Smooth horizontal response from small adjustments to a fast flick.
-  function turnFactor(speed){
-    const t=clamp((speed-.045)/.40,0,1);
-    return .68+.92*t*t*(3-2*t);
+  // Independent, monotonic speed curves with a soft middle range and full
+  // endpoint. Vertical reaches full output slightly sooner for short swipes.
+  // Preserve the saved gain controls and the nonadaptive/joystick paths.
+  function adaptiveScreenAxis(speed,vertical,gain){
+    const full=vertical?.78:.90,shape=vertical?2.95:3.3;
+    const t=clamp(speed*gain/full,0,1);
+    if(t===1)return 1;
+    const k=clamp((t-.25)/.75,0,1),smooth=k*k*(3-2*k);
+    return (.76*Math.tanh(shape*t)+.24*smooth)/(.76*Math.tanh(shape)+.24);
   }
-  function precisionVector(dx,dy,dt){const mag=Math.hypot(dx,dy);if(!mag)return [0,0];const speed=mag/Math.max(8,Math.min(80,dt));const gain=wowNum('swipeGain',3.5,.4,4);const input=speed*gain*(settings.adaptiveCamera?(.75+.65*Math.min(1,speed/1.2)):1);const strength=Math.min(1,Math.tanh(input*1.15));let x=dx/mag*strength,y=dy/mag*strength;
-    if(settings.adaptiveCamera&&settings.cameraMode==='screen'){x*=turnFactor(Math.abs(dx)/clamp(dt,8,80));y*=turnFactor(Math.abs(dy)/clamp(dt,8,80));}
+  function precisionVector(dx,dy,dt){const mag=Math.hypot(dx,dy);if(!mag)return [0,0];const time=clamp(dt,8,80),gain=wowNum('swipeGain',3.5,.4,4);let x,y;
+    if(settings.adaptiveCamera&&settings.cameraMode==='screen'){
+      const scaled=gain/2.45*wowNum('screenTurnGain',1.55,1,2.5)/1.55;
+      x=Math.sign(dx)*adaptiveScreenAxis(Math.abs(dx)/time,false,scaled);
+      y=Math.sign(dy)*adaptiveScreenAxis(Math.abs(dy)/time,true,scaled);
+    }else{
+      const speed=mag/time,input=speed*gain*(settings.adaptiveCamera?(.75+.65*Math.min(1,speed/1.2)):1);
+      const strength=Math.min(1,Math.tanh(input*1.15));x=dx/mag*strength;y=dy/mag*strength;
+    }
     if(settings.wowHorizontalAssist&&Math.abs(dx)>2.5*Math.abs(dy))y*=.45+.55*Math.min(1,Math.abs(dy/dx)*2.5);return [x*(settings.invertX?-1:1),y*(settings.invertY?-1:1)];}
   function wowCamera(x,y){return isWoW()?[clamp(x,-1,1),clamp(y*wowNum('verticalRatio',.8,.25,1.5),-1,1)]:[x,y];}
   let hitBounds=null,hitAt=-Infinity;function hitStream(){const now=performance.now();if(now-hitAt>80){hitBounds=streamBounds();hitAt=now;}return hitBounds;}
-  window.addEventListener('resize',()=>{hitAt=-Infinity;});window.visualViewport?.addEventListener('resize',()=>{hitAt=-Infinity;});
+  window.addEventListener('resize',()=>{hitAt=-Infinity;});window.visualViewport?.addEventListener('resize',()=>{hitAt=-Infinity;if(analysis.running)analysis.visualResize(analysisViewport());});
   function wowRightEligible(){return rightMode&&isWoW()&&enabled&&visible&&!edit&&!!panel?.hidden&&!document.hidden;}
   let rightMarker,markerTimer;
   function markRightTouch(x,y){
@@ -710,13 +806,16 @@
       if(first&&(d<claimThreshold(d,elapsed)))return false;
       if(!first&&mag<wowNum('swipeJitter',.7,.2,3))return true;
       if(first){g.claimed=true;analysis.claim(elapsed,g===pointerGesture);}
-      const [ax,ay]=precisionVector(first?x-g.startX:dx,first?y-g.startY:dy,first?elapsed:now-g.at);
-      screenAxis(ax,ay);if(analysis.running)analysis.camera(Math.abs(axes[0])+Math.abs(axes[1])>.01,itemContext(),Math.max(Math.abs(axes[2]),Math.abs(axes[3]))>.98);g.x=x;g.y=y;g.at=now;g.lastMotionAt=now;wake();armScreenStop(wowNum('swipeStop',50,25,100));return true;
+      const sx=first?x-g.startX:dx,sy=first?y-g.startY:dy,dt=first?elapsed:now-g.at;
+      const [ax,ay]=precisionVector(sx,sy,dt);
+      if(settings.adaptiveCamera)cameraAxis(ax,ay,true);else screenAxis(ax,ay);
+      if(analysis.running)analysis.camera(Math.abs(axes[0])+Math.abs(axes[1])>.01,itemContext(),Math.max(Math.abs(axes[2]),Math.abs(axes[3]))>.98,sx,sy,dt,axes[2],axes[3]);g.x=x;g.y=y;g.at=now;g.lastMotionAt=now;wake();armScreenStop(wowNum('swipeStop',50,25,100));return true;
     }
+    const sampleX=g.claimed?dx:x-g.startX,sampleY=g.claimed?dy:y-g.startY,sampleTime=g.claimed?now-g.at:now-g.startedAt;
 if(!g.claimed){if(Math.hypot(x-g.startX,y-g.startY)<swipeThreshold())return false;g.claimed=true;analysis.claim(now-g.startedAt,g===pointerGesture);g.x=x;g.y=y;g.at=now; // use initial direction, not a jump from the joystick center
       const d=Math.hypot(x-g.startX,y-g.startY);const v=Math.min(.85,d/24*settings.swipeGain);screenAxis((x-g.startX)/d*v*(settings.invertX?-1:1),(y-g.startY)/d*v*(settings.invertY?-1:1));
     }else if(mag>=Math.max(.7,Number(settings.swipeJitter)||.7)){const dt=Math.max(8,Math.min(80,now-g.at)),speed=mag/dt;const strength=Math.min(1,speed*settings.swipeGain*(settings.adaptiveCamera?(.75+.65*Math.min(1,speed/1.2)):1));screenAxis(dx/mag*strength*(settings.invertX?-1:1),dy/mag*strength*(settings.invertY?-1:1));g.x=x;g.y=y;g.at=now;}else return true;
-    if(analysis.running)analysis.camera(Math.abs(axes[0])+Math.abs(axes[1])>.01,itemContext(),Math.max(Math.abs(axes[2]),Math.abs(axes[3]))>.98);wake();g.lastMotionAt=now;armScreenStop(wowNum('swipeStop',35,25,100));return true;}
+    if(analysis.running)analysis.camera(Math.abs(axes[0])+Math.abs(axes[1])>.01,itemContext(),Math.max(Math.abs(axes[2]),Math.abs(axes[3]))>.98,sampleX,sampleY,sampleTime,axes[2],axes[3]);wake();g.lastMotionAt=now;armScreenStop(wowNum('swipeStop',35,25,100));return true;}
   // The first camera touch may claim motion, while additional native touches
   // still reach the streamed interface. Never suppress native mouse down/up.
   const nativeWowTouches=new Map(),nativeWowPointers=new Map();let recentNativeWow=[];
@@ -1631,7 +1730,7 @@ if(!g.claimed){if(Math.hypot(x-g.startX,y-g.startY)<swipeThreshold())return fals
     window.addEventListener('pagehide',leaving);
     window.addEventListener('pageshow',returning);
     bar.append(power,eye,gear,toolbarToggle);sh.append(bar);
-    panel=make('div','panel');panel.hidden=true;const head=make('div','line');head.append(make('h2','','Touch controls · v1.1.255'),iconButton('close','Close settings',()=>{panel.hidden=true;sync();}));panel.append(head);status=make('div','status');panel.append(status);
+    panel=make('div','panel');panel.hidden=true;const head=make('div','line');head.append(make('h2','','Touch controls · v1.1.256'),iconButton('close','Close settings',()=>{panel.hidden=true;sync();}));panel.append(head);status=make('div','status');panel.append(status);
 
     const euiCopy=createEuiCopy(sh,sync);panel.append(euiCopy.start);
     const controls={},sliderReadouts=new Map();
@@ -1663,7 +1762,7 @@ if(!g.claimed){if(Math.hypot(x-g.startX,y-g.startY)<swipeThreshold())return fals
     check('Fade idle controls','fadeControls',floatingControls);
 
     const review=make('details');review.append(make('summary','','Gameplay analysis'));
-    const reviewInfo=make('div','status','Optional local test · no video or chat. Stops after 15 minutes.');
+    const reviewInfo=make('div','status','Optional local test · no video or chat. Stops after 30 minutes.');
     reviewInfo.setAttribute('role','status');
     const reviewNotes=make('ul');reviewNotes.hidden=true;
     const reviewText=make('textarea');reviewText.readOnly=true;reviewText.hidden=true;reviewText.setAttribute('aria-label','Manual analysis report');
@@ -1671,7 +1770,7 @@ if(!g.claimed){if(Math.hypot(x-g.startX,y-g.startY)<swipeThreshold())return fals
       if(analysis.running){analysis.stop();renderReview();return;}
       if(!analysis.start({screenTurnGain:settings.screenTurnGain,swipeGain:settings.swipeGain,swipeStop:settings.swipeStop,
         wowMouseSlop:settings.wowMouseSlop,verticalRatio:settings.verticalRatio,size:settings.size,opacity:settings.opacity,
-        rightOffsetX:settings.rightOffsetX,rightOffsetY:settings.rightOffsetY,width:innerWidth,height:innerHeight,
+        rightOffsetX:settings.rightOffsetX,rightOffsetY:settings.rightOffsetY,...analysisViewport(),
         controllerInstalled:installed,controllerConnected:enabled,precision:!!settings.wowPrecision,adaptive:!!settings.adaptiveCamera,
         autoRunButton:!!settings.autoRunButton,directKeys:!!settings.thumbDirect},renderReview))return;
       reviewText.hidden=true;reviewText.value='';panel.hidden=true;sync();
@@ -1692,7 +1791,7 @@ if(!g.claimed){if(Math.hypot(x-g.startX,y-g.startY)<swipeThreshold())return fals
       reviewNotes.replaceChildren(...(analysis.report?.observations||[]).map(note=>make('li','',note)));
       if(analysis.running)reviewInfo.textContent='Analysis running · play normally, then stop here.';
       else if(analysis.report)reviewInfo.textContent='Test complete · '+analysis.report.elapsedSeconds+'s · '+analysis.report.observations.length+' observations';
-      else reviewInfo.textContent='Optional local test · no video or chat. Stops after 15 minutes.';
+      else reviewInfo.textContent='Optional local test · no video or chat. Stops after 30 minutes.';
     }
     review.append(reviewInfo,reviewToggle,reviewNotes,reviewCopy,reviewClear,reviewText);panel.append(review);renderReview();
     review.addEventListener('toggle',renderReview);
@@ -1709,11 +1808,11 @@ if(!g.claimed){if(Math.hypot(x-g.startX,y-g.startY)<swipeThreshold())return fals
       let physical=false;
       try{physical=profile==='wow'&&Array.from(native()||[]).some(p=>p&&p.connected!==false&&p!==pad);}catch(_){return;}
       if(physical&&!pausedPad){
-        pausedPad={enabled,visible};reset('physical-controller');if(enabled)toggle(false);
+        pausedPad={enabled,visible};reset('physical-controller');if(enabled)toggle(false,'physical-handoff');
         visible=false;hud.hidden=true;edit=false;hud.classList.remove('editing');
       }else if(!physical&&pausedPad){
         const prev=pausedPad;pausedPad=null;visible=prev.visible;hud.hidden=!visible;
-        if(prev.enabled&&!enabled)toggle(true);
+        if(prev.enabled&&!enabled)toggle(true,'physical-handoff');
       }else return;
       sync();
     }
