@@ -1514,13 +1514,28 @@ test('WoW editor supports drag, size, save and cancel without key presses',()=>{
  fire(byLabel('Close settings'),'click');assert.equal(api.settings.zoneLayout[5].size,72);
  assert.ok(parseFloat(slot.style.width)<width);assert.deepEqual(keys,[]);
 });
-test('WoW screen swipe matches horizontal and vertical speed curves',()=>{
+test('v256 adaptive screen curves preserve fine control, separate axes and reach full output at fast swipe speeds',()=>{
  const {api}=playWow();
- for(const [dx,small] of [[1,true],[16,false]]){
-  api.settings.adaptiveCamera=true;const [x,y]=api.precisionVector(dx,1,20);
-  api.settings.cameraMode='joystick';const [base,v]=api.precisionVector(dx,1,20);
-  assert.ok(y<v);assert.ok(small?x<base:x>base);api.settings.cameraMode='screen';
+ api.settings.adaptiveCamera=true;api.settings.cameraMode='screen';
+ let prevX=0,prevY=0;
+ for(let i=1;i<=140;i++){
+  const d=i/100*20,x=api.precisionVector(d,0,20)[0],y=api.precisionVector(0,d,20)[1];
+  assert.ok(x>=prevX&&y>=prevY&&x<=1&&y<=1);
+  assert.equal(api.precisionVector(-d,0,20)[0],-x);
+  assert.equal(api.precisionVector(0,-d,20)[1],-y);
+  prevX=x;prevY=y;
  }
+ assert.equal(prevX,1);assert.equal(prevY,1);
+ const x=api.precisionVector(8,0,20)[0],y=api.precisionVector(0,8,20)[1];
+ assert.ok(x>.5&&x<.9);assert.ok(y>x&&y<.95);
+ assert.equal(api.precisionVector(18,0,20)[0],1);assert.equal(api.precisionVector(0,18,20)[1],1);
+ assert.equal(api.precisionVector(0,0,20)[0],0);
+ const mixed=api.precisionVector(16,1,20);
+ assert.ok(mixed[0]>.9&&mixed[1]<.1,'near-horizontal assist remains effective');
+ // Other camera modes retain the established formula.
+ api.settings.cameraMode='joystick';const [a,b]=api.precisionVector(8,8,20);assert.equal(a,b);
+ api.settings.cameraMode='screen';api.settings.adaptiveCamera=false;
+ const v=api.precisionVector(8,8,20);assert.equal(v[0],v[1]);
 });
 test('WoW inventory ordinary movement passes native input unchanged',()=>{
  const {api,fire,byLabel,advance}=playWow();fire(byLabel('Toggle all bags'),'click');advance(100);
@@ -1574,9 +1589,11 @@ test('Persistent Use mode stays on until toggled, across native event orders',()
   fire(use,'click');assert.equal(use.getAttribute('aria-pressed'),'false');
  }
 });
-test('Screen axis symmetry at slow and fast speeds',()=>{
+test('Screen axis curves keep both fast endpoints and vertical quick response',()=>{
  const {api}=playWow();
- for(const d of [1,18])assert.equal(Math.abs(api.precisionVector(d,0,25)[0]),Math.abs(api.precisionVector(0,d,25)[1]));
+ assert.ok(api.precisionVector(0,1,25)[1]>api.precisionVector(1,0,25)[0]);
+ assert.ok(api.precisionVector(0,18,25)[1]>api.precisionVector(18,0,25)[0]);
+ assert.equal(api.precisionVector(30,0,25)[0],1);assert.equal(api.precisionVector(0,30,25)[1],1);
 });
 test('WoW toolbar leaves keyboard and paste to the native stream',()=>{
  const {byLabel}=playWow();
@@ -2033,7 +2050,7 @@ test('v255 analysis is explicitly started, bounded, privacy-safe and stops colle
  assert.ok(r.observations.some(s=>s.includes('100 ms')));assert.ok(r.observations.some(s=>s.includes('right-click')));
  a.mark('rightSent');assert.deepEqual(plain(a.report),r);
  a.clear();assert.equal(a.report,null);
- a.start();advance(900001);assert.equal(a.running,false);assert.equal(a.report.ended,'15-minute limit');assert.equal(a.report.elapsedSeconds,900);
+ a.start();advance(900001);assert.equal(a.running,true);advance(900000);assert.equal(a.running,false);assert.equal(a.report.ended,'30-minute limit');assert.equal(a.report.elapsedSeconds,1800);
 });
 test('v255 in-game analysis reports real local camera and movement routing and copies only on request',async()=>{
  const h=wowCameraHarness();const {api,window,byLabel,fire,advance,touchBatch,target}=h;
@@ -2055,7 +2072,7 @@ test('v255 in-game analysis reports real local camera and movement routing and c
  assert.equal(api.analysis.report.counts.bagsOpened,1);assert.equal(api.analysis.report.counts.bagsClosed,1);
  assert.equal(copy.hidden,false);fire(copy,'click');await new Promise(r=>setImmediate(r));
  assert.ok(copied.startsWith('Cloud Touch gameplay analysis'));
- const r=JSON.parse(copied.split('\n').slice(1).join('\n'));assert.equal(r.version,'1.1.255');
+ const r=JSON.parse(copied.split('\n').slice(1).join('\n'));assert.equal(r.version,'1.1.256');assert.equal(r.schema,2);
  window.navigator.clipboard.writeText=async()=>{throw Error('denied')};fire(copy,'click');await new Promise(r=>setImmediate(r));
  assert.equal(byLabel('Manual analysis report').value,copied);
  fire(byLabel('Clear gameplay analysis report'),'click');assert.equal(api.analysis.report,null);assert.equal(byLabel('Manual analysis report').value,'');assert.ok(copy.hidden);
@@ -2064,4 +2081,66 @@ test('v255 leaves EUI v35 compact, tracker and recovery strings byte-for-byte un
  const prior=fs.readFileSync(path.join(__dirname,'../companion/wow/releases/1.1.254.txt'),'utf8');
  const codes=s=>s.match(/!EUI_[A-Za-z0-9()]+|!EUI_'\+'[A-Za-z0-9()]+/g);
  assert.deepEqual(codes(wowEdition),codes(prior));
+});
+
+test('v256 diagnostic percentiles and speed-direction buckets use only aggregates',()=>{
+ const {api}=boot('wow',{},wowEdition),a=api.analysis;
+ a.start();
+ for(const ms of [1,10,16,40,2001])a.claim(ms,false);
+ a.camera(true,false,false,1,0,20,.1,0);
+ a.camera(true,false,true,10,0,20,1,0);
+ a.camera(false,false,true,0,-20,20,0,-1);
+ a.camera(false,true,false,4,4,20,.4,.5);
+ a.stop();const r=plain(a.report),d=r.cameraDetail.byDirectionAndSpeed;
+ assert.equal(r.medianSwipeClaimMs,20);assert.equal(r.p95SwipeClaimMs,2000);
+ assert.equal(r.maxSwipeClaimMs,2001);assert.equal(d.horizontal.slow.samples,1);
+ assert.deepEqual(d.horizontal.fast,{samples:1,saturated:1,saturatedX:1,saturatedY:0});
+ assert.deepEqual(d.vertical.flick,{samples:1,saturated:1,saturatedX:0,saturatedY:1});
+ assert.equal(d.diagonal.medium.samples,1);
+ assert.equal(Object.values(d).flatMap(Object.values).reduce((n,b)=>n+b.samples,0),r.counts.cameraSamples);
+ assert.equal(r.claimHistogram,undefined);
+ assert.equal(r.counts.cameraSaturated,2);
+});
+test('v256 observes real screen swipe output without an extra gain multiplication',()=>{
+ const {api,touch,advance,axis}=wowCameraHarness();
+ touch('touchstart',100,100);advance(20);touch('touchmove',108,100);
+ assert.ok(Math.abs(axis()[0]-api.precisionVector(8,0,20)[0])<1e-10);
+ touch('touchend',108,100);assert.deepEqual(axis(),[0,0]);
+ touch('touchstart',100,100);advance(20);touch('touchmove',120,100);
+ assert.equal(axis()[0],1);touch('touchend',120,100);assert.deepEqual(axis(),[0,0]);
+});
+test('v256 layout analysis separates resize sources, changes and input safety resets',()=>{
+ const {api,advance}=boot('wow',{},wowEdition),a=api.analysis;
+ const first={width:440,height:736,visualWidth:440,visualHeight:700};
+ a.start(first);
+ a.layoutReset('resize',first,false,false);
+ a.visualResize({...first,visualHeight:680});
+ a.layoutReset('resize',{...first,visualHeight:680},true,false);
+ a.layoutReset('orientationchange',{width:736,height:440,visualWidth:736,visualHeight:440},true,true);
+ a.layoutReset('untrusted',first,true,true);
+ a.stop();const r=plain(a.report),l=r.layoutDetail;
+ assert.equal(r.counts.layoutResets,3);assert.equal(l.resize,2);assert.equal(l.orientationchange,1);
+ assert.equal(l.unchanged,1);assert.equal(l.resized,1);assert.equal(l.orientationChanged,1);
+ assert.equal(l.windowGeometryChanges,1);assert.equal(l.visualGeometryChanges,2);assert.equal(l.visualOnlyResets,1);
+ assert.equal(l.whileInputActive,2);assert.equal(l.whilePiP,1);assert.equal(l.visualViewportEvents,1);assert.equal(l.visualViewportChanges,1);
+ assert.equal(l.initialOrientation,'portrait');assert.equal(l.lastObservedOrientation,'landscape');
+});
+test('v256 tracks controller state through actual power toggles and layout reset',()=>{
+ const {api,byLabel,fire,advance,emit}=mountedOverlay({},wowEdition);
+ fire(byLabel('Start or stop gameplay analysis'),'click');
+ // Start review while disabled, then connect.
+ advance(1000);fire(byLabel('Connect controller'),'click');advance(3000);
+ emit('resize');fire(byLabel('Disconnect controller'),'click');advance(2000);
+ fire(byLabel('Connect controller'),'click');advance(4000);api.analysis.stop();
+ const r=plain(api.analysis.report),c=r.controllerDetail;
+ assert.equal(c.startConnected,false);assert.equal(c.endConnected,true);
+ assert.equal(c.connectedSeconds,7);assert.equal(c.disconnectedSeconds,3);assert.equal(c.unknownSeconds,0);
+ assert.equal(c.connections,2);assert.equal(c.disconnections,1);assert.equal(c.causes.manual,3);
+ assert.equal(r.counts.layoutResets,1);assert.equal(r.layoutDetail.unchanged,1);
+});
+test('v256 archive preserves v255 and EUI codes byte-for-byte',()=>{
+ const prior=fs.readFileSync(path.join(__dirname,'../companion/wow/releases/1.1.255.txt'),'utf8');
+ const codes=s=>s.match(/!EUI_[A-Za-z0-9()]+|!EUI_'\+'[A-Za-z0-9()]+/g);
+ assert.deepEqual(codes(wowEdition),codes(prior));
+ assert.match(prior,/^\/\/ @version\s+1\.1\.255$/m);
 });
