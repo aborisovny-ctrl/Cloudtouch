@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         Cloud Touch — WoW Forever
 // @namespace    local.cloudtouch.forever
-// @version      1.1.256
+// @version      1.1.257
 // @description  Touch controls and EUI setup for WoW Forever on GeForce NOW.
 // @match        https://play.geforcenow.com/*
 // @match        https://*.geforcenow.com/*
@@ -224,26 +224,57 @@
     return {setMouseObserver(fn){mouseObserver=typeof fn==='function'?fn:null;}};
   }
   const rtcProbe=installRtcProbe(window);
-  const version='1.1.256';
+  const version='1.1.257';
   // Explicit, local-only test session. Fixed-size counters; no input history,
   // game pixels, chat, key identities, packet data, network or storage.
+  const geometry=v=>{
+    if(!v||!Number.isFinite(v.width)||!Number.isFinite(v.height)||v.width<=0||v.height<=0)return null;
+    const g={width:Math.round(v.width),height:Math.round(v.height)};
+    if(Number.isFinite(v.visualWidth)&&v.visualWidth>0&&Number.isFinite(v.visualHeight)&&v.visualHeight>0){
+      g.visualWidth=Math.round(v.visualWidth);g.visualHeight=Math.round(v.visualHeight);
+    }
+    return g;
+  };
+  const orientation=g=>!g?'unknown':g.width===g.height?'square':g.width>g.height?'landscape':'portrait';
+  const sameGeometry=(a,b)=>!!a&&!!b&&a.width===b.width&&a.height===b.height&&a.visualWidth===b.visualWidth&&a.visualHeight===b.visualHeight;
+  const viewportRelation=(a,b)=>!a||!b?'unknown':orientation(a)!==orientation(b)?'orientationChanged':sameGeometry(a,b)?'unchanged':'resized';
+  // Only duplicate layout events are suppressed; unknown geometry fails open.
+  function createLayoutResetGate(initial){
+    let previous=geometry(initial);
+    return viewport=>{
+      const next=geometry(viewport),duplicate=sameGeometry(previous,next);
+      previous=next;
+      return !duplicate;
+    };
+  }
   function createGameplayAnalysis(clock,schedule=setTimeout,unschedule=clearTimeout){
     const limit=30*60*1000,claimStep=5,claimCap=2000;
     const speedBands=['slow','medium','fast','flick'],directions=['horizontal','vertical','diagonal'];
     const bucket=()=>({samples:0,saturated:0,saturatedX:0,saturatedY:0});
-    const geometry=v=>{
-      if(!v||!Number.isFinite(v.width)||!Number.isFinite(v.height)||v.width<=0||v.height<=0)return null;
-      const g={width:Math.round(v.width),height:Math.round(v.height)};
-      if(Number.isFinite(v.visualWidth)&&v.visualWidth>0&&Number.isFinite(v.visualHeight)&&v.visualHeight>0){
-        g.visualWidth=Math.round(v.visualWidth);g.visualHeight=Math.round(v.visualHeight);
-      }
-      return g;
-    };
-    const orientation=g=>!g?'unknown':g.width===g.height?'square':g.width>g.height?'landscape':'portrait';
-    const sameGeometry=(a,b)=>!!a&&!!b&&a.width===b.width&&a.height===b.height&&a.visualWidth===b.visualWidth&&a.visualHeight===b.visualHeight;
-    const viewportRelation=(a,b)=>!a||!b?'unknown':orientation(a)!==orientation(b)?'orientationChanged':sameGeometry(a,b)?'unchanged':'resized';
-    const layoutCounts=()=>({resize:0,orientationchange:0,unchanged:0,resized:0,orientationChanged:0,unknown:0,whileInputActive:0,whilePiP:0,windowGeometryChanges:0,visualGeometryChanges:0,visualOnlyResets:0,visualViewportEvents:0,visualViewportChanges:0});
+    const layoutCounts=()=>({events:0,duplicateEventsSkipped:0,duplicateWhileInputActive:0,resize:0,orientationchange:0,unchanged:0,resized:0,orientationChanged:0,unknown:0,whileInputActive:0,whilePiP:0,windowGeometryChanges:0,visualGeometryChanges:0,visualOnlyResets:0,visualViewportEvents:0,visualViewportChanges:0});
     const connectionCounts=()=>({manual:0,physicalHandoff:0,observed:0});
+    const streak=()=>({runs:0,totalMs:0,maxMs:0,maxConsecutiveSamples:0,start:null,samples:0});
+    const streakKeys=['any','horizontalAxis','verticalAxis','flick'];
+    const idleCounts=()=>({endedNormally:0,resumedAfterPause:0,quickResumes:0,interruptedBeforeResume:0,unresolved:0,totalResumeMs:0,maxResumeMs:0});
+    const pct=(n,d)=>d>0?Math.round(1000*n/d)/10:null;
+    function trackStreak(t,on,now){
+      if(on){if(t.start===null){t.start=now;t.samples=0;}t.samples++;return;}
+      if(t.start===null)return;
+      const duration=Math.max(0,now-t.start);
+      t.runs++;t.totalMs+=duration;t.maxMs=Math.max(t.maxMs,duration);
+      t.maxConsecutiveSamples=Math.max(t.maxConsecutiveSamples,t.samples);t.start=null;t.samples=0;
+    }
+    function closeStreaks(a,now){for(const k of streakKeys)trackStreak(a.streaks[k],false,now);}
+    function streakReport(t){return {runs:t.runs,totalMs:Math.round(t.totalMs),averageMs:t.runs?Math.round(t.totalMs/t.runs):null,maxMs:t.runs?Math.round(t.maxMs):null,maxConsecutiveSamples:t.maxConsecutiveSamples};}
+    function resolveIdle(a,outcome,now){
+      const pending=a.pendingIdle;if(!pending)return;a.pendingIdle=null;
+      if(outcome==='resume'){
+        const gap=Math.max(0,now-pending.at);
+        a.idle[gap<=pending.delay?'quickResumes':'resumedAfterPause']++;
+        a.idle.totalResumeMs+=gap;a.idle.maxResumeMs=Math.max(a.idle.maxResumeMs,gap);
+      }else a.idle[outcome]++;
+    }
+    const sessionTime=a=>Math.max(a.start,Math.min(clock(),a.start+limit));
     const fields=['cameraClaims','pointerClaims','cameraSamples','cameraWhileMoving','cameraWhileBags','cameraSaturated','cameraInterrupted','cameraRecoveries','cameraIdleStops','movementStarts','movementCancels','autoToggles','bagsOpened','bagsClosed','rightAttempts','rightSent','rightTimeouts','rightCanceled','rightFailed','keySent','keyBlocked','padButtonPresses','focusResets','layoutResets','pipAttempts','pipFailures','polls','activePolls','longActivePollGaps'];
     let session=null,finished=null,timer=null,previousPoll=null,serial=0;
     const bounded=(n,max=60000)=>Number.isFinite(n)?Math.round(Math.max(0,Math.min(max,n))):0;
@@ -259,6 +290,7 @@
       session={id:++serial,start:now,config:{...numeric,...flags},counts:Object.fromEntries(fields.map(k=>[k,0])),claimTotal:0,claimMax:0,pollMax:0,
         claimHistogram:new Uint32Array(claimCap/claimStep+1),
         cameraDetail:Object.fromEntries(directions.map(d=>[d,Object.fromEntries(speedBands.map(b=>[b,bucket()]))])),
+        streaks:Object.fromEntries(streakKeys.map(k=>[k,streak()])),idle:idleCounts(),pendingIdle:null,
         layout:{...layoutCounts(),initial,lastReset:initial,lastObserved:initial,lastVisual:initial},
         controller:{startConnected:connected,connected,at:now,connectedMs:0,disconnectedMs:0,unknownMs:0,connects:0,disconnects:0,causes:connectionCounts()}};
 
@@ -271,6 +303,7 @@
     }
     function claim(ms,pointer){
       if(!session)return;
+      closeStreaks(session,sessionTime(session));resolveIdle(session,'interruptedBeforeResume',sessionTime(session));
       mark('cameraClaims');if(pointer)mark('pointerClaims');
       const delay=bounded(ms);session.claimTotal+=delay;session.claimMax=Math.max(session.claimMax,delay);
       session.claimHistogram[Math.min(claimCap/claimStep,Math.ceil(delay/claimStep))]++;
@@ -279,16 +312,33 @@
       if(!session)return;
       mark('cameraSamples');if(moving)mark('cameraWhileMoving');if(bags)mark('cameraWhileBags');if(saturated)mark('cameraSaturated');
       // Only fixed-size aggregate buckets: no coordinates, vectors or per-event history retained.
-      if(![dx,dy,dt,ax,ay].every(Number.isFinite))return;
+      const now=sessionTime(session);resolveIdle(session,'resume',now);
+      if(![dx,dy,dt,ax,ay].every(Number.isFinite)){closeStreaks(session,now);return;}
       const x=Math.abs(dx),y=Math.abs(dy),speed=Math.hypot(x,y)/Math.max(8,Math.min(80,dt));
       const d=x>=2*y?'horizontal':y>=2*x?'vertical':'diagonal';
       const b=speed<.12?'slow':speed<.45?'medium':speed<.9?'fast':'flick';
       const row=session.cameraDetail[d][b],satX=Math.abs(ax)>.98,satY=Math.abs(ay)>.98;
       row.samples++;if(satX||satY)row.saturated++;if(satX)row.saturatedX++;if(satY)row.saturatedY++;
+      trackStreak(session.streaks.any,satX||satY,now);
+      trackStreak(session.streaks.horizontalAxis,satX,now);
+      trackStreak(session.streaks.verticalAxis,satY,now);
+      trackStreak(session.streaks.flick,b==='flick'&&(satX||satY),now);
     }
-    function layoutReset(reason,viewport,inputActive,pip){
+    function cameraStop(reason,claimed,idleDelay){
+      if(!session)return;
+      const a=session,now=sessionTime(a);closeStreaks(a,now);
+      if(reason==='idle'&&claimed){
+        resolveIdle(a,'unresolved',now);mark('cameraIdleStops');
+        a.pendingIdle={at:now,delay:Number.isFinite(idleDelay)?Math.max(25,Math.min(100,idleDelay)):50};
+      }else if(reason!=='idle'){
+        resolveIdle(a,reason==='end'||reason==='pointerup'?'endedNormally':'interruptedBeforeResume',now);
+      }
+    }
+    function layoutReset(reason,viewport,inputActive,pip,skipped=false){
       if(!session||!['resize','orientationchange'].includes(reason))return;
       const a=session.layout,g=geometry(viewport);
+      a.events++;
+      if(skipped){a.duplicateEventsSkipped++;if(inputActive)a.duplicateWhileInputActive++;if(g)a.lastObserved=g;return;}
       mark('layoutResets');a[reason]++;a[viewportRelation(a.lastReset,g)]++;
       if(a.lastReset&&g){
         const windowChanged=a.lastReset.width!==g.width||a.lastReset.height!==g.height;
@@ -339,15 +389,18 @@
     }
     function stop(reason='manual'){
       if(!session)return;
-      const a=session;session=null;previousPoll=null;unschedule(timer);timer=null;
-      accrueConnection(a.controller,Math.min(clock(),a.start+limit));
+      const a=session,now=sessionTime(a);session=null;previousPoll=null;unschedule(timer);timer=null;
+      closeStreaks(a,now);resolveIdle(a,'unresolved',now);
+      accrueConnection(a.controller,now);
       const c=a.counts,notes=[];
       if(!c.polls)notes.push('No active gamepad reads observed. Check controller connection and test during actual gameplay.');
       else if(!c.activePolls&&(c.cameraSamples||c.movementStarts))notes.push('Movement was attempted but no active-axis reads were observed. Investigate local controller handoff.');
       if(c.longActivePollGaps)notes.push('Local active-gamepad polling had gaps over 100 ms. Check Safari load or input polling; this is not network latency.');
       if(c.cameraRecoveries||c.cameraInterrupted)notes.push('Camera interruptions or recoveries observed. Retest after looting and with two fingers.');
       if(c.cameraSamples>=20&&c.cameraSaturated/c.cameraSamples>.55)notes.push('Camera output frequently reached its limit. Compare the speed and direction buckets before changing the response curve.');
-      if(a.layout.unchanged)notes.push('Some layout resets occurred without an observed viewport geometry change; review duplicate resize/orientation events.');
+      if(a.layout.duplicateEventsSkipped)notes.push('Duplicate resize/orientation events were ignored without releasing input.');
+      if(a.layout.unchanged)notes.push('A layout reset was accepted despite unchanged session geometry; check the first event or unavailable prior geometry.');
+      if(a.idle.quickResumes)notes.push('Some idle stops were followed by quick motion resumes. These are possible unwanted stops, not confirmed gameplay interruptions.');
       if(a.layout.whileInputActive)notes.push('Layout resets occurred during active input. Existing safety releases are still enabled.');
       if(a.controller.startConnected===false&&a.controller.connects)notes.push('The controller was enabled after analysis began; the initial disconnected state is not a persistent fault.');
       if(c.cameraClaims>=5&&a.claimTotal/c.cameraClaims>100)notes.push('Swipe claims often took time. Compare slow swipes before changing the threshold; finger speed affects this measure.');
@@ -357,13 +410,26 @@
       if(c.pipFailures)notes.push('Picture in Picture failures observed. Check video compatibility before changing controls.');
       if(!c.cameraClaims||!c.movementStarts||!c.rightAttempts)notes.push('Not every control was exercised. Include camera, movement and right-click in the next test.');
       if(!notes.length)notes.push('No listed local warning triggered. Compare with actual gameplay; this does not prove server-side success.');
-      const cc=a.controller,l=a.layout;
-      finished={schema:2,version,elapsedSeconds:Math.round(Math.min(limit,Math.max(0,clock()-a.start))/1000),
+      const cc=a.controller,l=a.layout,idle=a.idle,resumes=idle.quickResumes+idle.resumedAfterPause;
+      const rate=rows=>pct(rows.reduce((n,r)=>n+r.saturated,0),rows.reduce((n,r)=>n+r.samples,0));
+      const summary={
+        cameraSaturationPercent:pct(c.cameraSaturated,c.cameraSamples),
+        saturationPercentByDirection:Object.fromEntries(directions.map(d=>[d,rate(speedBands.map(b=>a.cameraDetail[d][b]))])),
+        saturationPercentBySpeed:Object.fromEntries(speedBands.map(b=>[b,rate(directions.map(d=>a.cameraDetail[d][b]))])),
+        duplicateLayoutResetPercent:pct(l.duplicateEventsSkipped,l.events),
+        controllerUptimePercent:pct(cc.connectedMs,cc.connectedMs+cc.disconnectedMs+cc.unknownMs),
+        controllerUnknownPercent:pct(cc.unknownMs,cc.connectedMs+cc.disconnectedMs+cc.unknownMs)
+      };
+      finished={schema:3,version,elapsedSeconds:Math.round((now-a.start)/1000),summary,
         ended:reason==='30-minute limit'?'30-minute limit':'manual',settings:a.config,counts:{...c},
         averageSwipeClaimMs:c.cameraClaims?Math.round(a.claimTotal/c.cameraClaims):null,maxSwipeClaimMs:c.cameraClaims?a.claimMax:null,
         medianSwipeClaimMs:percentile(a,.5),p95SwipeClaimMs:percentile(a,.95),
         claimPercentileMethod:'5 ms upper-bound buckets, capped at 2000 ms; local gesture recognition only',
-        cameraDetail:{speedMeasurement:'Effective CSS px/ms using the same 8–80 ms interval bounds as the controller curve',speedBandsCssPxPerMs:{slow:'<0.12',medium:'0.12–<0.45',fast:'0.45–<0.9',flick:'>=0.9'},nearLimitThreshold:0.98,byDirectionAndSpeed:a.cameraDetail},
+        cameraDetail:{speedMeasurement:'Effective CSS px/ms using the same 8–80 ms interval bounds as the controller curve',speedBandsCssPxPerMs:{slow:'<0.12',medium:'0.12–<0.45',fast:'0.45–<0.9',flick:'>=0.9'},nearLimitThreshold:0.98,byDirectionAndSpeed:a.cameraDetail,
+          saturationRuns:Object.fromEntries(streakKeys.map(k=>[k,streakReport(a.streaks[k])])),
+          saturationDurationMethod:'Observed local output held above 0.98 from first qualifying sample until next nonqualifying sample, camera stop or analysis end. Flick runs include only intervals following saturated flick samples; not server-side rotation.'},
+        cameraIdleDetail:{...idle,averageResumeMs:resumes?Math.round(idle.totalResumeMs/resumes):null,maxResumeMs:resumes?Math.round(idle.maxResumeMs):null,
+          classification:'After the existing idle timer stops output, normal release or a resume later than the configured idle delay is consistent with an intentional pause; a resume within that delay is a possible unwanted stop. Cancel/reset and analysis end are separate. Intent cannot be confirmed.'},
         layoutDetail:{...l,initialOrientation:orientation(l.initial),lastObservedOrientation:orientation(l.lastObserved)},
         controllerDetail:{startConnected:cc.startConnected,endConnected:cc.connected,connectedSeconds:Math.round(cc.connectedMs/1000),
           disconnectedSeconds:Math.round(cc.disconnectedMs/1000),unknownSeconds:Math.round(cc.unknownMs/1000),connections:cc.connects,disconnections:cc.disconnects,causes:cc.causes,
@@ -373,13 +439,14 @@
         scope:'Local controller observations only; no WoW state, video, chat, credentials, input coordinates, key identities, raw packets, or server acknowledgments.'};
     }
     function clear(){if(session)stop();finished=null;}
-    return {start,stop,clear,mark,claim,camera,poll,layoutReset,visualResize,connection,breakPoll(){previousPoll=null;},
+    return {start,stop,clear,mark,claim,camera,cameraStop,poll,layoutReset,visualResize,connection,breakPoll(){previousPoll=null;},
       get running(){return !!session;},get token(){return session?.id??null;},get report(){return finished;}};
   }
   const analysis=createGameplayAnalysis(()=>performance.now());
   function analysisViewport(){
     return {width:innerWidth,height:innerHeight,visualWidth:window.visualViewport?.width,visualHeight:window.visualViewport?.height};
   }
+  const shouldResetLayout=createLayoutResetGate(analysisViewport());
   const key='cloudtouch-wow-only-v1';
   const defaults = {screenTurnGain:1.55,thumbX:0,thumbY:0,thumbScale:.96,ctUtilities:true,size:1,opacity:.55,axisMode:'snapshot',positions:{},cameraMode:'screen',cameraOrigin:'floating',moveOrigin:'floating',sensitivity:2.2,swipeGain:2.45,swipeStop:50,swipeJitter:.7,deadzone:.06,curve:'linear',moveCurve:'linear',moveTravel:.34,invertX:false,invertY:false,isolateSticks:true,adaptiveCamera:true,lightweight:false,autoRunButton:true,leftHanded:false,fadeControls:false,verticalRatio:.8,wowSwipeThreshold:4,rightOffsetX:0,rightOffsetY:0,rightClickMarker:false,wowMouseSlop:5,wowMoveSize:1,wowJumpSize:1,wowSteerRun:true,wowPrecision:true,wowHorizontalAssist:true,wowInteract:true,wowInteractBinding:"2",thumbDirect:true,zoneLayout:{},thumbKeys:{},thumbOff:{},thumbGuide:false,controlScales:{}};
   const settings={...defaults};
@@ -499,10 +566,14 @@
   }
   function reset(reason='manual'){
     const event=typeof reason==='string'?reason:reason?.type;
+    if(event==='resize'||event==='orientationchange'){
+      const viewport=analysisViewport(),accepted=shouldResetLayout(viewport);
+      if(analysis.running)analysis.layoutReset(event,viewport,active.size>0||keyOwners.size>0||axes.some(v=>Math.abs(v)>.01)||buttons.some(b=>b.pressed),pipOpen||pipChanging,!accepted);
+      if(!accepted)return;
+    }
     if(analysis.running){
       analysis.breakPoll();
       if(['blur','hidden','pagehide','bfcache-restore'].includes(event))analysis.mark('focusResets');
-      if(['resize','orientationchange'].includes(event))analysis.layoutReset(event,analysisViewport(),active.size>0||keyOwners.size>0||axes.some(v=>Math.abs(v)>.01)||buttons.some(b=>b.pressed),pipOpen||pipChanging);
     }
     // Keep the explicit run latch through interaction handoffs. A hidden
     // document still reports neutral axes; closing/disconnecting the game
@@ -788,9 +859,10 @@
   }
   function cameraAxis(x,y,screen=false){x=Number.isFinite(x)?clamp(x,-1,1):0;y=Number.isFinite(y)?clamp(y,-1,1):0;if(!screen)[x,y]=wowCamera(x,y);if(axes[2]===x&&axes[3]===y)return;axes[2]=x;axes[3]=y;change();}
   function stopScreen(reason='end'){
-    if(analysis.running&&(screenGesture?.claimed||pointerGesture?.claimed)){
-      if(reason==='idle')analysis.mark('cameraIdleStops');
-      else if(['lost touch','new primary','multitouch','stale fallback','cancel','pointercancel','lostpointercapture'].includes(reason))analysis.mark('cameraInterrupted');
+    if(analysis.running){
+      const g=screenGesture?.claimed?screenGesture:pointerGesture?.claimed?pointerGesture:null;
+      analysis.cameraStop(reason,!!g,g?screenDeadline-g.lastMotionAt:undefined);
+      if(g&&['lost touch','new primary','multitouch','stale fallback','cancel','pointercancel','lostpointercapture'].includes(reason))analysis.mark('cameraInterrupted');
     }
     clearTimeout(screenTimer);screenTimer=null;cameraAxis(0,0);
   }
@@ -1730,7 +1802,7 @@ if(!g.claimed){if(Math.hypot(x-g.startX,y-g.startY)<swipeThreshold())return fals
     window.addEventListener('pagehide',leaving);
     window.addEventListener('pageshow',returning);
     bar.append(power,eye,gear,toolbarToggle);sh.append(bar);
-    panel=make('div','panel');panel.hidden=true;const head=make('div','line');head.append(make('h2','','Touch controls · v1.1.256'),iconButton('close','Close settings',()=>{panel.hidden=true;sync();}));panel.append(head);status=make('div','status');panel.append(status);
+    panel=make('div','panel');panel.hidden=true;const head=make('div','line');head.append(make('h2','','Touch controls · v1.1.257'),iconButton('close','Close settings',()=>{panel.hidden=true;sync();}));panel.append(head);status=make('div','status');panel.append(status);
 
     const euiCopy=createEuiCopy(sh,sync);panel.append(euiCopy.start);
     const controls={},sliderReadouts=new Map();
@@ -1790,7 +1862,10 @@ if(!g.claimed){if(Math.hypot(x-g.startX,y-g.startY)<swipeThreshold())return fals
       reviewCopy.hidden=reviewClear.hidden=reviewNotes.hidden=!analysis.report;
       reviewNotes.replaceChildren(...(analysis.report?.observations||[]).map(note=>make('li','',note)));
       if(analysis.running)reviewInfo.textContent='Analysis running · play normally, then stop here.';
-      else if(analysis.report)reviewInfo.textContent='Test complete · '+analysis.report.elapsedSeconds+'s · '+analysis.report.observations.length+' observations';
+      else if(analysis.report){
+        const r=analysis.report,s=r.summary,percent=n=>n===null?'n/a':n+'%';
+        reviewInfo.textContent='Test complete · '+r.elapsedSeconds+'s · Saturation '+percent(s.cameraSaturationPercent)+' · Duplicate resets skipped '+percent(s.duplicateLayoutResetPercent)+' · Controller uptime '+percent(s.controllerUptimePercent);
+      }
       else reviewInfo.textContent='Optional local test · no video or chat. Stops after 30 minutes.';
     }
     review.append(reviewInfo,reviewToggle,reviewNotes,reviewCopy,reviewClear,reviewText);panel.append(review);renderReview();

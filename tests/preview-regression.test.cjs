@@ -30,7 +30,7 @@ function boot(selected='wow',saved={},script=source) {
   function touch(type,x=100,y=100,id=1,target=null,trusted=false){const t={identifier:id,clientX:x,clientY:y,target};const e={type,isTrusted:trusted,timeStamp:now,changedTouches:[t],touches:type==='touchend'||type==='touchcancel'?[]:[t],cancelable:true,composedPath:()=>target?[target]:[],stopPropagation(){},preventDefault(){this.prevented=true;},stopImmediatePropagation(){this.stopped=true;}};for(const fn of listeners.get(type)||[]){fn(e);if(e.stopped)break;}return e;}
   function pointer(type,x,y,id,target){const e={type,pointerId:id,pointerType:'touch',clientX:x,clientY:y,timeStamp:now,cancelable:true,composedPath:()=>[target],preventDefault(){this.prevented=true;},stopPropagation(){},stopImmediatePropagation(){this.stopped=true;}};for(const fn of listeners.get(type)||[]){fn(e);if(e.stopped)break;}return e;}
   function touchBatch(type,changedTouches,touches,target){const e={type,changedTouches,touches,target,isTrusted:true,timeStamp:now,cancelable:true,composedPath:()=>target?[target]:[],preventDefault(){this.prevented=true;},stopPropagation(){},stopImmediatePropagation(){this.stopped=true;}};for(const fn of listeners.get(type)||[]){fn(e);if(e.stopped)break;}return e;}
-  return {api:context.api,window,advance,touch,touchBatch,pointer,mouseEvents,target,document,storage,emit:(type,event={})=>{for(const fn of listeners.get(type)||[])fn({type,...event});}};
+  return {api:context.api,window,advance,touch,touchBatch,pointer,mouseEvents,target,document,storage,setViewport:(width,height)=>{context.innerWidth=width;context.innerHeight=height;},emit:(type,event={})=>{for(const fn of listeners.get(type)||[])fn({type,...event});}};
 }
 test('script title matches version and no diagnostic collection remains',()=>{
  new vm.Script(source);assert.ok(source.includes('Touch controls · v'+source.match(/@version\s+([\d.]+)/)[1]));
@@ -2072,7 +2072,7 @@ test('v255 in-game analysis reports real local camera and movement routing and c
  assert.equal(api.analysis.report.counts.bagsOpened,1);assert.equal(api.analysis.report.counts.bagsClosed,1);
  assert.equal(copy.hidden,false);fire(copy,'click');await new Promise(r=>setImmediate(r));
  assert.ok(copied.startsWith('Cloud Touch gameplay analysis'));
- const r=JSON.parse(copied.split('\n').slice(1).join('\n'));assert.equal(r.version,'1.1.256');assert.equal(r.schema,2);
+ const r=JSON.parse(copied.split('\n').slice(1).join('\n'));assert.equal(r.version,'1.1.257');assert.equal(r.schema,3);assert.ok(r.summary);
  window.navigator.clipboard.writeText=async()=>{throw Error('denied')};fire(copy,'click');await new Promise(r=>setImmediate(r));
  assert.equal(byLabel('Manual analysis report').value,copied);
  fire(byLabel('Clear gameplay analysis report'),'click');assert.equal(api.analysis.report,null);assert.equal(byLabel('Manual analysis report').value,'');assert.ok(copy.hidden);
@@ -2125,7 +2125,7 @@ test('v256 layout analysis separates resize sources, changes and input safety re
  assert.equal(l.whileInputActive,2);assert.equal(l.whilePiP,1);assert.equal(l.visualViewportEvents,1);assert.equal(l.visualViewportChanges,1);
  assert.equal(l.initialOrientation,'portrait');assert.equal(l.lastObservedOrientation,'landscape');
 });
-test('v256 tracks controller state through actual power toggles and layout reset',()=>{
+test('v257 tracks controller state through actual power toggles and skips unchanged layout event',()=>{
  const {api,byLabel,fire,advance,emit}=mountedOverlay({},wowEdition);
  fire(byLabel('Start or stop gameplay analysis'),'click');
  // Start review while disabled, then connect.
@@ -2136,11 +2136,36 @@ test('v256 tracks controller state through actual power toggles and layout reset
  assert.equal(c.startConnected,false);assert.equal(c.endConnected,true);
  assert.equal(c.connectedSeconds,7);assert.equal(c.disconnectedSeconds,3);assert.equal(c.unknownSeconds,0);
  assert.equal(c.connections,2);assert.equal(c.disconnections,1);assert.equal(c.causes.manual,3);
- assert.equal(r.counts.layoutResets,1);assert.equal(r.layoutDetail.unchanged,1);
+ assert.equal(r.counts.layoutResets,0);assert.equal(r.layoutDetail.duplicateEventsSkipped,1);assert.equal(r.summary.controllerUptimePercent,70);
 });
 test('v256 archive preserves v255 and EUI codes byte-for-byte',()=>{
  const prior=fs.readFileSync(path.join(__dirname,'../companion/wow/releases/1.1.255.txt'),'utf8');
  const codes=s=>s.match(/!EUI_[A-Za-z0-9()]+|!EUI_'\+'[A-Za-z0-9()]+/g);
  assert.deepEqual(codes(wowEdition),codes(prior));
  assert.match(prior,/^\/\/ @version\s+1\.1\.255$/m);
+});
+
+test('v257 duplicate geometry events preserve live camera and movement; real resize releases both',()=>{
+ const {api,byLabel,touchBatch,advance,axis,target,emit,setViewport}=wowCameraHarness();
+ const stick=byLabel('Movement'),t=(identifier,x,y,target)=>({identifier,clientX:x,clientY:y,target});
+ api.analysis.start({width:500,height:300});
+ let a=t(81,380,210,stick),b=t(82,200,100,target);
+ touchBatch('touchstart',[a],[a],stick);touchBatch('touchstart',[b],[a,b],target);advance(16);
+ a=t(81,380,170,stick);b=t(82,250,100,target);touchBatch('touchmove',[a,b],[a,b],stick);
+ assert.ok(api.read().find(Boolean).axes[1]<0);assert.ok(axis()[0]>0);
+ emit('resize');emit('orientationchange');assert.ok(api.read().find(Boolean).axes[1]<0);assert.ok(axis()[0]>0);
+ setViewport(520,300);emit('resize');assert.deepEqual(plain(api.read().find(Boolean).axes),[0,0,0,0]);
+ emit('orientationchange');api.analysis.stop();const r=plain(api.analysis.report);
+ assert.equal(r.counts.layoutResets,1);assert.equal(r.layoutDetail.events,4);
+ assert.equal(r.layoutDetail.duplicateEventsSkipped,3);assert.equal(r.layoutDetail.duplicateWhileInputActive,2);
+ assert.equal(r.layoutDetail.whileInputActive,1);assert.equal(r.summary.duplicateLayoutResetPercent,75);
+});
+test('v257 actual idle timer and resumed swipe preserve original output and classify quick resume',()=>{
+ const {api,touch,advance,axis}=wowCameraHarness();api.analysis.start();
+ touch('touchstart',100,100);advance(20);touch('touchmove',150,100);assert.equal(axis()[0],1);
+ advance(50);assert.deepEqual(axis(),[0,0]);
+ advance(20);touch('touchmove',200,100);assert.ok(axis()[0]>0);
+ advance(50);touch('touchend',200,100);api.analysis.stop();
+ const r=plain(api.analysis.report);assert.equal(r.counts.cameraIdleStops,2);assert.equal(r.cameraIdleDetail.quickResumes,1);assert.equal(r.cameraIdleDetail.endedNormally,1);
+ assert.ok(r.cameraDetail.saturationRuns.any.totalMs>=50);
 });
